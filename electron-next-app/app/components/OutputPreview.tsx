@@ -14,6 +14,7 @@ import {
   readBoxAlign,
   readBoxMode,
   readOverlayConfig,
+  sharedProfileKey,
   type DisplayGroup,
   type ProfileField,
 } from "../lib/outputProfiles";
@@ -171,6 +172,7 @@ function useSliderSetting(
 
 function Slider({
   label,
+  hint,
   min,
   max,
   step = 1,
@@ -182,6 +184,7 @@ function Slider({
   disabled = false,
 }: {
   label: string;
+  hint?: string;
   min: number;
   max: number;
   step?: number;
@@ -193,7 +196,7 @@ function Slider({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2" title={hint}>
       <span className="w-14 shrink-0 text-[10px] text-text-muted">{label}</span>
       <input
         ref={inputRef}
@@ -322,6 +325,7 @@ export default function OutputPreview({
   const offsetYRef = useRef<HTMLInputElement>(null);
   const fadeRef = useRef<HTMLInputElement>(null);
   const textScaleRef = useRef<HTMLInputElement>(null);
+  const labelScaleRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef<{
     x: number;
     y: number;
@@ -391,6 +395,11 @@ export default function OutputPreview({
     fadeRef,
   );
   const textScale = useSliderSetting(pk("textScale"), 100, textScaleRef);
+  const labelScale = useSliderSetting(
+    sharedProfileKey(id, mode, "labelScale"),
+    100,
+    labelScaleRef,
+  );
 
   const [boxModeX, setBoxModeX] = usePersistedState<BoxMode>(
     pk("boxModeX"),
@@ -416,6 +425,11 @@ export default function OutputPreview({
     pk("tightLabels"),
     lower,
     (raw) => (raw === "true" ? true : raw === "false" ? false : lower),
+  );
+  const [labelDivider, setLabelDivider] = usePersistedState<boolean>(
+    pk("labelDivider"),
+    false,
+    (raw) => raw === "true",
   );
   const running = netStatus?.running === true;
   const delaySeconds = (def.delayMs / 1000).toFixed(1).replace(/\.0$/, "");
@@ -493,6 +507,8 @@ export default function OutputPreview({
       bibleScale: textScale.value,
       messageScale: textScale.value,
       tightLabels,
+      labelDivider,
+      labelScale: labelScale.value,
     }),
     [
       edgeFade.value,
@@ -512,6 +528,8 @@ export default function OutputPreview({
       fadeMs.value,
       textScale.value,
       tightLabels,
+      labelDivider,
+      labelScale.value,
     ],
   );
 
@@ -540,6 +558,8 @@ export default function OutputPreview({
       bibleScale: outConfig.bibleScale,
       messageScale: outConfig.messageScale,
       tightLabels: outConfig.tightLabels,
+      labelDivider: outConfig.labelDivider,
+      labelScale: outConfig.labelScale,
       bg: DEFAULT_BG,
       boxed: lower,
       boxScale: outConfig.boxScale,
@@ -721,11 +741,21 @@ export default function OutputPreview({
                   />
                   <Slider
                     label={t.outputPreview.textSize}
+                    hint={t.outputPreview.textSizeHint}
                     min={40}
                     max={200}
                     step={5}
                     inputRef={textScaleRef}
                     {...textScale}
+                  />
+                  <Slider
+                    label={t.outputPreview.labelSize}
+                    hint={t.outputPreview.labelSizeHint}
+                    min={60}
+                    max={200}
+                    step={5}
+                    inputRef={labelScaleRef}
+                    {...labelScale}
                   />
                   <div className="pt-1">
                     <Checkbox
@@ -735,6 +765,16 @@ export default function OutputPreview({
                       hint={t.outputPreview.tightLabelsHint}
                     />
                   </div>
+                  {editGroup !== "songs" && (
+                    <div className="pt-1">
+                      <Checkbox
+                        checked={labelDivider}
+                        onChange={setLabelDivider}
+                        label={t.outputPreview.labelDivider}
+                        hint={t.outputPreview.labelDividerHint}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {lower && (

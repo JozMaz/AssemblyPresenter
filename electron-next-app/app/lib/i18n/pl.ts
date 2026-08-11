@@ -248,9 +248,17 @@ export const pl: Dict = {
     groupLive: (label) => `${label} — właśnie to jest na wyjściu`,
     fade: "Przenikanie",
     textSize: "Rozmiar tekstu",
+    textSizeHint:
+      "Wielkość, do której tekst dąży — nie jest sztywna: gdy się nie mieści w kadrze, jest zmniejszany, a gdy zostaje miejsce, powiększany najwyżej o 20%.",
+    labelSize: "Rozmiar podpisów",
+    labelSizeHint:
+      "Dokładna wielkość wszystkich podpisów tego wyjścia — nagłówka i stopki pieśni, odnośnika i nazwy Biblii, tytułu kazania. Nigdy nie jest dopasowywana do kadru i jest wspólna dla Pieśni, Biblii i Kazań.",
     tightLabels: "Podpisy blisko tekstu",
     tightLabelsHint:
       "Trzyma odnośnik i nazwę tuż przy tekście, zamiast przy krawędziach kadru",
+    labelDivider: "Linia przy nazwie",
+    labelDividerHint:
+      "Rysuje linię między tekstem a nazwą księgi lub kazania, po tej stronie, po której ta nazwa stoi",
     scale: "Wielkość",
     anchorX: "Punkt X",
     anchorY: "Punkt Y",

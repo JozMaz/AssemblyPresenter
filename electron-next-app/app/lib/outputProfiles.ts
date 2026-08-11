@@ -10,6 +10,8 @@ export type ProfileField =
   | "fadeMs"
   | "textScale"
   | "tightLabels"
+  | "labelDivider"
+  | "labelScale"
   | "edgeFade"
   | "boxModeX"
   | "boxModeY"
@@ -52,6 +54,16 @@ export function profileKey(
   field: ProfileField,
 ): string {
   return `${LS_KEYS.outputProfiles}:${id}:${mode}:${group}:${field}`;
+}
+
+// Deliberately outside the per-group profiles: the labels of a song, a reading
+// and a sermon are the same furniture, so one size covers all three.
+export function sharedProfileKey(
+  id: OutputId,
+  mode: OutputMode,
+  field: ProfileField,
+): string {
+  return `${LS_KEYS.outputProfiles}:${id}:${mode}:all:${field}`;
 }
 
 export function displayGroupFor(item: {
@@ -124,6 +136,8 @@ export function readOverlayConfig(
     bibleScale: textScale,
     messageScale: textScale,
     tightLabels: readFlagAt(at("tightLabels"), mode === "lowerThirds"),
+    labelDivider: readFlagAt(at("labelDivider"), false),
+    labelScale: readNumberAt(sharedProfileKey(id, mode, "labelScale"), 100),
   };
 }
 

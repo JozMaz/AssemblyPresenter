@@ -23,6 +23,17 @@ const labelRow = (label: string): string =>
     ? `<div class="title-row"><span class="sequence">${escapeHtml(label)}</span></div>`
     : "";
 
+// The line belongs to the label, not to the text: it rides in the same row so it
+// stays on the side the label faces the text from, wherever that label sits.
+const linedLabelRow = (label: string, side: "top" | "bottom"): string => {
+  if (!label) return "";
+  const name = `<span class="sequence">${escapeHtml(label)}</span>`;
+  const line = `<div class="divider label-divider"></div>`;
+  return `<div class="title-row lined">${
+    side === "top" ? name + line : line + name
+  }</div>`;
+};
+
 interface BuildOutputHtmlArgs {
   song: ApiItem | null;
   text: SlideText;
@@ -54,12 +65,12 @@ function buildCenteredHtml(
     .join(" ");
   const top =
     topLabel || !options.spacerTop
-      ? labelRow(topLabel)
+      ? linedLabelRow(topLabel, "top")
       : `<div class="title-row spacer"></div>`;
   return (
     top +
     `<div class="text-block"><div class="${textClass}">${linesToHtml(lines)}</div></div>` +
-    labelRow(bottomLabel)
+    linedLabelRow(bottomLabel, "bottom")
   );
 }
 

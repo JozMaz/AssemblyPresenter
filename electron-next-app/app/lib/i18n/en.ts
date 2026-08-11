@@ -238,9 +238,17 @@ export const en = {
     groupLive: (label: string) => `${label} — currently on the output`,
     fade: "Fade",
     textSize: "Text size",
+    textSizeHint:
+      "The size the text aims for, not a fixed one: it is shrunk as far as needed to fit the frame, and grown by up to 20% when there is room to spare.",
+    labelSize: "Label size",
+    labelSizeHint:
+      "The exact size of every label on this output — the header and footer of a song, the reference and the name of the Bible, the title of a sermon. It is never fitted to the frame, and it is shared by Songs, Bible and Sermons.",
     tightLabels: "Labels close to the text",
     tightLabelsHint:
       "Keeps the reference and the name next to the text instead of at the edges of the frame",
+    labelDivider: "Line at the name",
+    labelDividerHint:
+      "Draws a line between the text and the name of the book or the sermon, on whichever side that name sits",
     scale: "Scale",
     anchorX: "Anchor X",
     anchorY: "Anchor Y",

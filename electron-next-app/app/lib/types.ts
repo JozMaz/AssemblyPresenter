@@ -69,6 +69,8 @@ export interface OverlayConfig {
   bibleScale: number;
   messageScale: number;
   tightLabels: boolean;
+  labelDivider: boolean;
+  labelScale: number;
 }
 
 export interface OutputStyle {
@@ -126,6 +128,8 @@ declare global {
           bibleScale?: number;
           messageScale?: number;
           tightLabels?: boolean;
+          labelDivider?: boolean;
+          labelScale?: number;
           bg?: string;
           boxed?: boolean;
           boxScale?: number;

@@ -47,6 +47,11 @@
         padding: 0;
         box-sizing: border-box;
       }
+      /* Every label on the output reads from here: the reference and the book
+         name, a song header and its footer, the title of a sermon. */
+      :root {
+        --label-size: calc(2vw * var(--label-scale, 1));
+      }
       html,
       body {
         background: #000000;
@@ -59,13 +64,13 @@
          positions and scales its text the same way, it just cannot carry a
          transparent background, so nothing is drawn behind it. */
       html.boxed #content {
-        transform: translate(
-            calc(var(--box-offset-x, 0vw) + var(--box-align-x, 0vw)),
-            calc(var(--box-offset-y, 0vh) + var(--box-align-y, 0vh))
-          )
+        transform: translate(var(--box-offset-x, 0vw), var(--box-offset-y, 0vh))
           scale(var(--box-scale, 0.4));
         transform-origin: bottom center;
       }
+      /* The box travels with the text it belongs to instead of snapping to the
+         next one: it takes the whole fade to move from one shape to the other,
+         so the text on its way out is never left standing outside it. */
       html.overlay #content::before {
         content: "";
         position: absolute;
@@ -75,10 +80,20 @@
         right: calc(var(--box-right, 0%) - var(--box-pad-x, 4%));
         pointer-events: none;
         opacity: 1;
-        transition: opacity 320ms ease-in-out;
+        transition:
+          opacity var(--fade-ms, 320ms) ease-in-out,
+          top var(--fade-ms, 320ms) ease-in-out,
+          bottom var(--fade-ms, 320ms) ease-in-out,
+          left var(--fade-ms, 320ms) ease-in-out,
+          right var(--fade-ms, 320ms) ease-in-out;
         background: rgba(0, 0, 0, var(--box-alpha, 0.5));
         border-radius: var(--box-radius, 3vw);
         filter: blur(calc(var(--edge-fade, 0) * 0.025vw));
+      }
+      /* Settings and resizes reshape the box while nothing is moving on screen,
+         and so does the first text after a blank — those land at once. */
+      html.overlay.box-snap #content::before {
+        transition: opacity var(--fade-ms, 320ms) ease-in-out;
       }
       html.overlay.box-fixed-x #content::before {
         left: calc((100% - var(--box-width, 106%)) / 2);
@@ -175,7 +190,7 @@
         white-space: nowrap;
       }
       .sequence {
-        font-size: var(--label-size, 1.8vw);
+        font-size: var(--label-size, 2vw);
         color: #ffffff;
         font-weight: 600;
         letter-spacing: 0.02em;
@@ -198,7 +213,22 @@
       }
       .title-row.spacer::before {
         content: "\00a0";
-        font-size: var(--label-size, 1.8vw);
+        font-size: var(--label-size, 2vw);
+      }
+      /* A grid column sized by the label: the line has no width of its own, so
+         it stretches to the name it belongs to and never past it. */
+      .title-row.lined {
+        display: grid;
+        justify-content: center;
+        gap: 1.1vh;
+      }
+      .label-divider {
+        display: none;
+        width: auto;
+        margin: 0 calc(var(--label-size, 2vw) * -0.7);
+      }
+      html.label-lines .label-divider {
+        display: block;
       }
       .text-block {
         flex: 1 1 auto;
@@ -496,7 +526,11 @@
 
       const INK_SELECTOR = ".text-fit, .sequence, .divider";
 
-      const textScales = { "--bible-scale": "1", "--message-scale": "1" };
+      const textScales = {
+        "--bible-scale": "1",
+        "--message-scale": "1",
+        "--label-scale": "1",
+      };
       let boxAlignX = "center";
       let boxAlignY = "center";
 
@@ -506,10 +540,26 @@
         return (boxStart + boxEnd) / 2 - (inkStart + inkEnd) / 2;
       };
 
+      // Geometry set inside here lands without the morph above: nothing is on
+      // screen that the box would have to travel with.
+      function withoutBoxMorph(update) {
+        const root = document.documentElement;
+        root.classList.add("box-snap");
+        update();
+        void document.getElementById("content")?.offsetWidth;
+        root.classList.remove("box-snap");
+      }
+
       function updateBoxBounds(layer) {
-        if (!document.documentElement.classList.contains("boxed")) return;
+        if (!document.documentElement.classList.contains("boxed")) {
+          layers.forEach((l) => (l.style.transform = ""));
+          return;
+        }
         const content = document.getElementById("content");
         if (!layer || !content) return;
+        // Measured where it was laid out, not where it currently sits, so the
+        // shift below is the whole distance to the anchor every time.
+        layer.style.transform = "";
         const base = content.getBoundingClientRect();
         if (!base.width || !base.height) return;
 
@@ -527,14 +577,6 @@
         });
         if (!Number.isFinite(top)) return;
 
-        const style = document.documentElement.style;
-        const set = (name, value, size) =>
-          style.setProperty(name, (value / size) * 100 + "%");
-        set("--box-top", top - base.top, base.height);
-        set("--box-bottom", base.bottom - bottom, base.height);
-        set("--box-left", left - base.left, base.width);
-        set("--box-right", base.right - right, base.width);
-
         const shiftX = alignShift(
           boxAlignX,
           left,
@@ -549,14 +591,22 @@
           base.top,
           base.bottom,
         );
-        style.setProperty(
-          "--box-align-x",
-          (shiftX / window.innerWidth) * 100 + "vw",
-        );
-        style.setProperty(
-          "--box-align-y",
-          (shiftY / window.innerHeight) * 100 + "vh",
-        );
+        // The anchoring belongs to the layer, not to the pair of them: the text
+        // fading out stays exactly where it was written while the one coming in
+        // arrives already anchored, so a shorter slide never drags it along.
+        // Percentages of the layer's own box, so the scale on #content reaches
+        // them the same way it reaches everything else inside it.
+        layer.style.transform = `translate(${
+          (shiftX / base.width) * 100
+        }%, ${(shiftY / base.height) * 100}%)`;
+
+        const style = document.documentElement.style;
+        const set = (name, value, size) =>
+          style.setProperty(name, (value / size) * 100 + "%");
+        set("--box-top", top + shiftY - base.top, base.height);
+        set("--box-bottom", base.bottom - bottom - shiftY, base.height);
+        set("--box-left", left + shiftX - base.left, base.width);
+        set("--box-right", base.right - right - shiftX, base.width);
       }
 
       const layers = Array.from(document.querySelectorAll(".layer"));
@@ -570,6 +620,7 @@
 
       function applyUpdate(html) {
         if (html === shownHtml) return;
+        const wasBlank = !shownHtml;
         shownHtml = html;
         document.documentElement.classList.toggle("empty", !html);
 
@@ -580,7 +631,8 @@
         back.innerHTML = html;
         back.classList.toggle("reader", html.includes("text-flow"));
         fitContent(back);
-        updateBoxBounds(back);
+        if (wasBlank) withoutBoxMorph(() => updateBoxBounds(back));
+        else updateBoxBounds(back);
 
         requestAnimationFrame(() => {
           back.classList.add("active");
@@ -613,7 +665,7 @@
           !document.documentElement.classList.contains("overlay")
         ) {
           document.documentElement.classList.toggle("boxed", config.boxed);
-          updateBoxBounds(currentLayer());
+          withoutBoxMorph(() => updateBoxBounds(currentLayer()));
         }
         if (typeof config.bg === "string") {
           document.documentElement.style.background = config.bg;
@@ -674,15 +726,27 @@
           );
           fitContent(currentLayer());
         }
+        if (
+          typeof config.labelDivider === "boolean" &&
+          document.documentElement.classList.contains("label-lines") !==
+            config.labelDivider
+        ) {
+          document.documentElement.classList.toggle(
+            "label-lines",
+            config.labelDivider,
+          );
+          fitContent(currentLayer());
+        }
         applyTextScale("--bible-scale", config.bibleScale);
         applyTextScale("--message-scale", config.messageScale);
+        applyTextScale("--label-scale", config.labelScale);
         if (typeof config.boxOffsetX === "number") {
           setVar("--box-offset-x", config.boxOffsetX + "vw");
         }
         if (typeof config.boxOffsetY === "number") {
           setVar("--box-offset-y", config.boxOffsetY + "vh");
         }
-        updateBoxBounds(currentLayer());
+        withoutBoxMorph(() => updateBoxBounds(currentLayer()));
       }
 
       if (isServed) {
@@ -714,7 +778,7 @@
 
       function remeasure() {
         layers.forEach((l) => fitContent(l));
-        updateBoxBounds(currentLayer());
+        withoutBoxMorph(() => updateBoxBounds(currentLayer()));
       }
 
       window.addEventListener("resize", remeasure);
