@@ -41,7 +41,7 @@ import {
 import { DEFAULT_MAX_LINES } from "../lib/slideSplit";
 import { SONGBOOK_NAMES } from "../lib/songAdapter";
 import type { ContentSelection, Identity } from "../lib/access";
-import type { SongSource } from "../lib/types";
+import type { RemoteStatus, SongSource } from "../lib/types";
 import { useI18n } from "../lib/i18n/context";
 import type { Dict } from "../lib/i18n";
 import AdminPanel from "./AdminPanel";
@@ -450,6 +450,9 @@ interface SettingsModalProps {
   onChangeTranslationLabels: (config: TranslationLabelConfig) => void;
   dividerWidth: number;
   onChangeDividerWidth: (value: number) => void;
+  remoteEnabled: boolean;
+  onChangeRemoteEnabled: (enabled: boolean) => void;
+  remoteStatus: RemoteStatus | null;
   identity: Identity | null;
   onOpenContentPicker: () => void;
   selection: ContentSelection;
@@ -469,6 +472,9 @@ export default function SettingsModal({
   onChangeTranslationLabels,
   dividerWidth,
   onChangeDividerWidth,
+  remoteEnabled,
+  onChangeRemoteEnabled,
+  remoteStatus,
   identity,
   onOpenContentPicker,
   selection,
@@ -900,6 +906,51 @@ export default function SettingsModal({
                     );
                   })}
                 </div>
+              </div>
+
+              <div className={card}>
+                <label className="block text-xs font-semibold text-text-primary mb-1">
+                  {t.remote.title}
+                </label>
+                <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                  {t.remote.hint}
+                </p>
+                <Checkbox
+                  checked={remoteEnabled}
+                  onChange={onChangeRemoteEnabled}
+                  label={t.remote.title}
+                />
+                {remoteEnabled && remoteStatus?.running && (
+                  <div className="mt-2 space-y-1">
+                    {remoteStatus.addresses.map((entry) => (
+                      <div
+                        key={entry.address}
+                        className="flex items-center gap-2"
+                      >
+                        <span className="text-[10px] text-text-muted w-20 shrink-0 truncate">
+                          {entry.name}
+                        </span>
+                        <code className="flex-1 min-w-0 truncate text-[11px] font-mono text-text-primary">
+                          http://{entry.address}:{remoteStatus.port}
+                          {remoteStatus.path}
+                        </code>
+                      </div>
+                    ))}
+                    {remoteStatus.addresses.length === 0 && (
+                      <p className="text-[11px] text-danger">
+                        {t.outputPreview.noNetworkAddress}
+                      </p>
+                    )}
+                    <p className="text-[10px] text-text-muted">
+                      {t.remote.connected(remoteStatus.clients)}
+                    </p>
+                  </div>
+                )}
+                {remoteEnabled && remoteStatus?.error && (
+                  <p className="mt-2 text-[11px] text-danger">
+                    {t.outputPreview.couldNotStart(remoteStatus.error)}
+                  </p>
+                )}
               </div>
 
               <div className={card}>

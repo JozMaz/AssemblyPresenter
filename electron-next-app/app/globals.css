@@ -144,4 +144,11 @@ body {
   select:focus {
     box-shadow: 0 0 0 1px var(--primary) !important;
   }
+
+  /* The phone remote is worked with a thumb, not a keyboard: a ring that
+     blinks on the moment the field is touched reads as a warning rather than
+     as focus, and there is nowhere else on that screen to tab to. */
+  html[data-remote] input:focus:not([type="range"]) {
+    box-shadow: none !important;
+  }
 }

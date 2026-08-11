@@ -10,6 +10,7 @@ import type {
   ApiItem,
   DisplayInfo,
   NetStatus,
+  RemoteStatus,
   SongBookKey,
   SongEntry,
   SongSource,
@@ -82,6 +83,8 @@ import {
 } from "./lib/libraryState";
 import { watchSystemTheme } from "./lib/theme";
 import { useSongPlayer } from "./hooks/useSongPlayer";
+import { useRemoteControl } from "./hooks/useRemoteControl";
+import type { LibrarySource } from "./lib/remoteLibrary";
 import { useHdmiSync } from "./hooks/useHdmiSync";
 import { useDelayedOutput, type OutputFrame } from "./hooks/useDelayedOutput";
 import { useSongbooks } from "./hooks/useSongbooks";
@@ -283,6 +286,12 @@ function HomeContent({
   const [hdmi2Active, setHdmi2Active] = useState(false);
   const [blackoutActive, setBlackoutActive] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [remoteEnabled, setRemoteEnabled] = usePersistedState<boolean>(
+    LS_KEYS.remoteEnabled,
+    false,
+    (raw) => raw === "true",
+  );
+  const [remoteStatus, setRemoteStatus] = useState<RemoteStatus | null>(null);
   const [contentPickerOpen, setContentPickerOpen] = useState(false);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
 
@@ -336,6 +345,80 @@ function HomeContent({
   const canEditCloud = identity?.role === "admin";
 
   const toggleBlackout = () => setBlackoutActive((b) => !b);
+
+  // The phone reaches only what this machine already has open: the songbooks
+  // and the Bible the operator picked, nothing more.
+  const remoteLibrary = useMemo<LibrarySource>(() => {
+    const bibleKey = (player.currentSong?.bibleMeta?.bibleKey ??
+      selection.bibles[0] ??
+      null) as BibleKey | null;
+    return {
+      songBooks: [
+        ...selection.songbooks.map((key) => ({
+          key,
+          name: bookNames[key as SongBookKey] ?? key,
+          songs: dataByBook[key as SongBookKey] ?? [],
+        })),
+        { key: "custom", name: t.common.mySongs, songs: customSongs },
+      ],
+      bible: bibleKey ? (bibles[bibleKey] ?? null) : null,
+      bibleKey,
+      bibleName: bibleKey ? (BIBLE_LABELS[bibleKey] ?? "") : "",
+    };
+  }, [
+    selection.songbooks,
+    selection.bibles,
+    bookNames,
+    dataByBook,
+    customSongs,
+    bibles,
+    player.currentSong,
+    t.common.mySongs,
+  ]);
+
+  useRemoteControl({
+    player,
+    config: outputConfig,
+    blackout: blackoutActive,
+    onToggleBlackout: toggleBlackout,
+    library: remoteLibrary,
+    onOpenSong: (song, live) => {
+      if (live) playItem(song);
+      else player.sendFirstPart(song);
+    },
+    onOpenBible: (ref, verseIdx, live) => {
+      showBibleChapter(ref, verseIdx, live);
+      if (live) setBlackoutActive(false);
+    },
+    onOpenMessage: (dateKey, title, chunkIdx, live) => {
+      void showMessage(dateKey, title, chunkIdx, live).then(() => {
+        if (live) setBlackoutActive(false);
+      });
+    },
+  });
+
+  useEffect(() => {
+    let dropped = false;
+    void (async () => {
+      const status = remoteEnabled
+        ? await window.api?.remoteStart?.()
+        : await window.api?.remoteStop?.();
+      if (!dropped) setRemoteStatus(status ?? null);
+    })();
+    return () => {
+      dropped = true;
+    };
+  }, [remoteEnabled]);
+
+  // Phones come and go without the app hearing about it, so the count in the
+  // settings is refreshed while that panel is the thing being looked at.
+  useEffect(() => {
+    if (!settingsOpen || !remoteEnabled) return;
+    const timer = setInterval(async () => {
+      setRemoteStatus((await window.api?.remoteStatus?.()) ?? null);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [settingsOpen, remoteEnabled]);
 
   const playItem = (item: ApiItem) => {
     player.sendFirstPart(item);
@@ -1237,6 +1320,9 @@ function HomeContent({
         onChangeTranslationLabels={setTranslationLabels}
         dividerWidth={dividerWidth}
         onChangeDividerWidth={setDividerWidth}
+        remoteEnabled={remoteEnabled}
+        onChangeRemoteEnabled={setRemoteEnabled}
+        remoteStatus={remoteStatus}
       />
       {freshOffers.length > 0 && !contentPickerOpen && (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2.5 rounded-lg bg-surface border border-primary/40 shadow-xl">

@@ -211,6 +211,32 @@ export const en = {
     off: "Exact phrase: off — finds all words anywhere",
   },
 
+  remote: {
+    section: "verse",
+    verse: "verse",
+    paragraph: "paragraph",
+    title: "Phone control",
+    hint: "Open this address on a phone on the same network. It moves the outputs exactly like the keyboard does.",
+    waiting: "Nothing is open — pick something in the library on the computer.",
+    disconnected: "Disconnected",
+    reconnecting: "Reconnecting…",
+    live: "LIVE",
+    ready: "READY",
+    backToLive: "Back to live",
+    blackout: "Black",
+    tabLive: "Live",
+    tabLibrary: "Library",
+    searchIn: (group: string) => `Search in ${group}`,
+    building: "Building the index…",
+    nothing: "Nothing found",
+    show: "Show",
+    staged: "READY — tap Show to put it on the screen",
+    back: "Back",
+    exact: "Exact phrase",
+    connected: (count: number) =>
+      count === 1 ? "1 phone connected" : `${count} phones connected`,
+  },
+
   outputPreview: {
     boxModePadding: "Padding",
     boxModePaddingHint: "Box hugs the text with a margin around it",

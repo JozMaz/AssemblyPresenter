@@ -1,17 +1,7 @@
-import fs from "fs";
 import http from "http";
 import os from "os";
-import path from "path";
 
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".ttf": "font/ttf",
-  ".otf": "font/otf",
-};
+import { serveFile } from "./httpStatic.js";
 
 const HEARTBEAT_MS = 15000;
 
@@ -99,27 +89,6 @@ export function pushConfig(id, config) {
 
 export function pushConfigAll(config) {
   for (const id of instances.keys()) pushConfig(id, config);
-}
-
-function serveFile(res, root, relPath) {
-  const full = path.normalize(path.join(root, relPath));
-  if (!full.startsWith(path.normalize(root))) {
-    res.writeHead(403).end();
-    return;
-  }
-  fs.readFile(full, (err, buf) => {
-    if (err) {
-      res.writeHead(404).end();
-      return;
-    }
-    res.writeHead(200, {
-      "Content-Type":
-        MIME[path.extname(full).toLowerCase()] ?? "application/octet-stream",
-      "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": "*",
-    });
-    res.end(buf);
-  });
 }
 
 function openStream(inst, req, res) {

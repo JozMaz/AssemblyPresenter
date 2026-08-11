@@ -1,4 +1,10 @@
 import type { BibleKey } from "./bibleData";
+import type {
+  RemoteAnswer,
+  RemoteAsk,
+  RemoteCommand,
+  RemoteState,
+} from "./remoteTypes";
 
 export interface DisplayInfo {
   id: number;
@@ -89,6 +95,11 @@ export interface NetStatus {
   error?: string;
 }
 
+export interface RemoteStatus extends NetStatus {
+  path: string;
+  clients: number;
+}
+
 export interface CloudManifestEntry {
   hash: string;
   size: number;
@@ -121,6 +132,13 @@ declare global {
       netBlackout: (id: string, active: boolean) => void;
       netConfig: (id: string, config: Partial<OverlayConfig>) => void;
       setOutputStyle: (style: Partial<OutputStyle>) => void;
+      remoteStart: () => Promise<RemoteStatus>;
+      remoteStop: () => Promise<RemoteStatus>;
+      remoteStatus: () => Promise<RemoteStatus>;
+      remoteState: (state: RemoteState) => void;
+      onRemoteCmd: (cb: (cmd: RemoteCommand) => void) => () => void;
+      onRemoteAsk: (cb: (ask: RemoteAsk) => void) => () => void;
+      remoteAnswer: (id: number, payload: RemoteAnswer | null) => void;
       setHdmiConfig: (
         variant: 1 | 2,
         config: {

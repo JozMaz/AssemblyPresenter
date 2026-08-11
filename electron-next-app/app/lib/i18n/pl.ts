@@ -220,6 +220,32 @@ export const pl: Dict = {
     off: "Dokładna fraza: wyłączona — szuka wszystkich słów w dowolnym miejscu",
   },
 
+  remote: {
+    section: "zwrotka",
+    verse: "werset",
+    paragraph: "akapit",
+    title: "Sterowanie z telefonu",
+    hint: "Otwórz ten adres na telefonie w tej samej sieci. Przesuwa wyjścia dokładnie tak samo jak klawiatura.",
+    waiting: "Nic nie jest otwarte — wybierz coś w bibliotece na komputerze.",
+    disconnected: "Rozłączono",
+    reconnecting: "Łączenie…",
+    live: "NA ŻYWO",
+    ready: "GOTOWE",
+    backToLive: "Wróć na żywo",
+    blackout: "Czarne",
+    tabLive: "Na żywo",
+    tabLibrary: "Biblioteka",
+    searchIn: (group) => `Szukaj w: ${group}`,
+    building: "Buduję rejestr…",
+    nothing: "Nic nie znaleziono",
+    show: "Pokaż",
+    staged: "GOTOWE — naciśnij Pokaż, aby dać to na ekran",
+    back: "Wstecz",
+    exact: "Dokładna frazа",
+    connected: (count) =>
+      count === 1 ? "1 telefon połączony" : `Telefony połączone: ${count}`,
+  },
+
   outputPreview: {
     boxModePadding: "Wg tekstu",
     boxModePaddingHint:

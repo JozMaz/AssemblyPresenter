@@ -100,6 +100,33 @@ outside the `app.asar` archive — allowing reads and potential writes.
 does not throw (the IPC write is attempted and may fail silently). For full
 read/write in production see "User data storage" below.
 
+## Phone control (`/mobile`)
+
+`electron/remoteServer.js` serves the remote on port 7800 (it climbs to 7804 if
+taken) — deliberately clear of the output servers, which start at 7777 and step
+by ten per output. Switch it on in Settings; the address is listed there.
+
+```
+GET  /mobile         the page      (dev: 302 to the Next dev server)
+GET  /mobile/events  SSE, state    (the whole state on connect)
+POST /mobile/cmd     one command   {"type":"part","dir":"next"}
+everything else      out/          assets, fonts
+```
+
+The phone holds no data and decides nothing: it posts a command, the main
+process passes it to the window over `remote-cmd`, `useRemoteControl` runs the
+same player function the keyboard runs, and the new state goes back out over
+SSE. Search will follow the same route.
+
+The step list only rides along when the item changes — every move after that is
+a few dozen bytes, and the server merges the two so a phone that connects late
+still gets the whole picture.
+
+`/mobile` is served without a trailing slash on purpose: the exported page asks
+for its assets relative to itself (`assetPrefix: "./"`), so from `/mobile/` the
+browser would look for them one folder deeper. `/mobile/` and `/` both redirect
+to it.
+
 ## Auto-update
 
 Requires `electron-updater`:

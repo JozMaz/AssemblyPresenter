@@ -21,6 +21,23 @@ contextBridge.exposeInMainWorld("api", {
   netBlackout: (id, active) => ipcRenderer.send("net-blackout", id, active),
   netConfig: (id, config) => ipcRenderer.send("net-config", id, config),
   setOutputStyle: (style) => ipcRenderer.send("output-style", style),
+
+  remoteStart: () => ipcRenderer.invoke("remote-start"),
+  remoteStop: () => ipcRenderer.invoke("remote-stop"),
+  remoteStatus: () => ipcRenderer.invoke("remote-status"),
+  remoteState: (state) => ipcRenderer.send("remote-state", state),
+  onRemoteCmd: (cb) => {
+    const listener = (_, cmd) => cb(cmd);
+    ipcRenderer.on("remote-cmd", listener);
+    return () => ipcRenderer.off("remote-cmd", listener);
+  },
+  onRemoteAsk: (cb) => {
+    const listener = (_, request) => cb(request);
+    ipcRenderer.on("remote-ask", listener);
+    return () => ipcRenderer.off("remote-ask", listener);
+  },
+  remoteAnswer: (id, payload) =>
+    ipcRenderer.send("remote-answer", id, payload),
   setHdmiConfig: (variant, config) =>
     ipcRenderer.send("hdmi-set-config", variant, config),
 

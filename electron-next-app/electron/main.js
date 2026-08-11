@@ -13,6 +13,7 @@ import path from "path";
 import vm from "vm";
 import { fileURLToPath } from "url";
 import * as netOutput from "./netOutput.js";
+import * as remoteServer from "./remoteServer.js";
 
 const CLOUD_DATA_URL =
   process.env.CHOIRPRESENTER_DATA_URL ||
@@ -32,6 +33,10 @@ const NET_ROOT = () =>
     : path.join(__dirname, "..", "public");
 
 const NET_BASE_PORT = 7777;
+
+// Clear of the output servers, which climb from NET_BASE_PORT in steps of ten.
+const REMOTE_BASE_PORT = 7800;
+const DEV_SERVER_PORT = 3002;
 
 const NATIVE_STRINGS = {
   en: {
@@ -301,6 +306,37 @@ ipcMain.on("net-blackout", (_, id, active) =>
   netOutput.pushBlackout(id, active),
 );
 ipcMain.on("net-config", (_, id, config) => netOutput.pushConfig(id, config));
+
+ipcMain.handle("remote-start", () =>
+  remoteServer.start(
+    REMOTE_BASE_PORT,
+    NET_ROOT(),
+    app.isPackaged ? null : DEV_SERVER_PORT,
+  ),
+);
+ipcMain.handle("remote-stop", () => remoteServer.stop());
+ipcMain.handle("remote-status", () => remoteServer.status());
+ipcMain.on("remote-state", (_, state) => remoteServer.pushState(state));
+
+// A phone only ever asks; the window that owns the content decides what the
+// ask means, exactly as it does for the keyboard.
+remoteServer.onCommand((cmd) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("remote-cmd", cmd);
+  }
+});
+
+remoteServer.onAsk((request) => {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("remote-ask", request);
+  } else {
+    remoteServer.resolveAsk(request.id, null);
+  }
+});
+
+ipcMain.on("remote-answer", (_, id, payload) =>
+  remoteServer.resolveAsk(id, payload),
+);
 
 ipcMain.on("hdmi-set-config", (_, variant, config) => {
   const state = hdmiState[variant];
@@ -1055,6 +1091,7 @@ function closeOutputWindows() {
   hdmiWindow = null;
   hdmiWindow2 = null;
   netOutput.stopAll();
+  remoteServer.stop();
 }
 
 app.on("before-quit", closeOutputWindows);

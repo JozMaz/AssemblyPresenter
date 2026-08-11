@@ -41,6 +41,7 @@ export const LS_KEYS = {
   outputProfiles: "app:outputProfile",
   outputProfilesMigrated: "app:outputProfile:migrated",
   outputPreviewZoom: "app:outputPreviewZoom",
+  remoteEnabled: "app:remoteEnabled",
   layoutMain: "app:layout:main",
   layoutLeft: "app:layout:left",
   language: "app:lang",

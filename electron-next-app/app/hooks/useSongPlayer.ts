@@ -31,7 +31,7 @@ const emptyState: SongPlayerState = {
   restorePoint: null,
 };
 
-function sectionLabelFor(
+export function sectionLabelFor(
   song: ApiItem,
   plan: SongPlan,
   stepIndex: number,
