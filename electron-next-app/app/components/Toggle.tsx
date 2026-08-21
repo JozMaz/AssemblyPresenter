@@ -18,6 +18,7 @@ export default function Toggle({
   return (
     <button
       type="button"
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => onChange(!checked)}
       className={`flex items-center justify-between gap-3 w-full text-left ${className}`}
     >

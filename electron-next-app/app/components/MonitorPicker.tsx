@@ -7,6 +7,7 @@ import Icon from "./Icon";
 
 interface MonitorPickerProps {
   displays: DisplayInfo[];
+  displaysRead: boolean;
   selectedDisplayId: number | null;
   onSelectDisplayId: (id: number | null) => void;
   onRefreshDisplays: () => void;
@@ -21,6 +22,7 @@ const VIEWPORT_MARGIN = 8;
 
 export default function MonitorPicker({
   displays,
+  displaysRead,
   selectedDisplayId,
   onSelectDisplayId,
   onRefreshDisplays,
@@ -38,14 +40,17 @@ export default function MonitorPicker({
   );
   const selected = available.find((d) => d.id === selectedDisplayId) ?? null;
 
+  // Until the screens have actually been read, an empty list says nothing about
+  // the remembered one — dropping it there would forget it on every start.
   useEffect(() => {
+    if (!displaysRead) return;
     if (
       selectedDisplayId !== null &&
       !available.some((d) => d.id === selectedDisplayId)
     ) {
       onSelectDisplayId(null);
     }
-  }, [available, selectedDisplayId, onSelectDisplayId]);
+  }, [displaysRead, available, selectedDisplayId, onSelectDisplayId]);
 
   useEffect(() => {
     if (!open) return;

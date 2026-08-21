@@ -146,6 +146,7 @@ export const en = {
     editSong: "Edit song",
     alreadySelected: "Already selected",
     addToSelection: "Add to selection",
+    musicKey: "Key",
   },
 
   songbooksTree: {

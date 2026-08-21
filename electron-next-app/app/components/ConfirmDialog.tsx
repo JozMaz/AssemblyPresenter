@@ -42,6 +42,7 @@ export default function ConfirmDialog({
 
   return (
     <div
+      data-modal
       className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6"
       onClick={onCancel}
     >

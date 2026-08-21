@@ -198,6 +198,7 @@ function OutputPanel({
         {group.kind === "max" && (
           <span className="flex items-center gap-1 ml-0.5">
             <button
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => stepLines(-1)}
               disabled={maxLines <= MIN_GROUP_LINES}
               className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
@@ -208,6 +209,7 @@ function OutputPanel({
               {maxLines}
             </span>
             <button
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => stepLines(1)}
               disabled={maxLines >= MAX_GROUP_LINES}
               className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
@@ -292,6 +294,7 @@ function OutputsSection({
                 className="flex-1 min-w-0 px-2 py-1 text-[11px] font-semibold border border-border-secondary rounded bg-surface text-text-primary placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-primary"
               />
               <button
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => patch(id, { enabled: !def.enabled })}
                 disabled={only}
                 title={
@@ -635,6 +638,7 @@ export default function SettingsModal({
 
   return (
     <div
+      data-modal
       className="fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-6"
       onClick={onClose}
     >

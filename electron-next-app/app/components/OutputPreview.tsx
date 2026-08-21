@@ -47,6 +47,7 @@ interface OutputPreviewProps {
   dividerWidth?: number;
   positionText?: string;
   displays: DisplayInfo[];
+  displaysRead: boolean;
   selectedDisplayId: number | null;
   setSelectedDisplayId: (id: number | null) => void;
   hdmiActive: boolean;
@@ -275,6 +276,7 @@ export default function OutputPreview({
   dividerWidth,
   positionText,
   displays,
+  displaysRead,
   selectedDisplayId,
   setSelectedDisplayId,
   hdmiActive,
@@ -616,6 +618,7 @@ export default function OutputPreview({
 
         {lower && (
           <button
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => setZoomFit(!zoomFit)}
             title={zoomFit ? t.outputPreview.fitOn : t.outputPreview.fitOff}
             className={`flex items-center gap-1 px-2 py-1 text-[10px] font-semibold rounded border transition-colors ${
@@ -640,6 +643,7 @@ export default function OutputPreview({
         {def.type === "hdmi" ? (
           <MonitorPicker
             displays={displays}
+            displaysRead={displaysRead}
             selectedDisplayId={selectedDisplayId}
             onSelectDisplayId={setSelectedDisplayId}
             onRefreshDisplays={onRefreshDisplays}
@@ -682,6 +686,7 @@ export default function OutputPreview({
 
       {settingsOpen && (
         <div
+          data-modal
           className="fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-6"
           onClick={() => setSettingsOpen(false)}
         >

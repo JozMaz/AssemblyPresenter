@@ -176,7 +176,10 @@ export default function ContentPicker({
 
   if (asModal) {
     return (
-      <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6">
+      <div
+        data-modal
+        className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6"
+      >
         <div className="w-full max-w-md max-h-[85vh] flex flex-col bg-surface rounded-lg border border-border shadow-xl">
           <div className="shrink-0 px-6 pt-5 pb-2">
             <h2 className="text-lg font-semibold text-text-primary">

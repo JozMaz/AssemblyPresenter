@@ -113,7 +113,7 @@ export default function SelectedPanel({
 
         <div className="space-y-0.5">
           {entries.map((entry) => {
-            const { main, sub } = entryTitle(entry);
+            const { main, sub, musicKey } = entryTitle(entry);
             const isLive = liveKey === entry.key;
             const isPreselected = activeKey === entry.key && !isLive;
             const isOver = overKey === entry.key && dragKey !== entry.key;
@@ -167,6 +167,14 @@ export default function SelectedPanel({
                   <span className="text-xs font-semibold text-primary truncate">
                     {main}
                   </span>
+                  {musicKey && (
+                    <span
+                      title={t.songRow.musicKey}
+                      className="shrink-0 text-xs font-semibold text-primary"
+                    >
+                      {musicKey}
+                    </span>
+                  )}
                   {sub && (
                     <span className="text-[10px] text-text-muted truncate shrink-0 max-w-24">
                       {sub}

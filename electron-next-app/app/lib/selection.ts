@@ -1,4 +1,5 @@
 import type { BibleKey } from "./bibleData";
+import { formatKey } from "./musicKeys";
 import type { ApiItem, SongSource } from "./types";
 
 export interface BibleChapterRef {
@@ -84,11 +85,16 @@ export function entryFor(
 export const entryKeyFor = (item: ApiItem | null): string | null =>
   item ? (entryFor(item, -1)?.key ?? null) : null;
 
-export function entryTitle(entry: SelectedEntry): { main: string; sub: string } {
+export function entryTitle(entry: SelectedEntry): {
+  main: string;
+  sub: string;
+  musicKey: string;
+} {
   if (entry.kind === "bible") {
     return {
       main: `${entry.bookName} ${entry.chapterIdx + 1}`,
       sub: entry.bibleName,
+      musicKey: "",
     };
   }
   if (entry.kind === "message") {
@@ -97,12 +103,14 @@ export function entryTitle(entry: SelectedEntry): { main: string; sub: string } 
       sub: entry.location
         ? `${entry.dateKey} · ${entry.location}`
         : entry.dateKey,
+      musicKey: "",
     };
   }
   const { item } = entry;
   return {
     main: item.number !== null ? `${item.number}. ${item.title}` : item.title,
     sub: item.source === "custom" ? "" : item.bookName,
+    musicKey: formatKey(item.key),
   };
 }
 

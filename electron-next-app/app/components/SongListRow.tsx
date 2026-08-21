@@ -1,6 +1,7 @@
 "use client";
 
 import type { ApiItem } from "../lib/types";
+import { formatKey } from "../lib/musicKeys";
 import type { HighlightResult } from "../lib/searchHighlight";
 import { useI18n } from "../lib/i18n/context";
 import HighlightedText from "./HighlightedText";
@@ -35,6 +36,7 @@ export default function SongListRow({
 }: SongListRowProps) {
   const { t } = useI18n();
   const hasSnippet = bodyHl && bodyHl.segments.some((s) => s.hit);
+  const musicKey = formatKey(item.key);
   return (
     <div
       onClick={onShow}
@@ -60,6 +62,14 @@ export default function SongListRow({
               item.title
             )}
           </span>
+          {musicKey && (
+            <span
+              title={t.songRow.musicKey}
+              className="shrink-0 text-xs font-semibold text-primary"
+            >
+              {musicKey}
+            </span>
+          )}
           {bookLabel && (
             <span className="text-[9px] text-text-muted shrink-0 ml-auto">
               {bookLabel}

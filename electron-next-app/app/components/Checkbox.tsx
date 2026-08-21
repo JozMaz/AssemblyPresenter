@@ -20,6 +20,7 @@ export default function Checkbox({
   return (
     <button
       type="button"
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => onChange(!checked)}
       title={hint}
       className={`flex items-center gap-1.5 text-left group ${className}`}

@@ -152,6 +152,7 @@ export const pl: Dict = {
     editSong: "Edytuj pieśń",
     alreadySelected: "Już na liście wybranych",
     addToSelection: "Dodaj do wybranych",
+    musicKey: "Tonacja",
   },
 
   songbooksTree: {

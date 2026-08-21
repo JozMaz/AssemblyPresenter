@@ -130,6 +130,11 @@ const readVisiblePreviews = (raw: string | null): OutputId[] => {
   }
 };
 
+const readDisplayId = (raw: string | null): number | null => {
+  const parsed = raw?.trim() ? Number(raw) : NaN;
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
 const callNet = async (
   method: "netStart" | "netStop" | "netStatus",
   id: OutputId,
@@ -276,12 +281,19 @@ function HomeContent({
   const editorMode = editorContext !== null;
 
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
-  const [selectedDisplayId, setSelectedDisplayId] = useState<number | null>(
-    null,
-  );
-  const [selectedDisplayId2, setSelectedDisplayId2] = useState<number | null>(
-    null,
-  );
+  const [displaysRead, setDisplaysRead] = useState(false);
+  const [selectedDisplayId, setSelectedDisplayId, displayHydrated] =
+    usePersistedState<number | null>(
+      `${LS_KEYS.outputDisplay}:out1`,
+      null,
+      readDisplayId,
+    );
+  const [selectedDisplayId2, setSelectedDisplayId2, displayHydrated2] =
+    usePersistedState<number | null>(
+      `${LS_KEYS.outputDisplay}:out2`,
+      null,
+      readDisplayId,
+    );
   const [hdmiActive, setHdmiActive] = useState(false);
   const [hdmi2Active, setHdmi2Active] = useState(false);
   const [blackoutActive, setBlackoutActive] = useState(true);
@@ -794,18 +806,29 @@ function HomeContent({
     closeEditor();
   };
 
+  // A remembered screen is only replaced when it is no longer plugged in, so a
+  // restart lands on the same monitor instead of on whichever one comes first.
   const refreshDisplays = async () => {
     if (!window.api?.getDisplays) return;
     const d = await window.api.getDisplays();
     setDisplays(d);
+    setDisplaysRead(true);
     const usable = d.filter((x) => !x.isCurrent);
-    if (selectedDisplayId === null && usable.length > 0) {
-      setSelectedDisplayId(usable[0].id);
-    }
-    if (selectedDisplayId2 === null && usable.length > 0) {
+    if (usable.length === 0) return;
+    const stillThere = (id: number | null) =>
+      id !== null && usable.some((x) => x.id === id);
+    if (!stillThere(selectedDisplayId)) setSelectedDisplayId(usable[0].id);
+    if (!stillThere(selectedDisplayId2)) {
       setSelectedDisplayId2(usable[usable.length - 1].id);
     }
   };
+
+  const readDisplaysOnce = useEffectEvent(() => void refreshDisplays());
+
+  useEffect(() => {
+    if (!displayHydrated || !displayHydrated2) return;
+    readDisplaysOnce();
+  }, [displayHydrated, displayHydrated2]);
 
   const toggleHdmi = async () => {
     if (hdmiActive) {
@@ -1038,8 +1061,13 @@ function HomeContent({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (target?.isContentEditable) return;
+      // A dialog owns the keyboard while it is up: nothing typed into it may
+      // move what is on the outputs behind it.
+      if (document.querySelector("[data-modal]")) return;
 
       if (e.key === "x" || e.key === "X") {
         e.preventDefault();
@@ -1277,6 +1305,7 @@ function HomeContent({
                         dividerWidth={dividerWidth}
                         positionText={id === "out2" ? positionText : undefined}
                         displays={displays}
+                        displaysRead={displaysRead}
                         selectedDisplayId={
                           id === "out1" ? selectedDisplayId : selectedDisplayId2
                         }
