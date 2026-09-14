@@ -284,7 +284,7 @@ export const en = {
     background: "Background behind the text",
     ipOnlyTitle: "IP only — HDMI has no transparency",
     ipOnlyBody:
-      "HDMI carries a solid picture with no alpha channel, so the box cannot be see-through — your video would never show through it. It is left undrawn rather than turned into a solid slab. Size and position above still apply. Switch this output to IP to use these.",
+      "HDMI carries a solid picture with no alpha channel, so the box cannot be see-through — your video would never show through it. It is left undrawn rather than turned into a solid slab, and its controls are hidden here. Size and position above still apply. Switch this output to IP to use them.",
     ipOnlyLuma:
       "The frame is black — key it out with a luma key in your streaming software.",
     horizontal: "Horizontal",
@@ -339,7 +339,7 @@ export const en = {
     hdmiNoAlphaBefore: "Size and position work as usual, but ",
     hdmiNoAlphaBold: "HDMI cannot send transparency",
     hdmiNoAlphaAfter:
-      " — it has no alpha channel, so the box behind the text could never let your video show through. Its controls stay visible but greyed out, and the box is not drawn. Switch to IP to use them.",
+      " — it has no alpha channel, so the box behind the text could never let your video show through. Its controls are hidden here, and the box is not drawn. Switch to IP to use them.",
     delay: "Delay",
     delayUnit: "s",
     delayOff: "off",
@@ -555,10 +555,12 @@ export const en = {
     addSecondLanguage: "Add a second language to this section",
     secondLanguage: "Second language",
     removeSection: "Remove section",
+    dragSectionHint: "Drag this bar to move the section",
+    insertSection: "Insert a section here",
 
     primaryColumn: "Output 1 — full section",
     lyricsPlaceholder: "Lyrics…",
-    enterTwiceHint: "Press Enter twice to move to the next section",
+    enterTwiceHint: "Press Enter twice to add a new section below this one",
     secondLanguagePlaceholder: "Second language…",
     translationOnly: "Second language is a translation only",
     translationOnlyHint: (label: string) =>

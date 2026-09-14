@@ -12,6 +12,7 @@ import fs from "fs";
 import path from "path";
 import vm from "vm";
 import { fileURLToPath } from "url";
+import { attachEditMenu } from "./editMenu.js";
 import * as netOutput from "./netOutput.js";
 import * as remoteServer from "./remoteServer.js";
 
@@ -45,6 +46,10 @@ const NATIVE_STRINGS = {
     exportHere: "Export here",
     nothingSelected: "Nothing selected.",
     noLocalData: "No local data to export yet.",
+    cut: "Cut",
+    copy: "Copy",
+    paste: "Paste",
+    selectAll: "Select All",
   },
   pl: {
     pickSongbook: "Wybierz plik JSON ze śpiewnikiem",
@@ -52,6 +57,10 @@ const NATIVE_STRINGS = {
     exportHere: "Zapisz tutaj",
     nothingSelected: "Nic nie wybrano.",
     noLocalData: "Nie ma jeszcze żadnych danych do zapisania.",
+    cut: "Wytnij",
+    copy: "Kopiuj",
+    paste: "Wklej",
+    selectAll: "Zaznacz wszystko",
   },
 };
 
@@ -132,6 +141,7 @@ function createWindow() {
     },
   });
   mainWindow = win;
+  attachEditMenu(win, L);
   win.on("closed", () => {
     mainWindow = null;
     closeOutputWindows();

@@ -109,6 +109,16 @@ import SongEditor, {
   type TargetBook,
 } from "./components/SongEditor";
 
+const TRANSPORT_KEYS = new Set([
+  " ",
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "x",
+  "X",
+]);
+
 const LEGACY_PREVIEW_KEYS: Record<string, OutputId> = {
   local: "out1",
   stream: "out2",
@@ -1061,6 +1071,9 @@ function HomeContent({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Copy, paste, quit and the like belong to the system, not to the app.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -1068,26 +1081,28 @@ function HomeContent({
       // A dialog owns the keyboard while it is up: nothing typed into it may
       // move what is on the outputs behind it.
       if (document.querySelector("[data-modal]")) return;
+      if (e.key === "Escape") return;
+
+      // Everything else is swallowed rather than left to the browser: a stray
+      // Tab must not move focus onto a button that the next Space then fires,
+      // in the middle of a service.
+      e.preventDefault();
+      if (!TRANSPORT_KEYS.has(e.key)) return;
 
       if (e.key === "x" || e.key === "X") {
-        e.preventDefault();
         toggleBlackout();
         return;
       }
 
       if (!player.currentSong) return;
       if (e.key === "ArrowDown" || e.key === " ") {
-        e.preventDefault();
         player.navigatePart("next");
       } else if (e.key === "ArrowUp") {
-        e.preventDefault();
         player.navigatePart("prev");
       } else if (e.key === "ArrowRight") {
-        e.preventDefault();
         if (player.currentSong.isMessage) player.navigateParagraph("next");
         else player.navigateSection("next");
       } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
         if (player.currentSong.isMessage) player.navigateParagraph("prev");
         else player.navigateSection("prev");
       }

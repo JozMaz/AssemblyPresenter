@@ -20,7 +20,16 @@ const BOOKS = [
 ];
 
 const SONG_KEYS = ["id", "number", "key", "title", "sequence", "text"];
-const SECTION_KEYS = ["order", "type", "number", "lines", "slides", "slidesLocked"];
+const SECTION_KEYS = [
+  "order",
+  "type",
+  "number",
+  "lines",
+  "slides",
+  "slidesLocked",
+  "isTranslation",
+];
+const BLOCK_KEYS = ["isTranslation", "sections", "translationLabel"];
 const TYPES = new Set(["verse", "chorus", "bridge", "ending"]);
 const KEY_SET = new Set(ALL_KEYS);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -85,6 +94,11 @@ function validateSections(where, sections, { primary }) {
       err(w, "slidesLocked patří jen na text[0]");
     if (sec.slidesLocked !== undefined && sec.slidesLocked !== true)
       err(w, "slidesLocked smí být jen true, nebo chybět");
+
+    if (primary && sec.isTranslation !== undefined)
+      err(w, "isTranslation patří jen na text[1]");
+    if (sec.isTranslation !== undefined && typeof sec.isTranslation !== "boolean")
+      err(w, "isTranslation musí být boolean");
 
     checkLines(`${w}.lines`, sec.lines, { allowEmpty: false });
 
@@ -186,10 +200,22 @@ function validateBook(stem) {
     song.text.forEach((block, bi) => {
       const bw = `${where}.text[${bi}]`;
       const bKeys = Object.keys(block).sort();
-      if (bKeys.join(",") !== "isTranslation,sections")
+      for (const k of bKeys) {
+        if (!BLOCK_KEYS.includes(k)) err(bw, `neznámý klíč "${k}"`);
+      }
+      if (!bKeys.includes("isTranslation") || !bKeys.includes("sections"))
         err(bw, `má mít {isTranslation, sections}, má {${bKeys.join(", ")}}`);
       if (typeof block.isTranslation !== "boolean")
         err(bw, "isTranslation musí být boolean");
+      if (block.translationLabel !== undefined) {
+        if (
+          typeof block.translationLabel !== "string" ||
+          block.translationLabel.trim() === ""
+        )
+          err(bw, "translationLabel musí být neprázdný text");
+        if (block.isTranslation !== true)
+          err(bw, "translationLabel patří jen k bloku označenému jako překlad");
+      }
       validateSections(bw, block.sections, { primary: bi === 0 });
     });
 

@@ -49,14 +49,19 @@ export function buildSongFromEditor(args: BuildSongArgs): SongEntry {
   const primarySections: SectionEntry[] = [];
   const secondarySections: SectionEntry[] = [];
 
+  const withText = (slides: EditorSlide[]) =>
+    slides.filter((sl) => toLines(sl.lines).length > 0);
+
   live.forEach((s, i) => {
     const order = i + 1;
-    const slides =
-      s.slidesLocked && s.slides.length > 0 ? s.slides : generateSlides(s);
+    // Hand-edited slides only win while they still carry the text. Emptied to
+    // nothing they would take the whole section down with them, so the section
+    // falls back to the lines it was written from.
+    const locked = s.slidesLocked ? withText(s.slides) : [];
+    const kept = locked.length > 0 ? locked : withText(generateSlides(s));
 
-    const primarySlides = slides
-      .map((sl) => toLines(sl.lines))
-      .filter((l) => l.length > 0);
+    const primarySlides = kept.map((sl) => toLines(sl.lines));
+    const altSlides = kept.map((sl) => toLines(sl.altLines));
 
     const entry: SectionEntry = {
       order,
@@ -65,10 +70,9 @@ export function buildSongFromEditor(args: BuildSongArgs): SongEntry {
       lines: primarySlides.flat(),
       slides: primarySlides,
     };
-    if (s.slidesLocked) entry.slidesLocked = true;
+    if (locked.length > 0) entry.slidesLocked = true;
     primarySections.push(entry);
 
-    const altSlides = slides.map((sl) => toLines(sl.altLines));
     const altLines = altSlides.flat();
     if (s.showAlt && altLines.length > 0) {
       secondarySections.push({
@@ -76,7 +80,7 @@ export function buildSongFromEditor(args: BuildSongArgs): SongEntry {
         type: s.type,
         number: s.number,
         lines: altLines,
-        slides: altSlides.slice(0, primarySlides.length),
+        slides: altSlides,
         isTranslation: s.isTranslation === true,
       });
     }

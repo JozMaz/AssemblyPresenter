@@ -154,6 +154,9 @@ function OutputPanel({
   const { group, chrome } = settings;
   const maxLines = group.kind === "max" ? group.lines : DEFAULT_MAX_LINES;
   const isSong = scope !== "bible" && scope !== "messages";
+  // A sermon chunk is one line with one stored slide, so every grouping choice
+  // lands on the same block — there is nothing here to pick.
+  const splitMatters = scope !== "messages";
 
   const setGroup = (kind: GroupMode["kind"]) =>
     onChange({
@@ -181,44 +184,46 @@ function OutputPanel({
       <div className="text-[11px] font-semibold text-text-primary mb-2">
         {label}
       </div>
-      <div className="flex items-center gap-1 mb-2">
-        {GROUP_CHOICES.map((choice) => (
-          <button
-            key={choice.kind}
-            onClick={() => setGroup(choice.kind)}
-            className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
-              group.kind === choice.kind
-                ? "bg-primary border-primary text-white"
-                : "bg-surface-secondary border-border text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            {choice.label}
-          </button>
-        ))}
-        {group.kind === "max" && (
-          <span className="flex items-center gap-1 ml-0.5">
+      {splitMatters && (
+        <div className="flex items-center gap-1 mb-2">
+          {GROUP_CHOICES.map((choice) => (
             <button
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => stepLines(-1)}
-              disabled={maxLines <= MIN_GROUP_LINES}
-              className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
+              key={choice.kind}
+              onClick={() => setGroup(choice.kind)}
+              className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
+                group.kind === choice.kind
+                  ? "bg-primary border-primary text-white"
+                  : "bg-surface-secondary border-border text-text-secondary hover:text-text-primary"
+              }`}
             >
-              <Icon name="Minus" size={10} />
+              {choice.label}
             </button>
-            <span className="w-3 text-center text-[11px] font-semibold text-text-primary tabular-nums">
-              {maxLines}
+          ))}
+          {group.kind === "max" && (
+            <span className="flex items-center gap-1 ml-0.5">
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => stepLines(-1)}
+                disabled={maxLines <= MIN_GROUP_LINES}
+                className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
+              >
+                <Icon name="Minus" size={10} />
+              </button>
+              <span className="w-3 text-center text-[11px] font-semibold text-text-primary tabular-nums">
+                {maxLines}
+              </span>
+              <button
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => stepLines(1)}
+                disabled={maxLines >= MAX_GROUP_LINES}
+                className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
+              >
+                <Icon name="Plus" size={10} />
+              </button>
             </span>
-            <button
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => stepLines(1)}
-              disabled={maxLines >= MAX_GROUP_LINES}
-              className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
-            >
-              <Icon name="Plus" size={10} />
-            </button>
-          </span>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       <div className="space-y-1">
         <Checkbox
           checked={chrome.header}
@@ -244,7 +249,7 @@ function OutputPanel({
             label={t.settings.chromeSecondary}
           />
         )}
-        {scope === "bible" && (
+        {scope === "bible" && (chrome.header || chrome.footer) && (
           <Checkbox
             checked={chrome.swapLabels}
             onChange={(checked) => setChrome("swapLabels", checked)}

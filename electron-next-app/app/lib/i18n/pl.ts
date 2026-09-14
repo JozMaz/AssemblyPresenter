@@ -29,7 +29,7 @@ export const pl: Dict = {
   sectionTypes: {
     verse: "Zwrotka",
     chorus: "Refren",
-    bridge: "Przejście",
+    bridge: "Bridge",
     ending: "Zakończenie",
   },
 
@@ -237,18 +237,18 @@ export const pl: Dict = {
     tabLive: "Na żywo",
     tabLibrary: "Biblioteka",
     searchIn: (group) => `Szukaj w: ${group}`,
-    building: "Buduję rejestr…",
+    building: "Buduję indeks…",
     nothing: "Nic nie znaleziono",
     show: "Pokaż",
     staged: "GOTOWE — naciśnij Pokaż, aby dać to na ekran",
     back: "Wstecz",
-    exact: "Dokładna frazа",
+    exact: "Dokładna fraza",
     connected: (count) =>
       count === 1 ? "1 telefon połączony" : `Telefony połączone: ${count}`,
   },
 
   outputPreview: {
-    boxModePadding: "Wg tekstu",
+    boxModePadding: "Według tekstu",
     boxModePaddingHint:
       "Tło dopasowuje się do tekstu, z marginesem dookoła",
     boxModeFixed: "Stałe",
@@ -273,7 +273,7 @@ export const pl: Dict = {
     netStart: "Uruchom",
     netStop: "Zatrzymaj",
     groupLive: (label) => `${label} — właśnie to jest na wyjściu`,
-    fade: "Przenikanie",
+    fade: "Przejście",
     textSize: "Rozmiar tekstu",
     textSizeHint:
       "Wielkość, do której tekst dąży — nie jest sztywna: gdy się nie mieści w kadrze, jest zmniejszany, a gdy zostaje miejsce, powiększany najwyżej o 20%.",
@@ -287,14 +287,14 @@ export const pl: Dict = {
     labelDividerHint:
       "Rysuje linię między tekstem a nazwą księgi lub kazania, po tej stronie, po której ta nazwa stoi",
     scale: "Wielkość",
-    anchorX: "Punkt X",
-    anchorY: "Punkt Y",
+    anchorX: "Wyrównanie X",
+    anchorY: "Wyrównanie Y",
     offsetX: "Lewo / prawo",
     offsetY: "Góra / dół",
     background: "Tło pod tekstem",
     ipOnlyTitle: "Tylko przez IP — HDMI nie przenosi przezroczystości",
     ipOnlyBody:
-      "HDMI przesyła pełny obraz bez kanału alfa, więc tło nie może być półprzezroczyste — Twoje wideo nigdy by przez nie nie prześwitywało. Zamiast rysować pełną plamę, tło jest pomijane. Wielkość i położenie ustawione wyżej nadal działają. Przełącz to wyjście na IP, aby korzystać z tych ustawień.",
+      "HDMI przesyła pełny obraz bez kanału alfa, więc tło nie może być półprzezroczyste — Twoje wideo nigdy by przez nie nie prześwitywało. Zamiast rysować pełną plamę, tło jest pomijane, a jego suwaki są tutaj ukryte. Wielkość i położenie ustawione wyżej nadal działają. Przełącz to wyjście na IP, aby z nich korzystać.",
     ipOnlyLuma:
       "Kadr jest czarny — usuń go kluczem luma w programie do streamingu.",
     horizontal: "W poziomie",
@@ -335,7 +335,7 @@ export const pl: Dict = {
 
     outputs: "Wyjścia",
     outputsHint:
-      "Naraz mogą działać dwa wyjścia. Każde idzie albo na ekran przez HDMI, albo pod adres internetowy przez IP, i pokazuje albo cały kadr, albo pasek dolny. Wielkość, położenie i przenikanie ustawiasz osobno dla Pieśni, Biblii i Kazań — w podglądzie po prawej.",
+      "Naraz mogą działać dwa wyjścia. Każde idzie albo na ekran przez HDMI, albo pod adres internetowy przez IP, i pokazuje albo cały kadr, albo pasek dolny. Wielkość, położenie i przejście ustawiasz osobno dla Pieśni, Biblii i Kazań — w podglądzie po prawej.",
     keepOneOutputOn: "Przynajmniej jedno wyjście musi zostać włączone",
     turnOutputOff: "Wyłącz to wyjście",
     turnOutputOn: "Włącz to wyjście",
@@ -351,7 +351,7 @@ export const pl: Dict = {
     hdmiNoAlphaBefore: "Wielkość i położenie działają normalnie, ale ",
     hdmiNoAlphaBold: "HDMI nie przenosi przezroczystości",
     hdmiNoAlphaAfter:
-      " — nie ma kanału alfa, więc tło pod tekstem nigdy nie przepuściłoby Twojego wideo. Suwaki tła zostają widoczne, ale wyszarzone, a tło nie jest rysowane. Przełącz na IP, aby z nich korzystać.",
+      " — nie ma kanału alfa, więc tło pod tekstem nigdy nie przepuściłoby Twojego wideo. Suwaki tła są tutaj ukryte, a tło nie jest rysowane. Przełącz na IP, aby z nich korzystać.",
     delay: "Opóźnienie",
     delayUnit: "s",
     delayOff: "brak",
@@ -364,11 +364,11 @@ export const pl: Dict = {
     lowerThirdsNote:
       "Przezroczysta nakładka z przyciemnionym tłem pod tekstem. Wielkość i położenie ustawiasz osobno dla Pieśni / Biblii / Kazań w podglądzie.",
     fullscreenNote:
-      "Wypełnia cały kadr. Rozmiar tekstu i przenikanie ustawiasz osobno dla Pieśni / Biblii / Kazań w podglądzie.",
+      "Wypełnia cały kadr. Rozmiar tekstu i przejście ustawiasz osobno dla Pieśni / Biblii / Kazań w podglądzie.",
 
     whatGoesOnOutputs: "Co trafia na każde wyjście",
     whatGoesOnOutputsHint:
-      "Ile tekstu pokazuje każde wyjście i jakie podpisy wyświetla — osobno dla każdego śpiewnika. Całość = cała zwrotka naraz, Zapisany podział = podział zapisany razem z pieśnią, Maks. linii = równy podział na części po najwyżej tyle linii, najkrótsza część na początku.",
+      "Ile tekstu pokazuje każde wyjście i jakie podpisy wyświetla — osobno dla każdego śpiewnika. Całość = cały fragment naraz, Zapisany podział = podział zapisany razem z pieśnią, Maks. linii = równy podział na części po najwyżej tyle linii, najkrótsza część na początku.",
     groupWhole: "Całość",
     groupSaved: "Zapisany",
     groupMaxLines: "Maks. linii",
@@ -483,18 +483,18 @@ export const pl: Dict = {
 
     organizations: "Organizacje",
     organizationsHint:
-      "Każda organizacja dostaje jeden token, działający na dowolnej liczbie urządzeń. Cofnięcie tokenu zablokuje je wszystkie przy następnym sprawdzeniu.",
+      "Każda organizacja dostaje jeden token, działający na dowolnej liczbie urządzeń. Unieważnienie tokenu zablokuje je wszystkie przy następnym sprawdzeniu.",
     newOrgPlaceholder: "Nazwa nowej organizacji",
     create: "Utwórz",
     copyTokenNow: "Skopiuj ten token teraz — nie zobaczysz go ponownie.",
     tokenSavedAck: "Zapisałem",
     noOrgs: "Nie ma jeszcze żadnej organizacji.",
     roleAdmin: "administrator",
-    revoked: "cofnięty",
+    revoked: "unieważniony",
     newTokenHint: "Wydaj nowy token — stary przestanie działać",
     newToken: "Nowy token",
     restore: "Przywróć",
-    revoke: "Cofnij",
+    revoke: "Unieważnij",
 
     offered: "Udostępnione do pobrania",
     offeredHint:
@@ -574,11 +574,13 @@ export const pl: Dict = {
     addSecondLanguage: "Dodaj drugi język do tego fragmentu",
     secondLanguage: "Drugi język",
     removeSection: "Usuń fragment",
+    dragSectionHint: "Przeciągnij ten pasek, aby przenieść fragment",
+    insertSection: "Wstaw fragment w tym miejscu",
 
     primaryColumn: "Wyjście 1 — cały fragment",
     lyricsPlaceholder: "Tekst…",
     enterTwiceHint:
-      "Naciśnij Enter dwa razy, aby przejść do następnego fragmentu",
+      "Naciśnij Enter dwa razy, aby dodać nowy fragment poniżej",
     secondLanguagePlaceholder: "Drugi język…",
     translationOnly: "Drugi język to tylko tłumaczenie",
     translationOnlyHint: (label) =>

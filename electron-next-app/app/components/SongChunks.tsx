@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { SongPlan } from "../lib/outputPlan";
 import type { ApiItem, SectionType } from "../lib/types";
 import { sectionLabel } from "../lib/songSchema";
+import { revealInList } from "../lib/listReveal";
 import { useI18n } from "../lib/i18n/context";
 
 const TYPE_COLOR: Record<SectionType, string> = {
@@ -41,10 +42,11 @@ export default function SongChunks({
       if (songChanged) listRef.current?.scrollTo({ top: 0 });
       return;
     }
-    activeRef.current?.scrollIntoView({
-      block: songChanged ? "center" : "nearest",
-      behavior: songChanged ? "auto" : "smooth",
-    });
+    revealInList(
+      activeRef.current,
+      listRef.current,
+      songChanged ? "auto" : "smooth",
+    );
   }, [activeStepIndex, currentSong.id]);
 
   return (

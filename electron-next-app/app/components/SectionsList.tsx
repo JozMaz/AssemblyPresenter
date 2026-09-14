@@ -5,6 +5,7 @@ import type { ApiItem, SectionListItem } from "../lib/types";
 import { getSongSections } from "../lib/songAdapter";
 import { normalizeSearch } from "../lib/textUtils";
 import { highlightSnippet, type HighlightResult } from "../lib/searchHighlight";
+import { revealInList } from "../lib/listReveal";
 import { useDebounced } from "../hooks/useDebounced";
 import { useI18n } from "../lib/i18n/context";
 import Icon from "./Icon";
@@ -114,7 +115,7 @@ export default function SectionsList({
   useEffect(() => {
     if (totalHits === 0) return;
     const el = listRef.current?.querySelector(`[data-hit="${currentHit}"]`);
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    revealInList(el as HTMLElement | null, listRef.current);
   }, [currentHit, totalHits, tokenKey]);
 
   useEffect(() => {
@@ -125,10 +126,11 @@ export default function SectionsList({
       if (songChanged) listRef.current?.scrollTo({ top: 0 });
       return;
     }
-    activeRef.current?.scrollIntoView({
-      block: songChanged ? "center" : "nearest",
-      behavior: songChanged ? "auto" : "smooth",
-    });
+    revealInList(
+      activeRef.current,
+      listRef.current,
+      songChanged ? "auto" : "smooth",
+    );
   }, [activeSectionIndex, currentSong?.id]);
 
   const [scrollNav, setScrollNav] = useState({
@@ -343,12 +345,7 @@ export default function SectionsList({
                 <Icon name="ArrowUp" size={14} />
               </button>
               <button
-                onClick={() =>
-                  activeRef.current?.scrollIntoView({
-                    block: "center",
-                    behavior: "smooth",
-                  })
-                }
+                onClick={() => revealInList(activeRef.current, listRef.current)}
                 disabled={!scrollNav.activeOffScreen}
                 title={
                   scrollNav.activeOffScreen

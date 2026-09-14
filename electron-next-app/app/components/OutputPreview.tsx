@@ -744,15 +744,17 @@ export default function OutputPreview({
                     inputRef={fadeRef}
                     {...fadeMs}
                   />
-                  <Slider
-                    label={t.outputPreview.textSize}
-                    hint={t.outputPreview.textSizeHint}
-                    min={40}
-                    max={200}
-                    step={5}
-                    inputRef={textScaleRef}
-                    {...textScale}
-                  />
+                  {editGroup !== "songs" && (
+                    <Slider
+                      label={t.outputPreview.textSize}
+                      hint={t.outputPreview.textSizeHint}
+                      min={40}
+                      max={200}
+                      step={5}
+                      inputRef={textScaleRef}
+                      {...textScale}
+                    />
+                  )}
                   <Slider
                     label={t.outputPreview.labelSize}
                     hint={t.outputPreview.labelSizeHint}
@@ -762,23 +764,25 @@ export default function OutputPreview({
                     inputRef={labelScaleRef}
                     {...labelScale}
                   />
-                  <div className="pt-1">
-                    <Checkbox
-                      checked={tightLabels}
-                      onChange={setTightLabels}
-                      label={t.outputPreview.tightLabels}
-                      hint={t.outputPreview.tightLabelsHint}
-                    />
-                  </div>
                   {editGroup !== "songs" && (
-                    <div className="pt-1">
-                      <Checkbox
-                        checked={labelDivider}
-                        onChange={setLabelDivider}
-                        label={t.outputPreview.labelDivider}
-                        hint={t.outputPreview.labelDividerHint}
-                      />
-                    </div>
+                    <>
+                      <div className="pt-1">
+                        <Checkbox
+                          checked={tightLabels}
+                          onChange={setTightLabels}
+                          label={t.outputPreview.tightLabels}
+                          hint={t.outputPreview.tightLabelsHint}
+                        />
+                      </div>
+                      <div className="pt-1">
+                        <Checkbox
+                          checked={labelDivider}
+                          onChange={setLabelDivider}
+                          label={t.outputPreview.labelDivider}
+                          hint={t.outputPreview.labelDividerHint}
+                        />
+                      </div>
+                    </>
                   )}
                 </div>
 
@@ -828,8 +832,8 @@ export default function OutputPreview({
                       {t.outputPreview.background}
                     </div>
 
-                    {!transparent && (
-                      <div className="space-y-1.5 rounded border border-border-secondary bg-surface-secondary p-2.5 mb-1.5">
+                    {!transparent ? (
+                      <div className="space-y-1.5 rounded border border-border-secondary bg-surface-secondary p-2.5">
                         <div className="flex items-center gap-1.5">
                           <Icon
                             name="Info"
@@ -847,89 +851,82 @@ export default function OutputPreview({
                           {t.outputPreview.ipOnlyLuma}
                         </p>
                       </div>
+                    ) : (
+                      <>
+                        <Segmented
+                          label={t.outputPreview.horizontal}
+                          options={BOX_MODES}
+                          value={boxModeX}
+                          onChange={setBoxModeX}
+                        />
+                        <div className={boxModeX === "padding" ? "" : "hidden"}>
+                          <Slider
+                            label={t.outputPreview.paddingX}
+                            min={0}
+                            max={25}
+                            step={0.5}
+                            inputRef={padXRef}
+                            {...boxPadX}
+                          />
+                        </div>
+                        <div className={boxModeX === "size" ? "" : "hidden"}>
+                          <Slider
+                            label={t.outputPreview.width}
+                            min={25}
+                            max={250}
+                            inputRef={widthRef}
+                            {...boxWidth}
+                          />
+                        </div>
+
+                        <Segmented
+                          label={t.outputPreview.vertical}
+                          options={BOX_MODES}
+                          value={boxModeY}
+                          onChange={setBoxModeY}
+                        />
+                        <div className={boxModeY === "padding" ? "" : "hidden"}>
+                          <Slider
+                            label={t.outputPreview.paddingY}
+                            min={0}
+                            max={25}
+                            step={0.5}
+                            inputRef={padYRef}
+                            {...boxPadY}
+                          />
+                        </div>
+                        <div className={boxModeY === "size" ? "" : "hidden"}>
+                          <Slider
+                            label={t.outputPreview.height}
+                            min={15}
+                            max={250}
+                            inputRef={heightRef}
+                            {...boxHeight}
+                          />
+                        </div>
+                        <Slider
+                          label={t.outputPreview.radius}
+                          min={0}
+                          max={100}
+                          inputRef={radiusRef}
+                          {...boxRadius}
+                        />
+                        <Slider
+                          label={t.outputPreview.darkness}
+                          min={0}
+                          max={100}
+                          inputRef={alphaRef}
+                          {...boxAlpha}
+                        />
+                        <Slider
+                          label={t.outputPreview.softEdges}
+                          min={0}
+                          max={600}
+                          inputRef={edgeRef}
+                          {...edgeFade}
+                        />
+                      </>
                     )}
-
-                    <Segmented
-                      label={t.outputPreview.horizontal}
-                      options={BOX_MODES}
-                      value={boxModeX}
-                      onChange={setBoxModeX}
-                      disabled={!transparent}
-                    />
-                    <div className={boxModeX === "padding" ? "" : "hidden"}>
-                      <Slider
-                        label={t.outputPreview.paddingX}
-                        min={0}
-                        max={25}
-                        step={0.5}
-                        inputRef={padXRef}
-                        {...boxPadX}
-                        disabled={!transparent}
-                      />
-                    </div>
-                    <div className={boxModeX === "size" ? "" : "hidden"}>
-                      <Slider
-                        label={t.outputPreview.width}
-                        min={25}
-                        max={250}
-                        inputRef={widthRef}
-                        {...boxWidth}
-                        disabled={!transparent}
-                      />
-                    </div>
-
-                    <Segmented
-                      label={t.outputPreview.vertical}
-                      options={BOX_MODES}
-                      value={boxModeY}
-                      onChange={setBoxModeY}
-                      disabled={!transparent}
-                    />
-                    <div className={boxModeY === "padding" ? "" : "hidden"}>
-                      <Slider
-                        label={t.outputPreview.paddingY}
-                        min={0}
-                        max={25}
-                        step={0.5}
-                        inputRef={padYRef}
-                        {...boxPadY}
-                        disabled={!transparent}
-                      />
-                    </div>
-                    <div className={boxModeY === "size" ? "" : "hidden"}>
-                      <Slider
-                        label={t.outputPreview.height}
-                        min={15}
-                        max={250}
-                        inputRef={heightRef}
-                        {...boxHeight}
-                        disabled={!transparent}
-                      />
-                    </div>
-                    <Slider
-                      label={t.outputPreview.radius}
-                      min={0}
-                      max={100}
-                      inputRef={radiusRef}
-                      {...boxRadius}
-                      disabled={!transparent}
-                    />
-                    <Slider
-                      label={t.outputPreview.darkness}
-                      min={0}
-                      max={100}
-                      inputRef={alphaRef}
-                      {...boxAlpha}
-                      disabled={!transparent}
-                    />
-                    <Slider
-                      label={t.outputPreview.softEdges}
-                      min={0}
-                      max={600}
-                      inputRef={edgeRef}
-                      {...edgeFade}
-                      disabled={!transparent}
-                    />
                   </div>
                 )}
 
