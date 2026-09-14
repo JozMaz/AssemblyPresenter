@@ -1,10 +1,44 @@
-# ChoirPresenter
+# ChoirPresenter — desktop app
 
-Electron + Next.js presentation app for songs, Bible verses and sermons.
-Two independent fullscreen outputs: main projection (Local) and a stream
-lower-third for vMix (Stream). Data lives in Cloudflare R2 behind a Worker
-(`../cloud-data-worker`) and is cached locally in `userData/data/` on first
-run.
+Electron shell around a statically exported Next.js UI. One operator window
+drives up to two independent outputs; everything else — the library, search,
+the editor, settings — lives in that window.
+
+## What it does
+
+**Content.** Songbooks (multiple, with per-song translations), two Bible
+translations, and a library of sermon transcripts. Search runs across all of
+it, with an exact-phrase toggle and ranked results.
+
+**Outputs.** Two at a time, each configured on its own:
+
+- *Sent by* — HDMI (a window on a second screen) or IP (a web address other
+  machines open as a browser source).
+- *Shows* — fullscreen (fills the frame, the main projection) or lower thirds
+  (a band of text over video). Lower thirds over IP get a transparent
+  background with a shaped, dimmed box behind the text; HDMI has no alpha
+  channel, so the box controls are hidden there.
+- *Delay* — holds an output behind by up to 20 s, in order, for when a stream
+  or a projector runs behind the room. The preview panel can stay live or
+  follow the delay.
+- Size, position, fade and captions are set separately for Songs, Bible and
+  Sermons, straight from the preview.
+
+**Slide splitting.** Per songbook you choose how much text an output shows:
+the whole section, the split saved with the song, or an even split into parts
+of at most N lines.
+
+**Phone remote.** Settings switches on a small web remote the operator opens on
+a phone on the same network — it browses, searches and advances the same
+player the keyboard drives.
+
+**Editing.** Songs are edited in the app, with sections reordered and inserted
+in place. Edits save locally always; an admin token also syncs them to the
+cloud.
+
+**Chrome.** Dark, light and system themes; Polish and English UI; a layout that
+remembers its panel sizes, the library position and the selected list between
+runs.
 
 ## Development
 
@@ -13,27 +47,59 @@ npm install
 npm run electron:dev   # Next dev server (port 3002) + Electron
 ```
 
+`npm run dev` alone serves the UI in a browser, but the outputs, the remote and
+all disk access live in the Electron main process, so most things need the full
+command.
+
 ## Build installers
 
 ```bash
+npm run pack       # .app/.exe without an installer, for a quick check
 npm run dist:mac   # dmg (x64 + arm64)
-npm run dist:win   # NSIS installer
+npm run dist:win   # NSIS installer (needs Wine on macOS)
 ```
 
 Releases are built by GitHub Actions on pushing a `v*.*.*` tag
-(`.github/workflows/release.yml`).
+(`.github/workflows/release.yml`). See [BUILD.md](BUILD.md) for icons, code
+signing and the phone-remote protocol.
+
+## Layout
+
+```
+app/                 the Next.js UI
+  components/        panels, modals, browsers, the editor
+  hooks/             song player, remote control, delayed output, persistence
+  lib/               outputs, slide splitting, search, access, i18n
+  mobile/            the phone remote page
+electron/
+  main.js            windows, IPC, data cache, config
+  netOutput.js       IP output servers (from port 7777, +10 per output)
+  remoteServer.js    the phone remote (from port 7800)
+  httpStatic.js      shared static serving
+scripts/             songbook build, sermon conversion, validation
+public/              fonts, the HDMI output page
+api/                 local data fallback for dev — not in git
+```
 
 ## Data
 
-- Cloud: Cloudflare Worker `choirpresenter-data` + R2 bucket (see
-  `../cloud-data-worker/README.md`).
-- Local cache: `userData/data/` (macOS:
-  `~/Library/Application Support/ChoirPresenter/data/`).
-- Song edits: saved locally always; synced to cloud via PUT when a write
-  token is set in Settings.
-- Original source JSONs (bibles, sermons, songbooks) are not in the repo —
-  backup lives in `~/Documents/ChoirPresenter-data-backup-2026-07-29/` and
-  the authoritative copy is in R2 (`cloud-data-worker/scripts/sync-down.mjs`
-  downloads it).
+- **Cloud:** Cloudflare Worker `choirpresenter-data` + R2 bucket. See
+  [../cloud-data-worker/README.md](../cloud-data-worker/README.md).
+- **Local cache:** `userData/data/` (macOS:
+  `~/Library/Application Support/ChoirPresenter/data/`, Windows:
+  `%APPDATA%/ChoirPresenter/data/`). Settings → Downloaded content picks what
+  is kept there; a manifest poll offers updates when the cloud copy changes.
+- **Settings:** small values in `localStorage`, machine-level config in
+  `userData/config.json`.
+- **Song edits:** saved locally always; pushed to the cloud when the token in
+  Settings is an admin token.
+- **Source JSONs** (Bibles, sermons, songbooks) are not in the repo — the
+  authoritative copy is in R2, and
+  `cloud-data-worker/scripts/sync-down.mjs` downloads it.
 
-See `BUILD.md` for historical build notes.
+## Access
+
+The app is locked until a token is entered. The token carries the identity —
+organization plus admin flag — and works on any number of devices. Admin
+tokens unlock Settings → Admin: organizations, token reissue, and what the
+catalog offers for download.

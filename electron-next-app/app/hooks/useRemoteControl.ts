@@ -47,9 +47,6 @@ interface Options {
   ) => void;
 }
 
-// The phone mirrors the keyboard rather than the mouse: a coarse move is a
-// paragraph in a sermon and a section everywhere else, exactly as the arrow
-// keys behave in the main window.
 const coarseMove = (player: Player, dir: "next" | "prev") => {
   if (player.currentSong?.isMessage) player.navigateParagraph(dir);
   else player.navigateSection(dir);
@@ -90,8 +87,6 @@ export function useRemoteControl({
       return sectionLabelFor(song, plan, plan.sectionStart[index], t.sectionTypes);
     };
     return {
-      // A remote speaks the language of the app it steers, not the one the
-      // phone's browser happens to be set to.
       lang,
       itemKey: song?.id ?? null,
       title: song?.title ?? "",
@@ -119,8 +114,6 @@ export function useRemoteControl({
     t,
   ]);
 
-  // The step list only changes when the item does, so it rides along just then
-  // and every move after that is a few dozen bytes.
   const sentKey = useRef<string | null>(null);
   const sentState = useRef<string>("");
 
@@ -193,9 +186,6 @@ type Handlers = Pick<
   "library" | "onOpenSong" | "onOpenBible" | "onOpenMessage"
 >;
 
-// Every row the phone can tap carries the address of what it opens, so acting
-// on one is a matter of reading it rather than of holding a second copy of the
-// library on the other side.
 function openRef(h: Handlers, ref: string, live: boolean) {
   const parts = ref.split(":");
 

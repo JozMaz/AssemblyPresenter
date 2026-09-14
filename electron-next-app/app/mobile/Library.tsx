@@ -14,7 +14,6 @@ interface Props {
   stagedRef: string | null;
 }
 
-// The same wait the panels on the computer use.
 const DEBOUNCE_MS = 120;
 
 export default function MobileLibrary({
@@ -31,8 +30,6 @@ export default function MobileLibrary({
   const [answer, setAnswer] = useState<RemoteAnswer | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Only the newest request may paint: on a slow index an earlier, longer
-  // search can land after a later one and overwrite the right answer.
   const run = useRef(0);
 
   useEffect(() => {
@@ -93,8 +90,6 @@ export default function MobileLibrary({
               enterKeyHint="search"
               autoCorrect="off"
               autoCapitalize="none"
-              // Below 16px a phone browser zooms the page in on focus and
-              // leaves it there, which throws the whole layout off centre.
               className="flex-1 min-w-0 bg-transparent text-[16px] text-text-primary placeholder-text-muted outline-none"
             />
             {query && (
@@ -139,8 +134,6 @@ export default function MobileLibrary({
           </p>
         )}
 
-        {/* Chapters and verses are numbers, so they read better as a grid the
-            thumb can hit than as one row per line. */}
         {isNumberGrid(rows) ? (
           <div className="grid grid-cols-6 gap-1.5 p-3">
             {rows.map((row) => (

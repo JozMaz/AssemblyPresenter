@@ -47,8 +47,6 @@
         padding: 0;
         box-sizing: border-box;
       }
-      /* Every label on the output reads from here: the reference and the book
-         name, a song header and its footer, the title of a sermon. */
       :root {
         --label-size: calc(2vw * var(--label-scale, 1));
       }
@@ -60,17 +58,11 @@
       html.overlay body {
         background: transparent;
       }
-      /* Placement is independent of the painted box: a lower third over HDMI
-         positions and scales its text the same way, it just cannot carry a
-         transparent background, so nothing is drawn behind it. */
       html.boxed #content {
         transform: translate(var(--box-offset-x, 0vw), var(--box-offset-y, 0vh))
           scale(var(--box-scale, 0.4));
         transform-origin: bottom center;
       }
-      /* The box travels with the text it belongs to instead of snapping to the
-         next one: it takes the whole fade to move from one shape to the other,
-         so the text on its way out is never left standing outside it. */
       html.overlay #content::before {
         content: "";
         position: absolute;
@@ -90,8 +82,6 @@
         border-radius: var(--box-radius, 3vw);
         filter: blur(calc(var(--edge-fade, 0) * 0.025vw));
       }
-      /* Settings and resizes reshape the box while nothing is moving on screen,
-         and so does the first text after a blank — those land at once. */
       html.overlay.box-snap #content::before {
         transition: opacity var(--fade-ms, 320ms) ease-in-out;
       }
@@ -215,8 +205,6 @@
         content: "\00a0";
         font-size: var(--label-size, 2vw);
       }
-      /* A grid column sized by the label: the line has no width of its own, so
-         it stretches to the name it belongs to and never past it. */
       .title-row.lined {
         display: grid;
         justify-content: center;
@@ -489,8 +477,6 @@
         });
       }
 
-      // Bible and sermons: fit against the full height, then shrink the block
-      // down to the text so the labels sit next to it instead of at the edges.
       function fitFlowText(scope) {
         const els = Array.from(scope.querySelectorAll(".text-flow"));
         if (!els.length) return;
@@ -540,8 +526,6 @@
         return (boxStart + boxEnd) / 2 - (inkStart + inkEnd) / 2;
       };
 
-      // Geometry set inside here lands without the morph above: nothing is on
-      // screen that the box would have to travel with.
       function withoutBoxMorph(update) {
         const root = document.documentElement;
         root.classList.add("box-snap");
@@ -557,8 +541,6 @@
         }
         const content = document.getElementById("content");
         if (!layer || !content) return;
-        // Measured where it was laid out, not where it currently sits, so the
-        // shift below is the whole distance to the anchor every time.
         layer.style.transform = "";
         const base = content.getBoundingClientRect();
         if (!base.width || !base.height) return;
@@ -591,11 +573,6 @@
           base.top,
           base.bottom,
         );
-        // The anchoring belongs to the layer, not to the pair of them: the text
-        // fading out stays exactly where it was written while the one coming in
-        // arrives already anchored, so a shorter slide never drags it along.
-        // Percentages of the layer's own box, so the scale on #content reaches
-        // them the same way it reaches everything else inside it.
         layer.style.transform = `translate(${
           (shiftX / base.width) * 100
         }%, ${(shiftY / base.height) * 100}%)`;
@@ -613,9 +590,6 @@
       let frontIndex = 0;
       let shownHtml = null;
 
-      // The layer holding the newest html. applyUpdate hands it over a frame
-      // before the fade moves the active class onto it, so `.layer.active` is
-      // one update behind and anything measured from it would be too.
       const currentLayer = () => layers[frontIndex];
 
       function applyUpdate(html) {

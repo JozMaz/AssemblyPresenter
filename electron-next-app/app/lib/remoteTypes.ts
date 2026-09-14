@@ -29,8 +29,6 @@ export type RemoteCommand =
   | { type: "open"; ref: string; live: boolean }
   | { type: "blackout" };
 
-// One row shape for all three sections: a song, a verse and a paragraph differ
-// in what fills it, not in how it is tapped.
 export interface RemoteRow {
   ref: string;
   primary: string;
@@ -56,8 +54,6 @@ export interface RemoteAnswer {
   building?: boolean;
 }
 
-// The same ceilings the panels on the computer use, so a phone and the desk
-// never disagree about how far a search reaches.
 export const SEARCH_LIMITS = { songs: 100, bible: 200, messages: 200 } as const;
 
 export const EMPTY_REMOTE_STATE: RemoteState = {

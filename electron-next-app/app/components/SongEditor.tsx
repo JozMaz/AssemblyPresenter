@@ -38,8 +38,6 @@ interface SongEditorProps {
 
 const NEW_SECTION_TYPE: SectionType = "verse";
 
-// Only the run that would collide moves up, so a song deliberately numbered
-// 1, 3, 5 keeps its gaps instead of being renumbered behind the operator.
 const shiftCollisions = (
   rest: EditorSection[],
   type: SectionType,
@@ -58,9 +56,6 @@ const shiftCollisions = (
   });
 };
 
-// The exact inverse, and it stops the moment the numbers stop looking like the
-// shift left them: a section that never held text must leave no trace, but a
-// number the operator typed by hand is never touched.
 const unshiftCollisions = (
   rest: EditorSection[],
   type: SectionType,
@@ -79,8 +74,6 @@ const unshiftCollisions = (
   });
 };
 
-// Only a section this editing session added, and left empty, leaves no trace.
-// A section the operator emptied is still their own numbering.
 const dropEmptySections = (
   list: EditorSection[],
   inserted: Set<string>,
@@ -255,7 +248,6 @@ export default function SongEditor({
       ),
     );
 
-  // Functional so it composes with a patch queued in the same handler.
   const addSection = (at?: number): string => {
     const id = crypto.randomUUID();
     inserted.current.add(id);
@@ -286,8 +278,6 @@ export default function SongEditor({
       return next;
     });
 
-  // The field is free text so it can be cleared and retyped; the section keeps
-  // its last valid number until a usable one is entered.
   const [numberDrafts, setNumberDrafts] = useState<Record<string, string>>({});
 
   const typeNumber = (id: string, raw: string) => {
@@ -323,9 +313,6 @@ export default function SongEditor({
     el.setSelectionRange(el.value.length, el.value.length);
   }, [sections]);
 
-  // A blank line is how you finish a verse on paper, so a second Enter at the
-  // end of a section opens the next one instead of leaving an empty line
-  // behind — a fresh section right below, never a jump into written text.
   const handleLinesKeyDown = (
     e: React.KeyboardEvent<HTMLTextAreaElement>,
     section: EditorSection,

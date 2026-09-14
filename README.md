@@ -1,0 +1,86 @@
+# ChoirPresenter
+
+Presentation app for churches: songs, Bible passages and sermon transcripts on
+screen, driven from a single operator window. Built with Electron and Next.js,
+with the content library hosted in Cloudflare R2 behind a Worker.
+
+Two outputs run at once. Each one goes either to a second screen over HDMI or
+to a web address over IP that streaming software picks up as a browser source,
+and each shows either a fullscreen slide or a lower third over video. What the
+congregation sees and what the stream sees are configured separately.
+
+## Download
+
+Installers for macOS (`.dmg`) and Windows (`.exe`) are on the
+[Releases page](https://github.com/JozMaz/choirpresenter/releases).
+
+The builds are not code-signed. On macOS the first launch needs right-click →
+Open; on Windows, "More info" → "Run anyway" past SmartScreen.
+
+The app is locked until an access token is entered. Tokens are issued by the
+admin — see [Access](#access) below.
+
+## Repository layout
+
+```
+electron-next-app/     the desktop app (Electron shell + Next.js UI)
+cloud-data-worker/     Cloudflare Worker + R2 backend, token registry, CLI
+docs/                  design notes and plans
+.github/workflows/     release build on a v*.*.* tag
+```
+
+## Quick start
+
+```bash
+cd electron-next-app
+npm install
+npm run electron:dev
+```
+
+That runs the Next dev server on port 3002 and opens the Electron window
+against it. You will need an access token to get past the lock screen.
+
+The backend is already deployed — a dev checkout talks to the live Worker and
+caches what it downloads under `userData/data/`. Running your own copy of the
+backend is only needed if you want to change it; see
+[cloud-data-worker/README.md](cloud-data-worker/README.md).
+
+## How the data works
+
+Songbooks, Bibles and sermons are not in this repository — they are ~114 MB of
+JSON living in the R2 bucket. The app downloads what you pick in Settings →
+Downloaded content and keeps it in the per-user data folder
+(`~/Library/Application Support/ChoirPresenter/data/` on macOS,
+`%APPDATA%/ChoirPresenter/data/` on Windows). A manifest poll detects new
+versions and offers an update.
+
+Songs you write or edit are saved locally. An admin token also pushes them back
+to the cloud.
+
+## Access
+
+A token is the identity — it says which organization you are and whether you
+are the admin, and the same token works on any number of devices.
+
+| Role | Sees | Cloud writes |
+|---|---|---|
+| `admin` | everything | yes — imports and publishes songbooks |
+| `org` | everything published | no |
+| no token | nothing, the app stays locked | no |
+
+Admins manage organizations and tokens from Settings → Admin, or from the CLI
+in `cloud-data-worker/scripts/manage-tokens.mjs`.
+
+## Releases
+
+Pushing a `v*.*.*` tag triggers
+[`.github/workflows/release.yml`](.github/workflows/release.yml): macOS and
+Windows runners build the installers and a GitHub Release is published with
+both attached and generated notes.
+
+## Further reading
+
+- [electron-next-app/README.md](electron-next-app/README.md) — the app: features, structure, development
+- [electron-next-app/BUILD.md](electron-next-app/BUILD.md) — packaging, installers, code signing, phone remote protocol
+- [cloud-data-worker/README.md](cloud-data-worker/README.md) — Worker setup, API, token registry
+- [docs/](docs/) — schema and multi-tenancy notes

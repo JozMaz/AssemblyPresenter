@@ -67,8 +67,6 @@ export function useSongPlayer(config: OutputConfig) {
     }));
   };
 
-  // Reopening what a tab had last: the position comes back with the item, but
-  // nothing is pushed to the outputs until the operator clicks.
   const restoreOpened = (item: ApiItem, stepIndex: number) => {
     setState((prev) => ({
       ...prev,
@@ -253,7 +251,6 @@ export function useSongPlayer(config: OutputConfig) {
       if (!song) return prev;
       const plan = planFor(song, config);
       if (plan.steps.length === 0) return prev;
-      // A stored spot can outlive an edit that shortened the song.
       const target = Math.min(Math.max(0, stepIndex), plan.steps.length - 1);
       return {
         ...prev,
@@ -279,9 +276,6 @@ export function useSongPlayer(config: OutputConfig) {
   const currentStep =
     currentStepIndex >= 0 ? currentPlan.steps[currentStepIndex] : null;
 
-  // The panel can sit on something the outputs are not showing — either a
-  // pre-selected entry or a tab that was reopened. Only report a live index
-  // when the outputs really are on the item in front of the operator.
   const showingLive =
     !!live && !!state.currentSong && live.song.id === state.currentSong.id;
 

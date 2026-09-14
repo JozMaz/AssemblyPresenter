@@ -16,7 +16,7 @@ const TYPE_LABEL = {
 
 export function sequenceToken(type, number) {
   const prefix = TOKEN_PREFIX[type];
-  if (!prefix) throw new Error(`neznámý typ sekce: ${type}`);
+  if (!prefix) throw new Error(`unknown section type: ${type}`);
   if (type === "verse") return `V${number}`;
   return number === 1 ? prefix : `${prefix}${number}`;
 }

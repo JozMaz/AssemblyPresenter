@@ -153,7 +153,7 @@ for (const f of files) {
     process.exit(1);
   }
 }
-console.log(""); // newline after skip counter
+console.log("");
 console.log(`Uploaded ${uploaded}, skipped ${skipped} unchanged.`);
 
 if (uploaded === 0) {

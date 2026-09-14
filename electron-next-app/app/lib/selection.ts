@@ -12,8 +12,6 @@ export interface BibleChapterRef {
 
 interface SelectedBase {
   key: string;
-  // Where the operator was when the entry was put on the list: the verse, the
-  // chunk or the part. Reopening it lands there instead of at the top.
   stepIndex: number;
 }
 
@@ -43,9 +41,6 @@ export const bibleEntryKey = (ref: BibleChapterRef): string =>
 
 export const messageEntryKey = (dateKey: string): string => `msg:${dateKey}`;
 
-// Bible chapters and sermons are kept as references rather than as the loaded
-// item: one sermon carries its whole text, and a handful of them would blow
-// past what localStorage can hold.
 export function entryFor(
   item: ApiItem,
   stepIndex: number,
@@ -128,8 +123,6 @@ export function moveEntry(
   return next;
 }
 
-// Before this list could hold anything but songs it was persisted as bare
-// ApiItems, so anything without a `kind` is one of those.
 export function readSelectedEntries(raw: string | null): SelectedEntry[] {
   if (!raw) return [];
   try {

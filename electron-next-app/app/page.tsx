@@ -368,8 +368,6 @@ function HomeContent({
 
   const toggleBlackout = () => setBlackoutActive((b) => !b);
 
-  // The phone reaches only what this machine already has open: the songbooks
-  // and the Bible the operator picked, nothing more.
   const remoteLibrary = useMemo<LibrarySource>(() => {
     const bibleKey = (player.currentSong?.bibleMeta?.bibleKey ??
       selection.bibles[0] ??
@@ -432,8 +430,6 @@ function HomeContent({
     };
   }, [remoteEnabled]);
 
-  // Phones come and go without the app hearing about it, so the count in the
-  // settings is refreshed while that panel is the thing being looked at.
   useEffect(() => {
     if (!settingsOpen || !remoteEnabled) return;
     const timer = setInterval(async () => {
@@ -573,8 +569,6 @@ function HomeContent({
     }
   };
 
-  // The list keeps the spot you were on, so an entry added while reading a
-  // verse comes back at that verse rather than at the top of the chapter.
   const selectItem = (item: ApiItem) => {
     const entry = entryFor(item, player.stepIndex);
     if (!entry || selectedKeys.has(entry.key)) return;
@@ -588,8 +582,6 @@ function HomeContent({
         ? buildBibleItem(entry)
         : await buildMessageItem(entry.dateKey, entry.title);
 
-  // A single click only pre-selects: the entry opens in the panel at its saved
-  // spot and the outputs keep whatever they were showing.
   const openEntry = async (entry: SelectedEntry, goLive: boolean) => {
     const item = await itemForEntry(entry);
     if (!item) return;
@@ -816,8 +808,6 @@ function HomeContent({
     closeEditor();
   };
 
-  // A remembered screen is only replaced when it is no longer plugged in, so a
-  // restart lands on the same monitor instead of on whichever one comes first.
   const refreshDisplays = async () => {
     if (!window.api?.getDisplays) return;
     const d = await window.api.getDisplays();
@@ -862,9 +852,6 @@ function HomeContent({
     setHdmi2Active(true);
   };
 
-  // Switching a slot's type or turning it off has to take the previous carrier
-  // down with it, otherwise a stale HDMI window or web server keeps serving
-  // whatever was last on it.
   useEffect(() => {
     if (!outputs.out1.enabled || outputs.out1.type !== "hdmi") {
       if (hdmiActive) {
@@ -893,8 +880,6 @@ function HomeContent({
   const currentSong = player.currentSong;
   const currentStepIndex = player.stepIndex;
 
-  // Every tab keeps the last thing opened from it together with the part the
-  // operator stopped on.
   useEffect(() => {
     if (!currentSong) return;
     const entry = entryFor(currentSong, currentStepIndex);
@@ -905,7 +890,6 @@ function HomeContent({
     const remembered = recallOpened(TAB_KIND[libraryTab]);
     if (!remembered || remembered.entry.key === activeKey) return;
     const item = await itemForEntry(remembered.entry);
-    // A sermon is read from disk, so a quick second switch can land first.
     if (item && useLibraryState.getState().tab === libraryTab) {
       player.restoreOpened(item, remembered.stepIndex);
     }
@@ -948,9 +932,6 @@ function HomeContent({
     liveTranslationLabel,
   ]);
 
-  // Everything past this point runs on the delayed frames, so an output that is
-  // held back is held back everywhere: the screen, the browser source and the
-  // preview that claims to mirror them.
   const out1Frame = useDelayedOutput(
     outputHtml.out1,
     blackoutActive,
@@ -966,8 +947,6 @@ function HomeContent({
     out2: out2Frame,
   };
 
-  // The preview and the carriers are independent renders of the same HTML, so
-  // the panel can stay live while the screen runs behind.
   const previewFrames: Record<OutputId, OutputFrame> = {
     out1: outputs.out1.delayPreview
       ? out1Frame
@@ -1071,21 +1050,15 @@ function HomeContent({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Copy, paste, quit and the like belong to the system, not to the app.
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (target?.isContentEditable) return;
-      // A dialog owns the keyboard while it is up: nothing typed into it may
-      // move what is on the outputs behind it.
       if (document.querySelector("[data-modal]")) return;
       if (e.key === "Escape") return;
 
-      // Everything else is swallowed rather than left to the browser: a stray
-      // Tab must not move focus onto a button that the next Space then fires,
-      // in the middle of a service.
       e.preventDefault();
       if (!TRANSPORT_KEYS.has(e.key)) return;
 

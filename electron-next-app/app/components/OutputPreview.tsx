@@ -124,9 +124,6 @@ function useSliderSetting(
   ref: React.RefObject<HTMLInputElement | null>,
 ) {
   const [value, setValue] = useState(fallback);
-  // Which key the DOM input currently holds a value for. Until the load effect
-  // has run for a new key, the input still shows the previous profile — writing
-  // it back would overwrite the profile we just switched to.
   const loadedKey = useRef<string | null>(null);
   const timer = useRef(0);
   const last = useRef(0);
@@ -294,9 +291,6 @@ export default function OutputPreview({
   const transparent = supportsTransparency(def);
   const lower = mode === "lowerThirds";
 
-  // Editing follows whatever is on the output, so tuning always lands on the
-  // profile you can see. Picking another one in the modal is a temporary look
-  // and is dropped as soon as the output moves to a different kind of content.
   const [override, setOverride] = useState<DisplayGroup | null>(null);
   const [lastGroup, setLastGroup] = useState(group);
   if (group !== lastGroup) {
@@ -535,16 +529,11 @@ export default function OutputPreview({
     ],
   );
 
-  // The sliders load their profile in an effect, so right after a group change
-  // they still hold the previous profile's numbers. Only trust them while the
-  // modal is actually driving them; otherwise storage is the source of truth,
-  // and it is already correct the moment the group flips.
   const editing = settingsOpen && editGroup === group;
   const liveConfig = useMemo(
     () => (editing ? config : readOverlayConfig(id, mode, group)),
     [editing, config, id, mode, group],
   );
-  // Debounce only the dragging; a group switch has to land before its text does.
   const debounced = useDebounced(liveConfig, 120);
   const outConfig = editing ? debounced : liveConfig;
 
@@ -553,8 +542,6 @@ export default function OutputPreview({
       if (running) window.api?.netConfig?.(id, outConfig);
       return;
     }
-    // A lower third over HDMI keeps the placement of the IP one — only the
-    // shaded box, which needs a transparent frame to sit on, is left out.
     window.api?.setHdmiConfig?.(id === "out1" ? 1 : 2, {
       fadeMs: outConfig.fadeMs,
       bibleScale: outConfig.bibleScale,
@@ -590,8 +577,6 @@ export default function OutputPreview({
     setTimeout(() => setCopied(false), 1500);
   };
 
-  // Fit reflows the box to the whole frame so a small lower third stays
-  // readable in the panel. Nothing here reaches the actual output.
   const showOverlay = transparent && !zoomFit;
   const frameBg = lower ? DEFAULT_BG : undefined;
 

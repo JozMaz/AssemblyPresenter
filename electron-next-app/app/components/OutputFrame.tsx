@@ -92,9 +92,6 @@ export default function OutputFrame({
     push({ type: "view-blackout", active: blackout });
   }, [push]);
 
-  // The embedded view announces itself whenever its document (re)loads. Without
-  // this the frame would keep whatever it had before the reload, because the
-  // effects below only fire when their own input changes.
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
@@ -106,9 +103,6 @@ export default function OutputFrame({
     return () => window.removeEventListener("message", onMessage);
   }, [pushAll]);
 
-  // Same order as pushAll and as the network stream: the config has to land
-  // before the html it applies to, or a group switch lays the new text out
-  // under the profile of the one that just left.
   useEffect(() => {
     if (ready) push({ type: "view-config", config });
   }, [config, ready, push]);

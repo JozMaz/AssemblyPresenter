@@ -46,8 +46,6 @@ const tokensOf = (query: string): string[] => {
   return norm ? norm.split(" ").filter(Boolean) : [];
 };
 
-// "Jan 3,16", "j 3 16" and "Jan 3" all mean the same jump. Anything that does
-// not end in numbers is left to the full-text search.
 export function parseReference(
   query: string,
 ): { book: string; chapter: number; verse?: number } | null {
@@ -247,8 +245,6 @@ async function searchBible(
   }));
 }
 
-// Sermons are searched on both fronts the panel searches: the title of the
-// sermon and every paragraph in it, ranked against each other in one list.
 async function searchMessages(
   tokens: string[],
   exact: boolean,
@@ -301,8 +297,6 @@ async function searchMessages(
   return rows.slice(0, SEARCH_LIMITS.messages).map((r) => r.row);
 }
 
-// The reference match is offered above the full-text hits rather than instead
-// of them: "Jan 3" is a jump for one person and a search term for another.
 function referenceRow(src: LibrarySource, query: string): RemoteRow | null {
   const ref = parseReference(query);
   if (!ref || !src.bible) return null;
@@ -337,8 +331,6 @@ export async function search(
   const tokens = tokensOf(query);
   if (tokens.length === 0) return EMPTY;
 
-  // An index that is still being built would answer "nothing found", which
-  // reads as a broken search rather than one that is not ready yet.
   if (group === "bible" && src.bibleKey && !isBibleVerseIndexReady(src.bibleKey))
     return { title: "", rows: [], building: true };
   if (group === "messages" && !isMessageChunkIndexReady())

@@ -20,8 +20,6 @@ import {
 } from "../lib/remoteTypes";
 import { getThemePref, resolveTheme, setThemePref } from "../lib/theme";
 
-// Served from the app's own port in a build; from the Next dev server while
-// developing, where the commands still have to reach the Electron process.
 const DEV_UI_PORT = "3002";
 const REMOTE_PORT = "7800";
 
@@ -33,9 +31,6 @@ const apiBase = () => {
 
 type Link = "connecting" | "open" | "lost";
 
-// The page is loaded before it can know which way the phone is set, so the
-// theme is read the same way the rest of the app reads its language: from
-// outside React, with the dark default standing in until the phone answers.
 const themeListeners = new Set<() => void>();
 
 const subscribeTheme = (onChange: () => void) => {
@@ -61,12 +56,10 @@ function useWakeLock(active: boolean) {
         };
         sentinel = (await nav.wakeLock?.request("screen")) ?? null;
       } catch {
-        /* denied or unsupported — the screen just dims as usual */
+        /* denied or unsupported */
       }
     };
 
-    // The lock is dropped whenever the page hides, so it is taken again on
-    // the way back or the phone would sleep after the first glance away.
     const onVisible = () => {
       if (document.visibilityState === "visible" && !dropped) void request();
     };
@@ -128,7 +121,6 @@ export default function MobilePage() {
     if (isLang(state.lang) && state.lang !== lang) setLang(state.lang);
   }, [state.lang, lang, setLang]);
 
-  // A different item means a different list, so following starts over.
   const [followedItem, setFollowedItem] = useState(state.itemKey);
   if (followedItem !== state.itemKey) {
     setFollowedItem(state.itemKey);
@@ -162,9 +154,6 @@ export default function MobilePage() {
     }).catch(() => setLink("lost"));
   }, []);
 
-  // Optimistic: the highlight moves on touch and the answer from the app
-  // corrects it a few milliseconds later, so a slow moment on the wi-fi never
-  // looks like a press that did not land.
   const step = (dir: "next" | "prev") => {
     setFollow(true);
     setState((prev) => {
@@ -188,20 +177,14 @@ export default function MobilePage() {
   };
 
   useEffect(() => {
-    // Measuring a hidden list gives zeroes, which would scroll it to the top
-    // behind the operator's back and leave it there.
     if (!follow || tab !== "live") return;
     const el = activeRef.current;
     const list = listRef.current;
     if (!el || !list) return;
-    // A third down the frame rather than centred: what comes next matters as
-    // much as what is on now.
     const target = el.offsetTop - list.clientHeight / 3;
     list.scrollTo({ top: Math.max(0, target), behavior: "smooth" });
   }, [state.stepIndex, state.itemKey, follow, tab]);
 
-  // Opening from the library only stages: the outputs keep what they show
-  // until Show is pressed, so a stray tap in a pocket cannot change the screen.
   const open = (ref: string, live: boolean) => {
     navigator.vibrate?.(8);
     send({ type: "open", ref, live });
@@ -293,9 +276,6 @@ export default function MobilePage() {
         />
       )}
 
-      {/* Following is dropped by the hand, not by the scroll position: a long
-          smooth jump keeps scrolling well after it was asked for, and reading
-          that as "the operator took over" would strand the list. */}
       <div
         hidden={tab !== "live"}
         ref={listRef}

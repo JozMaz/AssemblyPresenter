@@ -47,30 +47,10 @@ brew install --cask wine-stable
 
 After that `npm run dist:win` works.
 
-**Alternative:** GitHub Actions with a Windows runner (recommended for CI):
-
-```yaml
-# .github/workflows/build.yml
-name: Build
-on: push
-jobs:
-  build:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - run: npm ci
-      - run: npm run build
-      - run: npx electron-builder --publish=never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.os }}
-          path: dist/*.{dmg,exe,zip}
-```
+**In CI:** pushing a `v*.*.*` tag runs
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) — macOS and
+Windows runners build their own installers and a GitHub Release is published with
+both attached. No Wine involved, and it is how every release so far was made.
 
 ## Architecture
 
@@ -91,14 +71,19 @@ if (app.isPackaged) {
 ### Asset paths
 In production `assetPrefix: "./"` — relative paths for file:// loading.
 
-### API data (JSONs)
-`api/Bibles/`, `api/SongBooks/*-converted.json`, `api/Messages/pl-*.json`
-are included in the build. `asarUnpack: ["api/**/*"]` means they are unpacked
-outside the `app.asar` archive — allowing reads and potential writes.
+### Data at runtime
 
-**Currently the packed app is read-only** — clicking Save in the editor
-does not throw (the IPC write is attempted and may fail silently). For full
-read/write in production see "User data storage" below.
+No content ships inside the installer. `build.files` packs only `electron/`,
+`out/` and `package.json`; songbooks, Bibles and sermons are downloaded from the
+Worker on demand and cached in the per-user data folder:
+
+- macOS: `~/Library/Application Support/ChoirPresenter/data/`
+- Windows: `%APPDATA%/ChoirPresenter/data/`
+
+That folder is writable in the packed app, so the editor saves there as well.
+Machine-level settings live next to it in `config.json`. Settings → Downloaded
+content picks what is kept, and Delete downloaded data clears it without touching
+your own songs or the token.
 
 ## Phone control (`/mobile`)
 
@@ -127,62 +112,22 @@ for its assets relative to itself (`assetPrefix: "./"`), so from `/mobile/` the
 browser would look for them one folder deeper. `/mobile/` and `/` both redirect
 to it.
 
-## Auto-update
+## Auto-update (not wired up)
 
-Requires `electron-updater`:
+The app does not update itself — new versions are installed by hand from the
+[Releases page](https://github.com/JozMaz/choirpresenter/releases).
+
+Half the groundwork is there: the release workflow already uploads the
+`latest-mac.yml` / `latest.yml` manifests and `.blockmap` files that
+electron-updater reads. Finishing it would take:
 
 ```bash
 npm install electron-updater
 ```
 
-And add to `electron/main.js`:
-
-```js
-import { autoUpdater } from "electron-updater";
-app.whenReady().then(() => {
-  createWindow();
-  autoUpdater.checkForUpdatesAndNotify();
-});
-```
-
-Plus in the `package.json` "build" section:
-
-```json
-"publish": [{
-  "provider": "github",
-  "owner": "your-username",
-  "repo": "your-repo"
-}]
-```
-
-Then release on GitHub Releases → the app updates itself on startup.
-
-## User data storage (TODO)
-
-For full read/write support in the packed app, the JSONs need to be copied
-to `app.getPath('userData')` on first launch and all operations must
-read/write from there:
-
-```js
-import fs from "fs";
-import { app } from "electron";
-
-function getUserApiPath() {
-  const userPath = path.join(app.getPath("userData"), "api");
-  if (!fs.existsSync(userPath)) {
-    // Copy bundled data → user data folder
-    copyRecursive(
-      path.join(process.resourcesPath, "app.asar.unpacked", "api"),
-      userPath,
-    );
-  }
-  return userPath;
-}
-```
-
-Standard paths:
-- macOS: `~/Library/Application Support/ChoirPresenter/api/`
-- Windows: `%APPDATA%/ChoirPresenter/api/`
+a `publish` block in `package.json` pointing at this repo, and a
+`checkForUpdatesAndNotify()` call in `electron/main.js`. Worth pairing with code
+signing — an unsigned silent update is a worse experience than a manual download.
 
 ## Code signing (for warning-free distribution)
 

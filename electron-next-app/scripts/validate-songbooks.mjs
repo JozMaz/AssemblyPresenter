@@ -50,28 +50,28 @@ function err(where, msg) {
 
 function checkLines(where, lines, { allowEmpty }) {
   if (!Array.isArray(lines)) {
-    err(where, "není pole");
+    err(where, "not an array");
     return;
   }
   if (!allowEmpty && lines.length === 0) {
-    err(where, "prázdné pole řádků");
+    err(where, "empty array of lines");
     return;
   }
   lines.forEach((line, i) => {
     const lw = `${where}[${i}]`;
-    if (typeof line !== "string") return err(lw, "není string");
-    if (line.trim() === "") err(lw, "prázdný řádek");
-    if (line !== line.trim()) err(lw, `okrajové mezery: ${JSON.stringify(line)}`);
-    if (/[\n\r\t]/.test(line)) err(lw, "obsahuje \\n, \\r nebo \\t");
-    if (TAG_RE.test(line)) err(lw, `zbytek markupu: ${JSON.stringify(line)}`);
-    if (SEPARATOR_RE.test(line)) err(lw, `zbytek oddělovače: ${JSON.stringify(line)}`);
-    if (TRANSLATION_RE.test(line)) err(lw, `zbytek "Translation:": ${JSON.stringify(line)}`);
+    if (typeof line !== "string") return err(lw, "not a string");
+    if (line.trim() === "") err(lw, "empty line");
+    if (line !== line.trim()) err(lw, `leading or trailing spaces: ${JSON.stringify(line)}`);
+    if (/[\n\r\t]/.test(line)) err(lw, "contains \\n, \\r or \\t");
+    if (TAG_RE.test(line)) err(lw, `leftover markup: ${JSON.stringify(line)}`);
+    if (SEPARATOR_RE.test(line)) err(lw, `leftover separator: ${JSON.stringify(line)}`);
+    if (TRANSLATION_RE.test(line)) err(lw, `leftover "Translation:": ${JSON.stringify(line)}`);
   });
 }
 
 function validateSections(where, sections, { primary }) {
   if (!Array.isArray(sections) || sections.length === 0) {
-    err(where, "sections musí být neprázdné pole");
+    err(where, "sections must be a non-empty array");
     return;
   }
 
@@ -79,31 +79,31 @@ function validateSections(where, sections, { primary }) {
   sections.forEach((sec, i) => {
     const w = `${where}.sections[${i}]`;
     for (const k of Object.keys(sec)) {
-      if (!SECTION_KEYS.includes(k)) err(w, `neznámý klíč "${k}"`);
+      if (!SECTION_KEYS.includes(k)) err(w, `unknown key "${k}"`);
     }
     if (!Number.isInteger(sec.order) || sec.order < 1)
-      err(w, `order musí být kladné celé číslo, je ${JSON.stringify(sec.order)}`);
-    if (seenOrders.has(sec.order)) err(w, `duplicitní order ${sec.order}`);
+      err(w, `order must be a positive integer, got ${JSON.stringify(sec.order)}`);
+    if (seenOrders.has(sec.order)) err(w, `duplicate order ${sec.order}`);
     seenOrders.add(sec.order);
 
-    if (!TYPES.has(sec.type)) err(w, `neznámý type "${sec.type}"`);
+    if (!TYPES.has(sec.type)) err(w, `unknown type "${sec.type}"`);
     if (!Number.isInteger(sec.number) || sec.number < 1)
-      err(w, `number musí být kladné celé číslo, je ${JSON.stringify(sec.number)}`);
+      err(w, `number must be a positive integer, got ${JSON.stringify(sec.number)}`);
 
     if (!primary && sec.slidesLocked !== undefined)
-      err(w, "slidesLocked patří jen na text[0]");
+      err(w, "slidesLocked belongs on text[0] only");
     if (sec.slidesLocked !== undefined && sec.slidesLocked !== true)
-      err(w, "slidesLocked smí být jen true, nebo chybět");
+      err(w, "slidesLocked may only be true, or absent");
 
     if (primary && sec.isTranslation !== undefined)
-      err(w, "isTranslation patří jen na text[1]");
+      err(w, "isTranslation belongs on text[1] only");
     if (sec.isTranslation !== undefined && typeof sec.isTranslation !== "boolean")
-      err(w, "isTranslation musí být boolean");
+      err(w, "isTranslation must be a boolean");
 
     checkLines(`${w}.lines`, sec.lines, { allowEmpty: false });
 
     if (!Array.isArray(sec.slides) || sec.slides.length === 0) {
-      err(w, "slides musí být neprázdné pole");
+      err(w, "slides must be a non-empty array");
       return;
     }
     sec.slides.forEach((slide, si) => {
@@ -115,7 +115,7 @@ function validateSections(where, sections, { primary }) {
       if (flat !== sec.lines.join("\n"))
         err(
           w,
-          `slidy poskládané dohromady nedávají lines\n      lines:  ${JSON.stringify(sec.lines)}\n      slidy:  ${JSON.stringify(sec.slides.flat())}`,
+          `slides joined back together do not reproduce lines\n      lines:  ${JSON.stringify(sec.lines)}\n      slides: ${JSON.stringify(sec.slides.flat())}`,
         );
     }
   });
@@ -127,14 +127,14 @@ function validateSections(where, sections, { primary }) {
       sorted[0] !== 1 ||
       sorted[sections.length - 1] !== sections.length
     )
-      err(where, `order musí být souvislé 1..${sections.length}, je [${sorted.join(",")}]`);
+      err(where, `order must be contiguous 1..${sections.length}, got [${sorted.join(",")}]`);
   }
 }
 
 function validateBook(stem) {
   const file = path.join(DIR, `${stem}.json`);
   if (!fs.existsSync(file)) {
-    err(stem, `soubor neexistuje: ${file}`);
+    err(stem, `file does not exist: ${file}`);
     return null;
   }
 
@@ -142,17 +142,17 @@ function validateBook(stem) {
   try {
     data = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch (e) {
-    err(stem, `není validní JSON: ${e.message}`);
+    err(stem, `not valid JSON: ${e.message}`);
     return null;
   }
 
   const topKeys = Object.keys(data).sort();
   if (topKeys.join(",") !== "name,songs")
-    err(stem, `kořen má mít přesně {name, songs}, má {${topKeys.join(", ")}}`);
+    err(stem, `root must be exactly {name, songs}, got {${topKeys.join(", ")}}`);
   if (typeof data.name !== "string" || !data.name.trim())
-    err(stem, "name musí být neprázdný string");
+    err(stem, "name must be a non-empty string");
   if (!Array.isArray(data.songs)) {
-    err(stem, "songs musí být pole");
+    err(stem, "songs must be an array");
     return null;
   }
 
@@ -163,37 +163,37 @@ function validateBook(stem) {
 
     const keys = Object.keys(song).sort();
     if (keys.join(",") !== [...SONG_KEYS].sort().join(","))
-      err(where, `klíče mají být {${SONG_KEYS.join(", ")}}, jsou {${keys.join(", ")}}`);
+      err(where, `keys must be {${SONG_KEYS.join(", ")}}, got {${keys.join(", ")}}`);
 
     if (typeof song.id !== "string" || !UUID_RE.test(song.id))
-      err(where, `id není uuid v4: ${JSON.stringify(song.id)}`);
+      err(where, `id is not a uuid v4: ${JSON.stringify(song.id)}`);
     else if (globalIds.has(song.id))
-      err(where, `duplicitní id (už je v ${globalIds.get(song.id)})`);
+      err(where, `duplicate id (already in ${globalIds.get(song.id)})`);
     else globalIds.set(song.id, where);
 
     if (song.number !== null && (!Number.isInteger(song.number) || song.number < 1))
-      err(where, `number musí být null nebo kladné číslo, je ${JSON.stringify(song.number)}`);
+      err(where, `number must be null or a positive number, got ${JSON.stringify(song.number)}`);
     if (song.number !== null) {
       if (!numbers.has(song.number)) numbers.set(song.number, []);
       numbers.get(song.number).push(song.title);
     }
 
     if (song.key !== null && !KEY_SET.has(song.key))
-      err(where, `neplatná tónina ${JSON.stringify(song.key)}`);
+      err(where, `invalid key ${JSON.stringify(song.key)}`);
     keyHistogram.set(song.key, (keyHistogram.get(song.key) || 0) + 1);
 
     if (typeof song.title !== "string" || !song.title.trim())
-      err(where, "title musí být neprázdný string");
+      err(where, "title must be a non-empty string");
     else {
-      if (song.title !== song.title.trim()) err(where, "title má okrajové mezery");
+      if (song.title !== song.title.trim()) err(where, "title has leading or trailing spaces");
       if (/[\n\r\t]/.test(song.title)) err(where, "title obsahuje \\n");
       if (TAG_RE.test(song.title)) err(where, "title obsahuje markup");
       if (/\([A-Ha-h][#b]?(?:-?(?:moll|mol|m|dur))?\)\s*\d*\s*$/i.test(song.title))
-        err(where, `title má zbytkovou koncovku s tóninou: ${JSON.stringify(song.title)}`);
+        err(where, `title still ends with a key suffix: ${JSON.stringify(song.title)}`);
     }
 
     if (!Array.isArray(song.text) || song.text.length < 1 || song.text.length > 2) {
-      err(where, `text musí mít 1..2 jazyky, má ${song.text?.length}`);
+      err(where, `text must hold 1..2 languages, got ${song.text?.length}`);
       return;
     }
 
@@ -201,26 +201,26 @@ function validateBook(stem) {
       const bw = `${where}.text[${bi}]`;
       const bKeys = Object.keys(block).sort();
       for (const k of bKeys) {
-        if (!BLOCK_KEYS.includes(k)) err(bw, `neznámý klíč "${k}"`);
+        if (!BLOCK_KEYS.includes(k)) err(bw, `unknown key "${k}"`);
       }
       if (!bKeys.includes("isTranslation") || !bKeys.includes("sections"))
-        err(bw, `má mít {isTranslation, sections}, má {${bKeys.join(", ")}}`);
+        err(bw, `must be {isTranslation, sections}, got {${bKeys.join(", ")}}`);
       if (typeof block.isTranslation !== "boolean")
-        err(bw, "isTranslation musí být boolean");
+        err(bw, "isTranslation must be a boolean");
       if (block.translationLabel !== undefined) {
         if (
           typeof block.translationLabel !== "string" ||
           block.translationLabel.trim() === ""
         )
-          err(bw, "translationLabel musí být neprázdný text");
+          err(bw, "translationLabel must be a non-empty string");
         if (block.isTranslation !== true)
-          err(bw, "translationLabel patří jen k bloku označenému jako překlad");
+          err(bw, "translationLabel belongs only on a block marked as a translation");
       }
       validateSections(bw, block.sections, { primary: bi === 0 });
     });
 
     if (song.text[0].isTranslation)
-      err(where, "text[0] je označen jako překlad — musí to být zpívaný originál");
+      err(where, "text[0] is marked as a translation — it must be the sung original");
 
     if (song.text[1]) {
       const byOrder = new Map(song.text[0].sections.map((s) => [s.order, s]));
@@ -232,27 +232,27 @@ function validateBook(stem) {
           return;
         }
         if (p.type !== sec.type || p.number !== sec.number)
-          err(w, `nesedí na text[0]: ${p.type}/${p.number} vs ${sec.type}/${sec.number}`);
+          err(w, `does not line up with text[0]: ${p.type}/${p.number} vs ${sec.type}/${sec.number}`);
         if (p.slides.length !== sec.slides.length)
           err(
             w,
-            `jiný počet slidů než text[0]: ${sec.slides.length} vs ${p.slides.length}`,
+            `different slide count than text[0]: ${sec.slides.length} vs ${p.slides.length}`,
           );
       });
     }
 
     const expected = deriveSequence(song.text[0].sections);
     if (song.sequence !== expected)
-      err(where, `sequence je "${song.sequence}", odvozená je "${expected}"`);
+      err(where, `sequence is "${song.sequence}", derived is "${expected}"`);
     for (const tok of song.sequence.split(" ")) {
-      if (!SEQ_TOKEN_RE.test(tok)) err(where, `neplatný token v sequence: "${tok}"`);
+      if (!SEQ_TOKEN_RE.test(tok)) err(where, `invalid token in sequence: "${tok}"`);
     }
   });
 
   const dupes = [...numbers.entries()].filter(([, t]) => t.length > 1);
   if (dupes.length) {
     warnings.push(
-      `${stem}: ${dupes.length} duplicitních čísel — ${dupes
+      `${stem}: ${dupes.length} duplicate numbers — ${dupes
         .map(([n, t]) => `${n} (${t.length}×)`)
         .join(", ")}`,
     );
@@ -275,7 +275,7 @@ function validateBook(stem) {
 const stats = BOOKS.map(validateBook).filter(Boolean);
 
 console.log(
-  "kniha            | název                       | písní | sekcí | slidů | 2 jaz. | překlad",
+  "book             | name                        | songs | sect. | slide | 2 lang | transl.",
 );
 console.log(
   "-----------------|-----------------------------|-------|-------|-------|--------|--------",
@@ -286,24 +286,24 @@ for (const s of stats) {
   );
 }
 console.log(
-  `\ncelkem ${stats.reduce((n, s) => n + s.songs, 0)} písní, ${stats.reduce((n, s) => n + s.sections, 0)} sekcí (Output 1), ${stats.reduce((n, s) => n + s.slides, 0)} slidů (Output 2), ${globalIds.size} unikátních id`,
+  `\ntotal ${stats.reduce((n, s) => n + s.songs, 0)} songs, ${stats.reduce((n, s) => n + s.sections, 0)} sections (Output 1), ${stats.reduce((n, s) => n + s.slides, 0)} slides (Output 2), ${globalIds.size} unique ids`,
 );
 
 const keyCounts = [...keyHistogram.entries()].sort((a, b) => b[1] - a[1]);
 console.log(
-  `tóniny: ${keyCounts.map(([k, n]) => `${k === null ? "—" : k}:${n}`).join("  ")}`,
+  `keys: ${keyCounts.map(([k, n]) => `${k === null ? "—" : k}:${n}`).join("  ")}`,
 );
 
 if (warnings.length) {
-  console.log("\nUPOZORNĚNÍ:");
+  console.log("\nWARNINGS:");
   warnings.forEach((w) => console.log(`  ${w}`));
 }
 
 if (errors.length) {
-  console.error(`\nCHYBY (${errors.length}):`);
+  console.error(`\nERRORS (${errors.length}):`);
   errors.slice(0, 60).forEach((e) => console.error(`  ${e}`));
-  if (errors.length > 60) console.error(`  … a dalších ${errors.length - 60}`);
+  if (errors.length > 60) console.error(`  … and ${errors.length - 60} more`);
   process.exit(1);
 }
 
-console.log("\nOK — všechny invarianty platí.");
+console.log("\nOK — every invariant holds.");

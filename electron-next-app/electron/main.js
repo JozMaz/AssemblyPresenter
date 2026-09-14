@@ -35,7 +35,6 @@ const NET_ROOT = () =>
 
 const NET_BASE_PORT = 7777;
 
-// Clear of the output servers, which climb from NET_BASE_PORT in steps of ten.
 const REMOTE_BASE_PORT = 7800;
 const DEV_SERVER_PORT = 3002;
 
@@ -328,8 +327,6 @@ ipcMain.handle("remote-stop", () => remoteServer.stop());
 ipcMain.handle("remote-status", () => remoteServer.status());
 ipcMain.on("remote-state", (_, state) => remoteServer.pushState(state));
 
-// A phone only ever asks; the window that owns the content decides what the
-// ask means, exactly as it does for the keyboard.
 remoteServer.onCommand((cmd) => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send("remote-cmd", cmd);
@@ -476,7 +473,7 @@ ipcMain.handle("read-bible", async (_, bible) => {
   try {
     let raw = await loadBibleRaw(bible);
     if (!raw) return null;
-    raw = raw.replace(/^﻿/, ""); // strip BOM
+    raw = raw.replace(/^﻿/, "");
     const preprocessed = escapeNewlinesInStrings(raw);
     const obj = vm.runInNewContext("(" + preprocessed + ")");
     return JSON.stringify(obj);

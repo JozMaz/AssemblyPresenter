@@ -56,8 +56,6 @@ export function profileKey(
   return `${LS_KEYS.outputProfiles}:${id}:${mode}:${group}:${field}`;
 }
 
-// Deliberately outside the per-group profiles: the labels of a song, a reading
-// and a sermon are the same furniture, so one size covers all three.
 export function sharedProfileKey(
   id: OutputId,
   mode: OutputMode,
@@ -141,9 +139,6 @@ export function readOverlayConfig(
   };
 }
 
-// Preview-only override: the box the user tuned may be far too small to read in
-// the side panel, so "Fit" reflows it to the whole frame. What leaves the app is
-// always the untouched configuration above.
 export function fittedOverlay(config: OverlayConfig): OverlayConfig {
   return {
     ...config,
@@ -184,9 +179,6 @@ const copy = (from: string, to: string) => {
   if (value !== null && readText(to) === null) writeText(to, value);
 };
 
-// Both modes are seeded for both outputs, so whichever mode a slot is switched
-// to it lands on the values that slot already behaved with, and switching back
-// never finds the other mode empty. Legacy keys are left in place.
 export function migrateProfiles(): void {
   if (readText(LS_KEYS.outputProfilesMigrated) === "true") return;
 
@@ -211,9 +203,6 @@ export function migrateProfiles(): void {
       for (const group of DISPLAY_GROUPS) {
         const at = (field: ProfileField) => profileKey(id, mode, group, field);
 
-        // The overlay goes first so its own per-group fade wins over the
-        // output-wide one below — copy() never overwrites an existing key.
-        // Only out2 inherits it: that is the slot the network output lands on.
         if (id === "out2" && mode === "lowerThirds") {
           for (const [field, base] of Object.entries(LEGACY_OVERLAY_KEYS)) {
             copy(`${base}:${group}`, at(field as ProfileField));

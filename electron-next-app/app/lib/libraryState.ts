@@ -72,8 +72,6 @@ export const useLibraryState = create<LibraryState>((set) => ({
   setMessageTextSearch: (messageTextSearch) => set({ messageTextSearch }),
 }));
 
-// Scroll offsets are read and written on every wheel tick, so they live outside
-// the store — nothing renders from them and a subscriber pass per tick is waste.
 const scrollTops = new Map<string, number>();
 
 export const rememberScroll = (key: string, top: number) =>
@@ -81,9 +79,6 @@ export const rememberScroll = (key: string, top: number) =>
 
 export const recallScroll = (key: string): number => scrollTops.get(key) ?? 0;
 
-// What each tab had open, so leaving and coming back lands on the same verse,
-// chunk or part. Kept out of the store for the same reason as the offsets: it
-// is written on every step and nothing renders from it.
 export interface OpenedPosition {
   entry: SelectedEntry;
   stepIndex: number;

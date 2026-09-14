@@ -18,14 +18,9 @@ let asker = () => {};
 
 const clients = new Set();
 
-// Searching and browsing happen where the data already sits, so the phone's
-// request waits here until the window answers it.
 const pending = new Map();
 let nextAskId = 1;
 
-// What a phone gets the moment it connects. Positions arrive far more often
-// than the list of steps does, so the renderer may leave `steps` out and the
-// two are merged here — a late phone still receives the whole picture.
 let state = null;
 
 export function onCommand(fn) {
@@ -123,8 +118,6 @@ function readAsk(req, res) {
       res.writeHead(504, CORS).end();
     }, ASK_TIMEOUT_MS);
     pending.set(id, { res, timer });
-    // On the response, not the request: a request stream closes as soon as its
-    // body has been read, which would drop the entry before it is answered.
     res.on("close", () => {
       const entry = pending.get(id);
       if (!entry) return;
@@ -171,17 +164,12 @@ function route(req, res) {
     return;
   }
 
-  // The exported page asks for its assets relative to itself, so it is only
-  // ever served from /mobile without a trailing slash — from /mobile/ the
-  // browser would look for them one folder deeper and find nothing.
   if (p === "/" || p === "" || p === `${PREFIX}/`) {
     redirect(res, PREFIX);
     return;
   }
 
   if (p === PREFIX) {
-    // Unpackaged there is no `out/`, so the phone is sent to the Next dev
-    // server and only the calls above come back to this port.
     if (devPort) {
       redirect(res, `http://${hostOf(req)}:${devPort}${PREFIX}`);
       return;

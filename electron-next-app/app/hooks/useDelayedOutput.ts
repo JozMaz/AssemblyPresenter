@@ -12,11 +12,6 @@ interface Pending {
   at: number;
 }
 
-// Holds an output behind the operator by a fixed amount. It is a pipeline, not
-// a debounce: every change is emitted, each one the same distance after it was
-// made, so five quick clicks arrive as five clicks with their original spacing.
-// The text and the blackout travel as one frame — splitting them would let a
-// blackout overtake the change it belongs to.
 export function useDelayedOutput(
   html: string,
   blackout: boolean,
@@ -33,8 +28,6 @@ export function useDelayedOutput(
   const lastLive = useRef(live);
   const armedDelay = useRef(delayMs);
 
-  // Changing the delay resyncs the output to what the operator sees rather than
-  // draining a queue that was timed against the old value.
   const [lastDelay, setLastDelay] = useState(delayMs);
   if (lastDelay !== delayMs) {
     setLastDelay(delayMs);
@@ -59,8 +52,6 @@ export function useDelayedOutput(
 
     if (changed) queue.current.push({ frame: live, at: performance.now() });
 
-    // Due times are absolute, so re-arming on every change cannot make the
-    // queue drift.
     function arm() {
       window.clearTimeout(timer.current);
       timer.current = 0;

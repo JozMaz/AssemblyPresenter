@@ -121,8 +121,6 @@ const themeOptions = (
 const formatDelay = (delayMs: number): string =>
   (delayMs / 1000).toFixed(1).replace(/\.0$/, "");
 
-// Free text so the field can be cleared and retyped, but only digits and a
-// single decimal point ever reach it.
 const cleanDelayInput = (raw: string): string => {
   const [whole, ...rest] = raw.replace(",", ".").replace(/[^\d.]/g, "").split(".");
   const head = whole.slice(0, 2);
@@ -154,8 +152,6 @@ function OutputPanel({
   const { group, chrome } = settings;
   const maxLines = group.kind === "max" ? group.lines : DEFAULT_MAX_LINES;
   const isSong = scope !== "bible" && scope !== "messages";
-  // A sermon chunk is one line with one stored slide, so every grouping choice
-  // lands on the same block — there is nothing here to pick.
   const splitMatters = scope !== "messages";
 
   const setGroup = (kind: GroupMode["kind"]) =>

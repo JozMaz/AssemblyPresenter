@@ -23,8 +23,8 @@ jobs:
           cache: npm
           cache-dependency-path: electron-next-app/package-lock.json
 
-      # Cache Electron binary download — největší + nejvíc flaky download.
-      # Sdílí se mezi runs, dramaticky snižuje šanci na "socket hang up".
+      # The Electron binary is the largest and flakiest download; caching it
+      # across runs cuts the "socket hang up" failures.
       - name: Cache Electron binary
         uses: actions/cache@v4
         with:
@@ -33,7 +33,7 @@ jobs:
           restore-keys: |
             electron-${{ runner.os }}-
 
-      # 5× retry s 30s backoff. Občas selže download Electronu (got: socket hang up).
+      # Retry with a 30s backoff — the Electron download fails now and then.
       - name: Install dependencies
         working-directory: electron-next-app
         env:
@@ -56,9 +56,8 @@ jobs:
         if: matrix.os == 'macos-latest'
         working-directory: electron-next-app
         env:
-          # No code signing — appka bude unsigned (uživatel uvidí "unidentified
-          # developer", musí kliknout pravým → Open). Pro signed build by se sem
-          # daly Apple Developer creds.
+          # Unsigned build: the user gets "unidentified developer" and has to
+          # right-click → Open. Apple Developer credentials would go here.
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: npm run dist:mac
 

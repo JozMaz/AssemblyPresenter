@@ -26,8 +26,6 @@ export function usePersistedState<T>(
 
   useEffect(() => {
     if (!hydrated) return;
-    // When the key changes, `value` is still the previous key's — skip that one
-    // pass so it is not written over what we just read.
     if (justHydrated.current) {
       justHydrated.current = false;
       return;

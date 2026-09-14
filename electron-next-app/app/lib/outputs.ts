@@ -95,9 +95,6 @@ const has = (key: string): boolean => {
   }
 };
 
-// A pre-0.6 install always ran Local plus Stream, and optionally mirrored one of
-// them over the network. Those two slots become out1 and out2 so nothing the
-// user had configured disappears behind a disabled output.
 function migratedOutputs(): OutputsConfig | null {
   const legacy =
     has(LS_KEYS.outputConfig) ||

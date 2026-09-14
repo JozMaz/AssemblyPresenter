@@ -54,9 +54,6 @@ export function buildSongFromEditor(args: BuildSongArgs): SongEntry {
 
   live.forEach((s, i) => {
     const order = i + 1;
-    // Hand-edited slides only win while they still carry the text. Emptied to
-    // nothing they would take the whole section down with them, so the section
-    // falls back to the lines it was written from.
     const locked = s.slidesLocked ? withText(s.slides) : [];
     const kept = locked.length > 0 ? locked : withText(generateSlides(s));
 

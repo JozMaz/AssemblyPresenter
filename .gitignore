@@ -10,9 +10,8 @@ out/
 .next/
 .turbo/
 
-# Lokální data (z důvodu velikosti) — data jsou hostována v Cloudflare R2,
-# appka si je sama stáhne při prvním spuštění. Dev fallback čte z těchto
-# složek pokud existují lokálně, ale do gitu nepatří (114+ MB).
+# Local data (114+ MB) — hosted in Cloudflare R2 and downloaded by the app on
+# first run. The dev fallback reads these folders when they exist locally.
 electron-next-app/api/
 
 # Electron build cache

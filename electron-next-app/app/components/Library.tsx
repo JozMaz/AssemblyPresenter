@@ -52,8 +52,6 @@ export default function Library({
   const setTab = useLibraryState((s) => s.setTab);
   const activeTab = tabs.some((entry) => entry.key === tab) ? tab : tabs[0]?.key;
 
-  // Losing a tab to a changed download selection must not leave the stored tab
-  // pointing at something nobody can see — the reopen effect reads it too.
   useEffect(() => {
     if (activeTab && activeTab !== tab) setTab(activeTab);
   }, [activeTab, tab, setTab]);

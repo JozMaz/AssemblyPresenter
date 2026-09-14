@@ -40,8 +40,6 @@ export default function MonitorPicker({
   );
   const selected = available.find((d) => d.id === selectedDisplayId) ?? null;
 
-  // Until the screens have actually been read, an empty list says nothing about
-  // the remembered one — dropping it there would forget it on every start.
   useEffect(() => {
     if (!displaysRead) return;
     if (
