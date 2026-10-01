@@ -140,7 +140,7 @@ export const pl: Dict = {
     clearAll: "Wyczyść",
     clearAllHint: "Wyczyść całą listę wybranych",
     mySongsCount: (count) => `Moje pieśni (${count})`,
-    selectedCount: (count) => `Wybrane (${count})`,
+    selected: "Wybrane",
     reorderHint: "Przeciągnij pozycję, aby zmienić kolejność",
     openOrGoLive:
       "Kliknij, aby otworzyć; kliknij dwukrotnie, aby wyświetlić na żywo",

@@ -11,6 +11,7 @@ import type { ApiItem } from "../lib/types";
 interface LivePosition {
   song: ApiItem;
   stepIndex: number;
+  visitedSections: number[];
 }
 
 interface SongPlayerState {
@@ -30,6 +31,21 @@ const emptyState: SongPlayerState = {
   live: null,
   restorePoint: null,
 };
+
+function moveLive(
+  prev: LivePosition | null,
+  song: ApiItem,
+  plan: SongPlan,
+  stepIndex: number,
+): LivePosition {
+  const sectionIndex = plan.steps[stepIndex]?.sectionIndex;
+  const visited = prev && prev.song.id === song.id ? prev.visitedSections : [];
+  const visitedSections =
+    sectionIndex === undefined || visited.includes(sectionIndex)
+      ? visited
+      : [...visited, sectionIndex];
+  return { song, stepIndex, visitedSections };
+}
 
 export function sectionLabelFor(
   song: ApiItem,
@@ -88,7 +104,7 @@ export function useSongPlayer(config: OutputConfig) {
           ...prev,
           restorePoint: null,
           stepIndex: 0,
-          live: { song, stepIndex: 0 },
+          live: moveLive(prev.live, song, plan, 0),
         };
       }
 
@@ -110,7 +126,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex: next,
-        live: { song, stepIndex: next },
+        live: moveLive(prev.live, song, plan, next),
       };
     });
   };
@@ -126,7 +142,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex,
-        live: live ? { song, stepIndex } : prev.live,
+        live: live ? moveLive(prev.live, song, plan, stepIndex) : prev.live,
       };
     });
   };
@@ -160,7 +176,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex,
-        live: { song, stepIndex },
+        live: moveLive(prev.live, song, plan, stepIndex),
       };
     });
   };
@@ -178,7 +194,7 @@ export function useSongPlayer(config: OutputConfig) {
           ...prev,
           restorePoint: null,
           stepIndex: 0,
-          live: { song, stepIndex: 0 },
+          live: moveLive(prev.live, song, plan, 0),
         };
       }
 
@@ -211,7 +227,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex,
-        live: { song, stepIndex },
+        live: moveLive(prev.live, song, plan, stepIndex),
       };
     });
   };
@@ -256,7 +272,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex: target,
-        live: { song, stepIndex: target },
+        live: moveLive(prev.live, song, plan, target),
       };
     });
   };
@@ -276,6 +292,14 @@ export function useSongPlayer(config: OutputConfig) {
   const currentStep =
     currentStepIndex >= 0 ? currentPlan.steps[currentStepIndex] : null;
 
+  const liveProgress =
+    live && step
+      ? {
+          sectionIndex: step.sectionIndex,
+          visitedSections: live.visitedSections,
+        }
+      : null;
+
   const showingLive =
     !!live && !!state.currentSong && live.song.id === state.currentSong.id;
 
@@ -294,6 +318,7 @@ export function useSongPlayer(config: OutputConfig) {
     activeSectionIndex: currentStep ? currentStep.sectionIndex : -1,
     liveStepIndex: showingLive ? liveStepIndex : -1,
     liveSectionIndex: showingLive && step ? step.sectionIndex : -1,
+    liveProgress,
     sendFirstPart: loadSong,
     restoreOpened,
     navigatePart,

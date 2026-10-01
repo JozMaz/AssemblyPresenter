@@ -94,116 +94,120 @@ export default function SelectedPanel({
         </div>
       )}
 
-      <div className="flex-1 p-2 overflow-auto">
-        <div className="flex justify-between items-center mb-1">
-          <h2 className="text-xs font-semibold text-text-primary">
-            {t.selectedPanel.selectedCount(entries.length)}
-          </h2>
-          {entries.length > 0 && (
-            <button
-              onClick={() => setConfirmClear(true)}
-              title={t.selectedPanel.clearAllHint}
-              className="px-2 py-0.5 text-[10px] font-semibold text-danger hover:bg-danger hover:text-white rounded transition-colors flex items-center gap-1"
-            >
-              <Icon name="Trash2" size={11} />
-              {t.selectedPanel.clearAll}
-            </button>
-          )}
-        </div>
-
-        <div className="space-y-0.5">
-          {entries.map((entry) => {
-            const { main, sub, musicKey } = entryTitle(entry);
-            const isLive = liveKey === entry.key;
-            const isPreselected = activeKey === entry.key && !isLive;
-            const isOver = overKey === entry.key && dragKey !== entry.key;
-            return (
-              <div
-                key={entry.key}
-                draggable
-                onDragStart={(e) => {
-                  setDragKey(entry.key);
-                  e.dataTransfer.effectAllowed = "move";
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  if (overKey !== entry.key) setOverKey(entry.key);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (dragKey && dragKey !== entry.key) {
-                    onReorder(dragKey, entry.key);
-                  }
-                  endDrag();
-                }}
-                onDragEnd={endDrag}
-                onClick={() => onOpen(entry, false)}
-                onDoubleClick={() => onOpen(entry, true)}
-                title={t.selectedPanel.openOrGoLive}
-                className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
-                  dragKey === entry.key ? "opacity-40" : ""
-                } ${
-                  isOver
-                    ? "border-primary bg-primary/10"
-                    : isLive
-                      ? "bg-primary/20 border-primary"
-                      : isPreselected
-                        ? "bg-amber-500/15 border-amber-500/70"
-                        : "bg-surface-secondary border-border hover:bg-surface-hover"
-                }`}
+      <div className="flex-1 min-h-0 flex flex-col p-1">
+        <div className="flex-1 min-h-0 flex flex-col rounded-md border border-primary/60 overflow-hidden">
+          <div className="shrink-0 flex justify-between items-center gap-2 px-2 pt-1.5 pb-1">
+            <h2 className="text-xs font-semibold text-text-primary">
+              {t.selectedPanel.selected}
+            </h2>
+            {entries.length > 0 && (
+              <button
+                onClick={() => setConfirmClear(true)}
+                title={t.selectedPanel.clearAllHint}
+                className="px-2 py-0.5 text-[10px] font-semibold text-danger hover:bg-danger hover:text-white rounded transition-colors flex items-center gap-1"
               >
-                <Icon
-                  name="GripVertical"
-                  size={12}
-                  className="shrink-0 text-text-muted cursor-grab"
-                />
-                <Icon
-                  name={KIND_ICON[entry.kind]}
-                  size={11}
-                  className="shrink-0 text-text-muted"
-                />
-                <span className="flex-1 min-w-0 flex items-baseline gap-1.5">
-                  <span className="text-xs font-semibold text-primary truncate">
-                    {main}
-                  </span>
-                  {musicKey && (
-                    <span
-                      title={t.songRow.musicKey}
-                      className="shrink-0 text-xs font-semibold text-primary"
+                <Icon name="Trash2" size={11} />
+                {t.selectedPanel.clearAll}
+              </button>
+            )}
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-auto px-1.5 pb-1.5">
+            <div className="space-y-0.5">
+              {entries.map((entry) => {
+                const { main, sub, musicKey } = entryTitle(entry);
+                const isLive = liveKey === entry.key;
+                const isPreselected = activeKey === entry.key && !isLive;
+                const isOver = overKey === entry.key && dragKey !== entry.key;
+                return (
+                  <div
+                    key={entry.key}
+                    draggable
+                    onDragStart={(e) => {
+                      setDragKey(entry.key);
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (overKey !== entry.key) setOverKey(entry.key);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (dragKey && dragKey !== entry.key) {
+                        onReorder(dragKey, entry.key);
+                      }
+                      endDrag();
+                    }}
+                    onDragEnd={endDrag}
+                    onClick={() => onOpen(entry, false)}
+                    onDoubleClick={() => onOpen(entry, true)}
+                    title={t.selectedPanel.openOrGoLive}
+                    className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
+                      dragKey === entry.key ? "opacity-40" : ""
+                    } ${
+                      isOver
+                        ? "border-primary bg-primary/10"
+                        : isLive
+                          ? "bg-primary/20 border-primary"
+                          : isPreselected
+                            ? "bg-amber-500/15 border-amber-500/70"
+                            : "bg-surface-secondary border-border hover:bg-surface-hover"
+                    }`}
+                  >
+                    <Icon
+                      name="GripVertical"
+                      size={12}
+                      className="shrink-0 text-text-muted cursor-grab"
+                    />
+                    <Icon
+                      name={KIND_ICON[entry.kind]}
+                      size={11}
+                      className="shrink-0 text-text-muted"
+                    />
+                    <span className="flex-1 min-w-0 flex items-baseline gap-1.5">
+                      <span className="text-xs font-semibold text-primary truncate">
+                        {main}
+                      </span>
+                      {musicKey && (
+                        <span
+                          title={t.songRow.musicKey}
+                          className="shrink-0 text-xs font-semibold text-primary"
+                        >
+                          {musicKey}
+                        </span>
+                      )}
+                      {sub && (
+                        <span className="text-[10px] text-text-muted truncate shrink-0 max-w-24">
+                          {sub}
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemove(entry.key);
+                      }}
+                      title={t.selectedPanel.removeFromSelection}
+                      className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-danger hover:bg-danger hover:text-white transition-colors"
                     >
-                      {musicKey}
-                    </span>
-                  )}
-                  {sub && (
-                    <span className="text-[10px] text-text-muted truncate shrink-0 max-w-24">
-                      {sub}
-                    </span>
-                  )}
-                </span>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRemove(entry.key);
-                  }}
-                  title={t.selectedPanel.removeFromSelection}
-                  className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-danger hover:bg-danger hover:text-white transition-colors"
-                >
-                  <Icon name="X" size={14} />
-                </button>
-              </div>
-            );
-          })}
-          {entries.length === 0 && (
-            <p className="text-text-muted text-xs text-center py-2">
-              {t.selectedPanel.empty}
-            </p>
-          )}
-          {entries.length > 1 && (
-            <p className="text-text-muted text-[10px] text-center pt-1">
-              {t.selectedPanel.reorderHint}
-            </p>
-          )}
+                      <Icon name="X" size={14} />
+                    </button>
+                  </div>
+                );
+              })}
+              {entries.length === 0 && (
+                <p className="text-text-muted text-xs text-center py-2">
+                  {t.selectedPanel.empty}
+                </p>
+              )}
+              {entries.length > 1 && (
+                <p className="text-text-muted text-[10px] text-center pt-1">
+                  {t.selectedPanel.reorderHint}
+                </p>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>

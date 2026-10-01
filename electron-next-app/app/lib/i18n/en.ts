@@ -135,7 +135,7 @@ export const en = {
     clearAll: "Clear all",
     clearAllHint: "Clear all selected",
     mySongsCount: (count: number) => `My Songs (${count})`,
-    selectedCount: (count: number) => `Selected (${count})`,
+    selected: "Selected",
     reorderHint: "Drag an entry to change the order",
     openOrGoLive: "Click to open, double-click to show it live",
     removeFromSelection: "Remove from selection",

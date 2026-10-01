@@ -15,19 +15,38 @@ export function sequenceToken(type: SectionType, number: number): string {
   return number === 1 ? prefix : `${prefix}${number}`;
 }
 
+export interface SequenceToken {
+  label: string;
+  sectionIndexes: number[];
+}
+
+export function sequenceTokens(
+  sections: Pick<SectionEntry, "type" | "number">[],
+): SequenceToken[] {
+  const tokens: SequenceToken[] = [];
+  let prevType: SectionType | null = null;
+  let prevNumber: number | null = null;
+  sections.forEach((s, index) => {
+    if (s.type === prevType && s.number === prevNumber) {
+      tokens[tokens.length - 1].sectionIndexes.push(index);
+      return;
+    }
+    tokens.push({
+      label: sequenceToken(s.type, s.number),
+      sectionIndexes: [index],
+    });
+    prevType = s.type;
+    prevNumber = s.number;
+  });
+  return tokens;
+}
+
 export function deriveSequence(
   sections: Pick<SectionEntry, "type" | "number">[],
 ): string {
-  const tokens: string[] = [];
-  let prevType: SectionType | null = null;
-  let prevNumber: number | null = null;
-  for (const s of sections) {
-    if (s.type === prevType && s.number === prevNumber) continue;
-    tokens.push(sequenceToken(s.type, s.number));
-    prevType = s.type;
-    prevNumber = s.number;
-  }
-  return tokens.join(" ");
+  return sequenceTokens(sections)
+    .map((token) => token.label)
+    .join(" ");
 }
 
 export function sectionLabel(

@@ -1,5 +1,6 @@
 import type { ApiItem, SlideText } from "./types";
 import { buildSongFooter } from "./songAdapter";
+import { sequenceTokens } from "./songSchema";
 import type { FooterConfig } from "./footerConfig";
 import type { OutputChrome } from "./outputConfig";
 import type { OutputMode } from "./outputs";
@@ -32,6 +33,26 @@ const linedLabelRow = (label: string, side: "top" | "bottom"): string => {
   }</div>`;
 };
 
+export interface SequenceProgress {
+  sectionIndex: number;
+  visitedSections: number[];
+}
+
+function sequenceHtml(song: ApiItem, progress?: SequenceProgress | null) {
+  const tokens = sequenceTokens(song.sections);
+  if (!progress || tokens.length === 0) return escapeHtml(song.sequence || "");
+  return tokens
+    .map(({ label, sectionIndexes }) => {
+      const state = sectionIndexes.includes(progress.sectionIndex)
+        ? " current"
+        : sectionIndexes.some((i) => progress.visitedSections.includes(i))
+          ? " sung"
+          : "";
+      return `<span class="seq-token${state}">${escapeHtml(label)}</span>`;
+    })
+    .join(" ");
+}
+
 interface BuildOutputHtmlArgs {
   song: ApiItem | null;
   text: SlideText;
@@ -40,6 +61,7 @@ interface BuildOutputHtmlArgs {
   mode: OutputMode;
   footerConfig?: FooterConfig;
   translationLabel?: string;
+  progress?: SequenceProgress | null;
 }
 
 function buildCenteredHtml(
@@ -118,6 +140,7 @@ export function buildOutputHtml({
   mode,
   footerConfig,
   translationLabel,
+  progress,
 }: BuildOutputHtmlArgs): string {
   if (!song || isEmpty(text)) return "";
   const lower = mode === "lowerThirds";
@@ -147,9 +170,9 @@ export function buildOutputHtml({
     chrome.header || chrome.sequence
       ? `<div class="header"><span class="sequence">${escapeHtml(
           chrome.header ? sectionLabel : "",
-        )}</span><span class="sequence">${escapeHtml(
-          chrome.sequence ? song.sequence || "" : "",
-        )}</span></div>`
+        )}</span><span class="sequence">${
+          chrome.sequence ? sequenceHtml(song, progress) : ""
+        }</span></div>`
       : "";
   const footer = chrome.footer
     ? labelRow(buildSongFooter(song, footerConfig))

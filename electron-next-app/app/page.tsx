@@ -918,6 +918,7 @@ function HomeContent({
             mode: outputs[id].mode,
             footerConfig: songFooter,
             translationLabel: liveTranslationLabel,
+            progress: player.liveProgress,
           })
         : "";
     return { out1: build("out1"), out2: build("out2") };
@@ -930,6 +931,7 @@ function HomeContent({
     outputs,
     songFooter,
     liveTranslationLabel,
+    player.liveProgress,
   ]);
 
   const out1Frame = useDelayedOutput(
