@@ -64,8 +64,11 @@ import { buildSongFromEditor, songToEditorSections } from "./lib/songSerialize";
 import { toApiItem, SONGBOOK_NAMES } from "./lib/songAdapter";
 import { splitVerseIntoParts } from "./lib/bibleSlides";
 import {
+  BIBLE_KEYS,
   BIBLE_LABELS,
   getBookByFlatIndex,
+  getBookName,
+  stripBookAlias,
   type BibleKey,
 } from "./lib/bibleData";
 import {
@@ -108,10 +111,14 @@ import SelectedPanel from "./components/SelectedPanel";
 import SongbooksTree from "./components/SongbooksTree";
 import OutputPreview from "./components/OutputPreview";
 import SectionsList from "./components/SectionsList";
+import ParallelBibleList, {
+  type ParallelColumn,
+} from "./components/ParallelBibleList";
 import SettingsModal from "./components/SettingsModal";
 import OwnBrowser from "./components/OwnBrowser";
 import OwnEditor from "./components/OwnEditor";
 import {
+  moveOwnItem,
   newOwnItem,
   ownEntryKey,
   ownItemToApiItem,
@@ -171,6 +178,8 @@ const callNet = async (
     return null;
   }
 };
+
+const DEFAULT_PARALLEL_PAIR: [BibleKey, BibleKey] = ["gdanska", "warszawska"];
 
 const readPaneSizes = (key: string, count: number): number[] | undefined => {
   try {
@@ -274,6 +283,13 @@ function HomeContent({
       DEFAULT_OUTPUTS,
       readOutputs,
     );
+  const [bibleParallel, setBibleParallel] = usePersistedState<boolean>(
+    LS_KEYS.bibleParallel,
+    false,
+  );
+  const [parallelPair, setParallelPair] = usePersistedState<
+    [BibleKey, BibleKey]
+  >(LS_KEYS.bibleParallelPair, DEFAULT_PARALLEL_PAIR);
   const [netWanted, setNetWanted, netWantedHydrated] = usePersistedState<
     Partial<Record<OutputId, boolean>>
   >(LS_KEYS.netWanted, {});
@@ -509,7 +525,7 @@ function HomeContent({
       .join("\n\n");
 
     return {
-      id: `bible:${bookName}:${chapter}`,
+      id: `bible:${bibleKey}:${bookName}:${chapter}`,
       number: null,
       title,
       key: null,
@@ -1014,6 +1030,74 @@ function HomeContent({
           title: player.currentSong?.messageMeta?.title ?? "",
         }
       : null;
+  const currentBible = player.currentSong?.bibleMeta ?? null;
+  const availableBibles = BIBLE_KEYS.filter((key) => Boolean(bibles[key]));
+  const canParallel = currentBible !== null && availableBibles.length > 1;
+  const shownPair = ((): [BibleKey, BibleKey] | null => {
+    if (!currentBible || !canParallel) return null;
+    const current = currentBible.bibleKey;
+    const valid = parallelPair.filter((key) => availableBibles.includes(key));
+    const [left, right] =
+      valid.length === 2 && valid[0] !== valid[1]
+        ? valid
+        : [current, availableBibles.find((key) => key !== current)!];
+    if (left === current || right === current) return [left, right];
+    return [current, right];
+  })();
+  const chapterRef = (key: BibleKey): BibleChapterRef | null =>
+    currentBible
+      ? {
+          bibleKey: key,
+          bookFlatIdx: currentBible.bookFlatIdx,
+          chapterIdx: currentBible.chapter - 1,
+          bookName: stripBookAlias(getBookName(currentBible.bookFlatIdx, key)),
+          bibleName: BIBLE_LABELS[key],
+        }
+      : null;
+  const parallelColumns: ParallelColumn[] | null =
+    bibleParallel && shownPair && currentBible
+      ? shownPair.map((key) => {
+          const ref = chapterRef(key);
+          return {
+            key,
+            label: BIBLE_LABELS[key],
+            item:
+              key === currentBible.bibleKey
+                ? player.currentSong
+                : ref
+                  ? buildBibleItem(ref)
+                  : null,
+          };
+        })
+      : null;
+  const changeParallelColumn = (column: number, key: BibleKey) => {
+    if (!shownPair) return;
+    const next: [BibleKey, BibleKey] = [...shownPair];
+    next[column] = key;
+    setParallelPair(next);
+    if (shownPair[column] === currentBible?.bibleKey) {
+      const ref = chapterRef(key);
+      if (ref) showBibleChapter(ref, activeSectionIndex);
+    }
+  };
+  const liveBible = player.liveSong?.bibleMeta;
+  const parallelLive =
+    liveBible &&
+    currentBible &&
+    liveBible.bookFlatIdx === currentBible.bookFlatIdx &&
+    liveBible.chapter === currentBible.chapter
+      ? {
+          key: liveBible.bibleKey,
+          sectionIndex: player.liveProgress?.sectionIndex ?? -1,
+        }
+      : null;
+  const pickParallelVerse = (key: BibleKey, sectionIndex: number) => {
+    if (!currentBible) return;
+    const ref = chapterRef(key);
+    if (key === currentBible.bibleKey) player.goToSection(sectionIndex);
+    else if (ref) showBibleChapter(ref, sectionIndex, true);
+    setBlackoutActive(false);
+  };
   const currentOwn = player.currentSong?.ownMeta
     ? (ownItems.find((item) => item.id === player.currentSong?.ownMeta?.id) ??
       null)
@@ -1327,6 +1411,9 @@ function HomeContent({
                       onCreate={createOwn}
                       onDelete={(item) => deleteOwn(item.id)}
                       onDeleteAll={deleteAllOwn}
+                      onReorder={(fromId, toId) =>
+                        setOwnItems(moveOwnItem(ownItems, fromId, toId))
+                      }
                     />
                   }
                   songbooksContent={
@@ -1405,25 +1492,62 @@ function HomeContent({
                             </button>
                           </div>
                         )}
-                      <SectionsList
-                        currentSong={player.currentSong}
-                        activeSectionIndex={activeSectionIndex}
-                        liveSectionIndex={player.liveSectionIndex}
-                        onGoToSection={(idx) => {
-                          player.goToSection(idx);
-                          setBlackoutActive(false);
-                        }}
-                        onOpenSermonParagraph={
-                          ownSermon
-                            ? (pnum) =>
-                                void openSermonAtParagraph(
-                                  ownSermon.dateKey,
-                                  ownSermon.title,
-                                  pnum,
-                                )
-                            : undefined
-                        }
-                      />
+                      {canParallel && (
+                        <div className="shrink-0 flex items-center justify-end px-4 pt-1.5 pb-1">
+                          <button
+                            onClick={() => setBibleParallel(!bibleParallel)}
+                            aria-pressed={bibleParallel}
+                            title={t.sectionsList.bothBiblesHint}
+                            className={`flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold rounded border transition-colors ${
+                              bibleParallel
+                                ? "bg-primary border-primary text-white hover:bg-primary-hover"
+                                : "border-border text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                            }`}
+                          >
+                            <Icon name="Columns2" size={12} />
+                            {t.sectionsList.bothBibles}
+                          </button>
+                        </div>
+                      )}
+                      {parallelColumns && currentBible ? (
+                        <ParallelBibleList
+                          columns={parallelColumns}
+                          currentKey={currentBible.bibleKey}
+                          activeSectionIndex={activeSectionIndex}
+                          live={parallelLive}
+                          onPick={pickParallelVerse}
+                          options={BIBLE_KEYS.map((key) => ({
+                            value: key,
+                            label: availableBibles.includes(key)
+                              ? BIBLE_LABELS[key]
+                              : t.sectionsList.bibleNotDownloaded(
+                                  BIBLE_LABELS[key],
+                                ),
+                            disabled: !availableBibles.includes(key),
+                          }))}
+                          onChangeColumn={changeParallelColumn}
+                        />
+                      ) : (
+                        <SectionsList
+                          currentSong={player.currentSong}
+                          activeSectionIndex={activeSectionIndex}
+                          liveSectionIndex={player.liveSectionIndex}
+                          onGoToSection={(idx) => {
+                            player.goToSection(idx);
+                            setBlackoutActive(false);
+                          }}
+                          onOpenSermonParagraph={
+                            ownSermon
+                              ? (pnum) =>
+                                  void openSermonAtParagraph(
+                                    ownSermon.dateKey,
+                                    ownSermon.title,
+                                    pnum,
+                                  )
+                              : undefined
+                          }
+                        />
+                      )}
                     </>
                   )}
                 </>

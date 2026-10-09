@@ -51,25 +51,129 @@ export function ownPreview(item: OwnItem): {
 
 export const ownEntryKey = (id: string): string => `own:${id}`;
 
-export function ownItemToApiItem(item: OwnItem): ApiItem {
-  const chunks: { pnum: number; lines: string[] }[] = [];
-  item.paragraphs.forEach((paragraph, index) => {
-    const parts = normalizeLineBreaks(paragraph.text)
-      .split(/\n\s*\n/)
-      .map((part) =>
+export function moveOwnItem(
+  items: OwnItem[],
+  fromId: string,
+  toId: string,
+): OwnItem[] {
+  const from = items.findIndex((item) => item.id === fromId);
+  const to = items.findIndex((item) => item.id === toId);
+  if (from === -1 || to === -1 || from === to) return items;
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+const joinLines = (lines: string[]): string =>
+  lines.reduce((text, line) => {
+    if (!text) return line;
+    if (/\p{L}-$/u.test(text) && /^\p{Ll}/u.test(line))
+      return text.slice(0, -1) + line;
+    return `${text} ${line}`;
+  }, "");
+
+const proseParts = (text: string): string[] =>
+  normalizeLineBreaks(text)
+    .split(/\n\s*\n/)
+    .map((part) =>
+      joinLines(
         part
           .split("\n")
           .map((line) => line.trim())
           .filter(Boolean),
-      )
-      .filter((lines) => lines.length > 0);
+      ),
+    )
+    .filter(Boolean);
+
+export const toProse = (text: string): string => proseParts(text).join("\n\n");
+
+const CHUNK_TARGET = 450;
+
+const ABBREVIATIONS = new Set([
+  "np", "tzn", "tj", "św", "ks", "prof", "dr", "wg", "zob", "por", "ok", "r", "w",
+  "itp", "m.in", "tzw", "pt", "ul", "nr", "str", "rozdz", "wers", "mr", "mrs",
+  "st", "vs", "etc", "e.g", "i.e",
+]);
+
+function sentences(text: string): string[] {
+  const out: string[] = [];
+  const boundary = /[.!?…]+["”»)\]]*\s+(?=["„«(\[]?[\p{Lu}\d])/gu;
+  let start = 0;
+  for (const match of text.matchAll(boundary)) {
+    const end = match.index + match[0].length;
+    const before = text.slice(start, match.index);
+    const lastWord = before.split(/\s+/).pop() ?? "";
+    const word = lastWord.replace(/^["„«(\[]+/, "").toLocaleLowerCase();
+    if (/^\d+$/.test(word) || ABBREVIATIONS.has(word)) continue;
+    out.push(text.slice(start, end).trim());
+    start = end;
+  }
+  const rest = text.slice(start).trim();
+  if (rest) out.push(rest);
+  return out;
+}
+
+export function chunkProse(text: string): string[] {
+  if (text.length <= CHUNK_TARGET * 1.3) return [text];
+  const parts = sentences(text);
+  const count = Math.ceil(text.length / CHUNK_TARGET);
+  const target = text.length / count;
+  const chunks: string[] = [];
+  let current = "";
+  for (const sentence of parts) {
+    const next = current ? `${current} ${sentence}` : sentence;
+    if (
+      current &&
+      next.length > target &&
+      Math.abs(next.length - target) > Math.abs(current.length - target)
+    ) {
+      chunks.push(current);
+      current = sentence;
+    } else {
+      current = next;
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+const PARAGRAPH_START = /^(\d{1,4})\s+(\S.*)$/u;
+
+export function parseNumberedParagraphs(
+  text: string,
+): { number: number; text: string }[] | null {
+  const lines = normalizeLineBreaks(text)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const first = lines.length ? PARAGRAPH_START.exec(lines[0]) : null;
+  if (!first) return null;
+  const paragraphs: { number: number; lines: string[] }[] = [];
+  for (const line of lines) {
+    const match = PARAGRAPH_START.exec(line);
+    const last = paragraphs.at(-1);
+    if (match && (!last || Number(match[1]) === last.number + 1)) {
+      paragraphs.push({ number: Number(match[1]), lines: [match[2]] });
+    } else {
+      last?.lines.push(line);
+    }
+  }
+  return paragraphs.map((p) => ({ number: p.number, text: joinLines(p.lines) }));
+}
+
+export function ownItemToApiItem(item: OwnItem): ApiItem {
+  const chunks: { pnum: number; lines: string[] }[] = [];
+  item.paragraphs.forEach((paragraph, index) => {
     const pnum = paragraph.number ?? index + 1;
-    parts.forEach((lines, partIndex) => {
-      if (paragraph.number !== null) {
-        const prefix = partIndex === 0 ? `${pnum}. ` : `${pnum}. ... `;
-        lines = [prefix + lines[0], ...lines.slice(1)];
-      }
-      chunks.push({ pnum, lines });
+    proseParts(paragraph.text).flatMap(chunkProse).forEach((part, partIndex) => {
+      const prefix =
+        paragraph.number === null
+          ? ""
+          : partIndex === 0
+            ? `${pnum}. `
+            : `${pnum}. ... `;
+      chunks.push({ pnum, lines: [prefix + part] });
     });
   });
 

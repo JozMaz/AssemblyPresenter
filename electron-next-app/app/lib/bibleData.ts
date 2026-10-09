@@ -1,9 +1,12 @@
-export type BibleKey = "warszawska" | "gdanska";
+export type BibleKey = "warszawska" | "gdanska" | "kjv";
 
 export const BIBLE_LABELS: Record<BibleKey, string> = {
   warszawska: "Biblia Warszawska",
   gdanska: "Uwspółcześniona Biblia Gdańska",
+  kjv: "King James Version",
 };
+
+export const BIBLE_KEYS = Object.keys(BIBLE_LABELS) as BibleKey[];
 
 export interface BibleVerse {
   ID?: number;
@@ -116,8 +119,27 @@ export function getBookByFlatIndex(
   return null;
 }
 
-export function getBookName(flatIndex: number): string {
-  return BOOK_NAMES[flatIndex] ?? `Book ${flatIndex + 1}`;
+const ENGLISH_BOOK_NAMES: string[] = [
+  "Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy", "Joshua",
+  "Judges", "Ruth", "1 Samuel", "2 Samuel", "1 Kings", "2 Kings",
+  "1 Chronicles", "2 Chronicles", "Ezra", "Nehemiah", "Esther", "Job",
+  "Psalms", "Proverbs", "Ecclesiastes", "Song of Solomon", "Isaiah",
+  "Jeremiah", "Lamentations", "Ezekiel", "Daniel", "Hosea", "Joel", "Amos",
+  "Obadiah", "Jonah", "Micah", "Nahum", "Habakkuk", "Zephaniah", "Haggai",
+  "Zechariah", "Malachi", "Matthew", "Mark", "Luke", "John", "Acts",
+  "Romans", "1 Corinthians", "2 Corinthians", "Galatians", "Ephesians",
+  "Philippians", "Colossians", "1 Thessalonians", "2 Thessalonians",
+  "1 Timothy", "2 Timothy", "Titus", "Philemon", "Hebrews", "James",
+  "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation",
+];
+
+const BOOK_NAMES_BY_BIBLE: Partial<Record<BibleKey, string[]>> = {
+  kjv: ENGLISH_BOOK_NAMES,
+};
+
+export function getBookName(flatIndex: number, bible?: BibleKey | null): string {
+  const names = (bible && BOOK_NAMES_BY_BIBLE[bible]) || BOOK_NAMES;
+  return names[flatIndex] ?? `Book ${flatIndex + 1}`;
 }
 
 export function stripBookAlias(name: string): string {

@@ -11,9 +11,12 @@ import { scoreMatch } from "../lib/searchScore";
 import { normalizeSearch } from "../lib/textUtils";
 import {
   newParagraph,
+  parseNumberedParagraphs,
+  toProse,
   type OwnItem,
   type OwnParagraph,
 } from "../lib/ownItems";
+import { clipboardText } from "../lib/pasteText";
 import AutoTextarea from "./AutoTextarea";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon from "./Icon";
@@ -22,8 +25,6 @@ const inputClass =
   "w-full px-2 py-1 text-xs border border-border-secondary rounded hover:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted transition-colors";
 const areaClass =
   "w-full px-2 py-1.5 text-xs border border-border-secondary rounded bg-surface text-text-primary hover:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary placeholder-text-muted leading-snug transition-colors";
-const MAX_SUGGESTIONS = 8;
-
 type HeaderField = "title" | "date" | "location";
 
 const labelClass =
@@ -117,7 +118,6 @@ export default function OwnEditor({
       .map((row) => ({ row, score: scoreMatch(row.idx, tokens, false) }))
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score || a.row.date.localeCompare(b.row.date))
-      .slice(0, MAX_SUGGESTIONS)
       .map((r) => r.row);
   }, [catalog, query]);
 
@@ -157,6 +157,39 @@ export default function OwnEditor({
         p.id === id ? { ...p, ...changes } : p,
       ),
     });
+
+  const pasteIntoParagraph = (
+    e: React.ClipboardEvent<HTMLTextAreaElement>,
+    paragraph: OwnParagraph,
+  ) => {
+    const text = clipboardText(e.clipboardData).text;
+    const el = e.currentTarget;
+    const replacesAll =
+      el.value.trim() === "" ||
+      (el.selectionStart === 0 && el.selectionEnd === el.value.length);
+    const numbered = replacesAll ? parseNumberedParagraphs(text) : null;
+    if (numbered) {
+      e.preventDefault();
+      const index = item.paragraphs.findIndex((p) => p.id === paragraph.id);
+      const created = numbered.map((p, i) =>
+        i === 0
+          ? { ...paragraph, number: p.number, text: p.text }
+          : { ...newParagraph(p.number), text: p.text },
+      );
+      patch({
+        paragraphs: [
+          ...item.paragraphs.slice(0, index),
+          ...created,
+          ...item.paragraphs.slice(index + 1),
+        ],
+      });
+      return;
+    }
+    const prose = toProse(text);
+    if (!prose) return;
+    e.preventDefault();
+    document.execCommand("insertText", false, prose);
+  };
 
   const addParagraph = () => {
     const last = item.paragraphs.at(-1)?.number ?? item.paragraphs.length;
@@ -270,31 +303,36 @@ export default function OwnEditor({
           {showSuggestions && (
             <div className="rounded-md border border-border bg-surface overflow-hidden">
               <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-text-muted border-b border-border">
-                {t.own.fromSermons}
+                {t.own.fromSermons(suggestions.length)}
               </div>
-              {suggestions.map((row, i) => (
-                <button
-                  key={row.date}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => pickSuggestion(row)}
-                  onMouseEnter={() => setHighlight(i)}
-                  className={`w-full flex items-center gap-2 px-2 py-1 text-left transition-colors hover:bg-surface-hover ${
-                    i === highlight ? "bg-surface-hover" : ""
-                  }`}
-                >
-                  <span className="text-xs font-semibold text-primary shrink-0">
-                    {row.date}
-                  </span>
-                  <span className="text-xs text-text-secondary truncate flex-1 min-w-0">
-                    {row.title}
-                  </span>
-                  {row.location && (
-                    <span className="text-[10px] text-text-muted shrink-0 truncate max-w-40">
-                      {row.location}
+              <div className="max-h-64 overflow-y-auto">
+                {suggestions.map((row, i) => (
+                  <button
+                    key={row.date}
+                    ref={(el) => {
+                      if (el && i === highlight) el.scrollIntoView({ block: "nearest" });
+                    }}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => pickSuggestion(row)}
+                    onMouseEnter={() => setHighlight(i)}
+                    className={`w-full flex items-center gap-2 px-2 py-1 text-left transition-colors hover:bg-surface-hover ${
+                      i === highlight ? "bg-surface-hover" : ""
+                    }`}
+                  >
+                    <span className="text-xs font-semibold text-primary shrink-0">
+                      {row.date}
                     </span>
-                  )}
-                </button>
-              ))}
+                    <span className="text-xs text-text-secondary truncate flex-1 min-w-0">
+                      {row.title}
+                    </span>
+                    {row.location && (
+                      <span className="text-[10px] text-text-muted shrink-0 truncate max-w-40">
+                        {row.location}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -358,6 +396,7 @@ export default function OwnEditor({
               onChange={(e) =>
                 patchParagraph(paragraph.id, { text: e.target.value })
               }
+              onPaste={(e) => pasteIntoParagraph(e, paragraph)}
               placeholder={t.own.textPlaceholder}
               minRows={3}
               className={areaClass}

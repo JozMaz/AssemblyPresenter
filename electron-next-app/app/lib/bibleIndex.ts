@@ -19,13 +19,13 @@ const cache = new Map<BibleKey, FlatVerse[]>();
 const scheduled = new Set<BibleKey>();
 const listeners = new Map<BibleKey, Array<() => void>>();
 
-function build(bible: Bible): FlatVerse[] {
+function build(bible: Bible, key: BibleKey): FlatVerse[] {
   const list: FlatVerse[] = [];
   let bookFlatIdx = 0;
   for (const testament of bible.Testaments || []) {
     for (const book of testament.Books || []) {
       const chapters = book.Chapters || [];
-      const rawName = getBookName(bookFlatIdx);
+      const rawName = getBookName(bookFlatIdx, key);
       const bookDisplayName = rawName;
       const bookReferenceName = stripBookAlias(rawName);
       for (let chIdx = 0; chIdx < chapters.length; chIdx++) {
@@ -65,7 +65,7 @@ export function getBibleVerseIndex(
 ): FlatVerse[] {
   let v = cache.get(activeBible);
   if (!v) {
-    v = build(bible);
+    v = build(bible, activeBible);
     cache.set(activeBible, v);
   }
   return v;
@@ -115,7 +115,7 @@ export function prebuildBibleVerseIndexes(
     }
     scheduled.add(k);
     idle(() => {
-      if (!cache.has(k)) cache.set(k, build(b));
+      if (!cache.has(k)) cache.set(k, build(b, k));
       const ls = listeners.get(k) ?? [];
       listeners.delete(k);
       for (const l of ls) l();

@@ -10,6 +10,7 @@ import Checkbox from "./Checkbox";
 const BIBLE_OPTIONS = [
   { key: "gdanska", name: "Biblia Gdańska" },
   { key: "warszawska", name: "Biblia Warszawska" },
+  { key: "kjv", name: "King James Version" },
 ];
 
 const MESSAGE_DEFAULTS = { count: 534, sizeMb: 41 };

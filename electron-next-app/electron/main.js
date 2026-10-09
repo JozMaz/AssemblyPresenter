@@ -10,10 +10,10 @@ import {
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import vm from "vm";
 import { fileURLToPath } from "url";
 import { attachEditMenu } from "./editMenu.js";
 import * as netOutput from "./netOutput.js";
+import { parseBible } from "./bibleFormat.js";
 import * as remoteServer from "./remoteServer.js";
 
 const CLOUD_DATA_URL =
@@ -420,51 +420,15 @@ ipcMain.handle("read-songbook", async (_, book) => {
 const BIBLE_BUNDLE_PATHS = {
   warszawska: path.join(API_BASE, "Bibles", "Biblia Warszawska.json"),
   gdanska: path.join(API_BASE, "Bibles", "Uwspółcześniona Biblia Gdańska.json"),
+  kjv: path.join(API_BASE, "Bibles", "King James Version.json"),
 };
 
 const BIBLE_CACHE_KEYS = {
   warszawska: "data/bibles/Biblia Warszawska.json",
   gdanska: "data/bibles/Uwspółcześniona Biblia Gdańska.json",
+  kjv: "data/bibles/King James Version.json",
 };
 
-function escapeNewlinesInStrings(src) {
-  let out = "";
-  let inStr = false;
-  let escaped = false;
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (inStr) {
-      if (escaped) {
-        out += ch;
-        escaped = false;
-        continue;
-      }
-      if (ch === "\\") {
-        out += ch;
-        escaped = true;
-        continue;
-      }
-      if (ch === '"') {
-        out += ch;
-        inStr = false;
-        continue;
-      }
-      if (ch === "\n") {
-        out += "\\n";
-        continue;
-      }
-      if (ch === "\r") {
-        out += "\\r";
-        continue;
-      }
-      out += ch;
-    } else {
-      out += ch;
-      if (ch === '"') inStr = true;
-    }
-  }
-  return out;
-}
 
 async function loadBibleRaw(bible) {
   const cacheKey = BIBLE_CACHE_KEYS[bible];
@@ -485,10 +449,7 @@ ipcMain.handle("read-bible", async (_, bible) => {
   try {
     let raw = await loadBibleRaw(bible);
     if (!raw) return null;
-    raw = raw.replace(/^﻿/, "");
-    const preprocessed = escapeNewlinesInStrings(raw);
-    const obj = vm.runInNewContext("(" + preprocessed + ")");
-    return JSON.stringify(obj);
+    return JSON.stringify(parseBible(raw));
   } catch (err) {
     console.error("Failed to read/parse bible", bible, err);
     return null;

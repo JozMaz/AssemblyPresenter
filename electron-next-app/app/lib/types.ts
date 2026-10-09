@@ -165,7 +165,7 @@ declare global {
       ) => Promise<WriteResult>;
       getWriteToken: () => Promise<string | null>;
       setWriteToken: (token: string) => Promise<boolean>;
-      readBible: (bible: "warszawska" | "gdanska") => Promise<string | null>;
+      readBible: (bible: BibleKey) => Promise<string | null>;
       readMessageTitles: () => Promise<MessageTitlesEntry[] | null>;
       readMessageText: (dateKey: string) => Promise<MessageTextEntry | null>;
       listMessageKeys: () => Promise<string[]>;

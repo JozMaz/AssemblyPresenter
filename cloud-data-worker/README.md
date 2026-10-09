@@ -54,7 +54,7 @@ Note that URL down — the Electron app will need it.
 node scripts/upload-to-r2.mjs
 ```
 
-Takes every JSON from `../electron-next-app/api/{Bibles,Messages,SongBooks}/`, uploads them to R2, and generates `manifest.json`.
+Takes the JSONs from `../electron-next-app/api/{Bibles,Messages}/`, uploads the ones that differ from the cloud, and merges them into `manifest.json`. Songbooks are left out unless you pass `--include-songs` — the app saves song edits straight to the cloud, so a local copy is usually older and would overwrite them.
 
 It takes a while (over 500 sermon files plus the rest). Watch the progress.
 
@@ -145,11 +145,22 @@ to publish. The token gates the app, not the bucket.
 
 ## Updating data
 
-When you want to upload a new version of the data (e.g. after fixing a song):
+When you want to upload a new version of the Bibles or sermons:
 
 ```bash
-node scripts/upload-to-r2.mjs
+node scripts/upload-to-r2.mjs --only bibles --dry-run   # what would change
+node scripts/upload-to-r2.mjs --only bibles             # upload
 ```
+
+`--only` takes `bibles`, `messages` or both (comma-separated). The script stops
+without writing a manifest if it cannot read the cloud one, refuses to change any
+song entry, and re-reads the manifest afterwards to confirm the songs are untouched.
+Songs are edited in the app; uploading them from here needs `--include-songs`.
+
+Bibles are plain JSON (`Testaments → Books → Chapters → Verses {ID, Text}`).
+`node ../electron-next-app/scripts/convert-bibles.mjs [--kjv eng-kjv2006_vpl.txt]`
+rewrites `api/Bibles/*.json` into that shape and builds the KJV from eBible.org's
+VPL file.
 
 The manifest gets a new `version` (timestamp). Electron apps detect it via the manifest poll and offer "Update available".
 

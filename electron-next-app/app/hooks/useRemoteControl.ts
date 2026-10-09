@@ -210,7 +210,7 @@ function openRef(h: Handlers, ref: string, live: boolean) {
         bibleKey,
         bookFlatIdx,
         chapterIdx: Number(parts[2]),
-        bookName: stripBookAlias(getBookName(bookFlatIdx)),
+        bookName: stripBookAlias(getBookName(bookFlatIdx, bibleKey)),
         bibleName,
       },
       Number(parts[3]),

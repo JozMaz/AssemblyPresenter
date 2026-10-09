@@ -216,7 +216,7 @@ export default function BibleBrowser({
       bibleKey: activeBible,
       bookFlatIdx: bookIdx,
       chapterIdx,
-      bookName: stripBookAlias(getBookName(bookIdx)),
+      bookName: stripBookAlias(getBookName(bookIdx, activeBible)),
       bibleName: BIBLE_LABELS[activeBible],
     });
   };
@@ -358,7 +358,7 @@ export default function BibleBrowser({
                       size={12}
                     />
                     <span className="text-xs font-semibold">
-                      {getBookName(bIdx)}
+                      {getBookName(bIdx, activeBible)}
                     </span>
                   </button>
 
@@ -374,7 +374,7 @@ export default function BibleBrowser({
                           (activeRef != null &&
                             activeRef.chapter === cIdx + 1 &&
                             activeRef.bookName ===
-                              stripBookAlias(getBookName(bIdx)));
+                              stripBookAlias(getBookName(bIdx, activeBible)));
                         return (
                           <button
                             key={cIdx}

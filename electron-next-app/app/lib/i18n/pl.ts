@@ -198,7 +198,7 @@ export const pl: Dict = {
     confirmDeleteTitle: "Usunąć urywek?",
     confirmDeleteMessage: (title) =>
       `„${title}” zostanie usunięty z tego urządzenia. Nie da się tego cofnąć.`,
-    fromSermons: "Kazania — kliknij, aby uzupełnić pola",
+    fromSermons: (count) => `Kazania (${count}) — kliknij, aby uzupełnić pola`,
     suggestHint:
       "Zacznij wpisywać tytuł, datę, rok albo miejsce i wybierz kazanie z listy — tytuł, data i miejsce uzupełnią się same. Potem wpisz numer paragrafu, aby wybrać jego tekst z kazania.",
     paragraphFromSermon: (pnum, parts) =>
@@ -232,6 +232,11 @@ export const pl: Dict = {
   },
 
   sectionsList: {
+    bibleNotDownloaded: (name) => `${name} — nie pobrano`,
+    bothBibles: "Obie Biblie",
+    bothBiblesHint:
+      "Pokaż Gdańską i Warszawską obok siebie, werset przy wersecie. Kliknij werset w dowolnej kolumnie, aby ten przekład trafił na wyjścia.",
+    chapterMissing: "Ten przekład nie ma takiego rozdziału",
     backToExcerpt: "Wróć do urywka",
     openSermonAt: (pnum) => `Otwórz kazanie od ${pnum}`,
     openSermonAtHint:

@@ -30,6 +30,7 @@ interface OwnBrowserProps {
   onCreate: () => void;
   onDelete: (item: OwnItem) => void;
   onDeleteAll: () => void;
+  onReorder: (fromId: string, toId: string) => void;
 }
 
 export default function OwnBrowser({
@@ -43,6 +44,7 @@ export default function OwnBrowser({
   onCreate,
   onDelete,
   onDeleteAll,
+  onReorder,
 }: OwnBrowserProps) {
   const { t } = useI18n();
   const term = useLibraryState((s) => s.ownSearch);
@@ -50,11 +52,13 @@ export default function OwnBrowser({
   const debounced = useDebounced(term, 150);
   const [exact, setExact] = useExactSearch();
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
-  const sorted = useMemo(
-    () => [...items].sort((a, b) => b.updatedAt - a.updatedAt),
-    [items],
-  );
+  const endDrag = () => {
+    setDragId(null);
+    setOverId(null);
+  };
 
   const tokens = useMemo(() => {
     const norm = normalizeSearch(debounced);
@@ -62,8 +66,8 @@ export default function OwnBrowser({
   }, [debounced]);
 
   const rows = useMemo(() => {
-    if (tokens.length === 0) return sorted;
-    return sorted
+    if (tokens.length === 0) return items;
+    return items
       .map((item) => ({
         item,
         score: scoreMatch(
@@ -82,7 +86,9 @@ export default function OwnBrowser({
       .filter((r) => r.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((r) => r.item);
-  }, [sorted, tokens, exact]);
+  }, [items, tokens, exact]);
+
+  const canReorder = tokens.length === 0 && items.length > 1;
 
   const { ref: listRef, onScroll } = useRememberedScroll<HTMLDivElement>(
     "own",
@@ -183,15 +189,43 @@ export default function OwnBrowser({
           return (
             <div
               key={item.id}
+              draggable={canReorder}
+              onDragStart={(e) => {
+                setDragId(item.id);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragOver={(e) => {
+                if (!dragId) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (overId !== item.id) setOverId(item.id);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragId && dragId !== item.id) onReorder(dragId, item.id);
+                endDrag();
+              }}
+              onDragEnd={endDrag}
               onClick={() => onShow(item)}
               onDoubleClick={() => onPlay(item)}
               title={`${caption}\n${t.selectedPanel.openOrGoLive}`}
-              className={`flex items-center gap-2 px-2 py-0.5 rounded border transition-colors cursor-pointer select-none ${
-                item.id === activeId
-                  ? "bg-primary/20 border-primary"
-                  : "bg-surface-secondary border-border hover:bg-surface-hover"
+              className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded border transition-colors cursor-pointer select-none ${
+                dragId === item.id ? "opacity-40" : ""
+              } ${
+                overId === item.id && dragId !== item.id
+                  ? "border-primary bg-primary/10"
+                  : item.id === activeId
+                    ? "bg-primary/20 border-primary"
+                    : "bg-surface-secondary border-border hover:bg-surface-hover"
               }`}
             >
+              {canReorder && (
+                <Icon
+                  name="GripVertical"
+                  size={12}
+                  className="shrink-0 text-text-muted cursor-grab"
+                />
+              )}
               <div className="flex flex-col flex-1 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   {preview.number !== null && (
@@ -253,6 +287,11 @@ export default function OwnBrowser({
             </div>
           );
         })}
+        {canReorder && (
+          <p className="text-text-muted text-[10px] text-center pt-1">
+            {t.selectedPanel.reorderHint}
+          </p>
+        )}
       </div>
     </div>
   );

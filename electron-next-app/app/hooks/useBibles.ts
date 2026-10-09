@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Bible, BibleKey } from "../lib/bibleData";
+import { BIBLE_KEYS, type Bible, type BibleKey } from "../lib/bibleData";
 
 type BiblesState = Record<BibleKey, Bible | null>;
 
-const initialState: BiblesState = {
-  warszawska: null,
-  gdanska: null,
-};
+const initialState = Object.fromEntries(
+  BIBLE_KEYS.map((key) => [key, null]),
+) as BiblesState;
 
 export function useBibles() {
   const [bibles, setBibles] = useState<BiblesState>(initialState);
@@ -34,13 +33,14 @@ export function useBibles() {
         }
       };
 
-      const [warszawska, gdanska] = await Promise.all([
-        parse("warszawska"),
-        parse("gdanska"),
-      ]);
+      const loaded = await Promise.all(BIBLE_KEYS.map(parse));
 
       if (!cancelled) {
-        setBibles({ warszawska, gdanska });
+        setBibles(
+          Object.fromEntries(
+            BIBLE_KEYS.map((key, i) => [key, loaded[i]]),
+          ) as BiblesState,
+        );
         setLoaded(true);
       }
     })();

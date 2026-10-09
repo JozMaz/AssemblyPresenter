@@ -190,7 +190,8 @@ export const en = {
     confirmDeleteTitle: "Delete the excerpt?",
     confirmDeleteMessage: (title: string) =>
       `“${title}” is removed from this device. This cannot be undone.`,
-    fromSermons: "Sermons — click one to fill in the fields",
+    fromSermons: (count: number) =>
+      `Sermons (${count}) — click one to fill in the fields`,
     suggestHint:
       "Start typing the title, date, year or place and pick a sermon from the list — the title, date and place fill in by themselves. Then type a paragraph number to pick its text from the sermon.",
     paragraphFromSermon: (pnum: number, parts: number) =>
@@ -224,6 +225,11 @@ export const en = {
   },
 
   sectionsList: {
+    bibleNotDownloaded: (name: string) => `${name} — not downloaded`,
+    bothBibles: "Both Bibles",
+    bothBiblesHint:
+      "Show the Gdańska and the Warszawska side by side, verse by verse. Click a verse in either column to put that translation on the outputs.",
+    chapterMissing: "This translation has no such chapter",
     backToExcerpt: "Back to the excerpt",
     openSermonAt: (pnum: number) => `Open the sermon at ${pnum}`,
     openSermonAtHint:

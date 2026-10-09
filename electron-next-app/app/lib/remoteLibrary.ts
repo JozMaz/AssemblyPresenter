@@ -60,13 +60,16 @@ export function parseReference(
   };
 }
 
-function bibleBooks(bible: Bible): { flatIdx: number; name: string }[] {
+function bibleBooks(
+  bible: Bible,
+  key: BibleKey | null,
+): { flatIdx: number; name: string }[] {
   const out: { flatIdx: number; name: string }[] = [];
   let flatIdx = 0;
   for (const testament of bible.Testaments || []) {
     const count = (testament.Books || []).length;
     for (let i = 0; i < count; i++) {
-      out.push({ flatIdx, name: stripBookAlias(getBookName(flatIdx)) });
+      out.push({ flatIdx, name: stripBookAlias(getBookName(flatIdx, key)) });
       flatIdx++;
     }
   }
@@ -109,7 +112,7 @@ function browseBible(src: LibrarySource, path: string): RemoteAnswer {
   if (!path) {
     return {
       title: src.bibleName,
-      rows: bibleBooks(bible).map((b) => ({
+      rows: bibleBooks(bible, src.bibleKey).map((b) => ({
         ref: `bbook:${b.flatIdx}`,
         primary: b.name,
         openable: false,
@@ -121,7 +124,7 @@ function browseBible(src: LibrarySource, path: string): RemoteAnswer {
   const flatIdx = Number(parts[1]);
   const found = getBookByFlatIndex(bible, flatIdx);
   if (!found) return EMPTY;
-  const bookName = stripBookAlias(getBookName(flatIdx));
+  const bookName = stripBookAlias(getBookName(flatIdx, src.bibleKey));
   const chapters = found.book.Chapters ?? [];
 
   if (parts[0] === "bbook") {
@@ -300,7 +303,7 @@ async function searchMessages(
 function referenceRow(src: LibrarySource, query: string): RemoteRow | null {
   const ref = parseReference(query);
   if (!ref || !src.bible) return null;
-  const book = bibleBooks(src.bible).find((b) => {
+  const book = bibleBooks(src.bible, src.bibleKey).find((b) => {
     const name = normalizeSearch(b.name);
     return name === ref.book || name.startsWith(ref.book);
   });
