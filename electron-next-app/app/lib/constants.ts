@@ -36,6 +36,7 @@ export const LS_KEYS = {
   songbooksLinked: "app:songbooksLinked",
   ownItems: "app:ownItems:v1",
   sequenceMarks: "app:sequenceMarks",
+  netWanted: "app:netWanted",
   contentSelection: "app:contentSelection",
   identity: "app:identity",
   seenCatalog: "app:seenCatalog",

@@ -2,7 +2,7 @@
 
 import { Allotment } from "allotment";
 import "allotment/dist/style.css";
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { getMessageText } from "./lib/messageIndex";
 
@@ -268,11 +268,15 @@ function HomeContent({
       LS_KEYS.translationLabels,
       DEFAULT_TRANSLATION_LABELS,
     );
-  const [outputs, setOutputs] = usePersistedState<OutputsConfig>(
-    LS_KEYS.outputs,
-    DEFAULT_OUTPUTS,
-    readOutputs,
-  );
+  const [outputs, setOutputs, outputsHydrated] =
+    usePersistedState<OutputsConfig>(
+      LS_KEYS.outputs,
+      DEFAULT_OUTPUTS,
+      readOutputs,
+    );
+  const [netWanted, setNetWanted, netWantedHydrated] = usePersistedState<
+    Partial<Record<OutputId, boolean>>
+  >(LS_KEYS.netWanted, {});
   const [visiblePreviews, setVisiblePreviews] = usePersistedState<OutputId[]>(
     LS_KEYS.visiblePreviews,
     [...OUTPUT_IDS],
@@ -1143,10 +1147,29 @@ function HomeContent({
 
   const toggleNet = async (id: OutputId) => {
     setNetBusy(true);
-    const next = await callNet(netRunning(id) ? "netStop" : "netStart", id);
+    const starting = !netRunning(id);
+    setNetWanted((prev) => ({ ...prev, [id]: starting }));
+    const next = await callNet(starting ? "netStart" : "netStop", id);
     setNetStatus((prev) => ({ ...prev, [id]: next }));
     setNetBusy(false);
   };
+
+  const netAutoStarted = useRef(false);
+
+  useEffect(() => {
+    if (netAutoStarted.current || !outputsHydrated || !netWantedHydrated)
+      return;
+    netAutoStarted.current = true;
+    void (async () => {
+      for (const id of OUTPUT_IDS) {
+        const def = outputs[id];
+        if (!def.enabled || def.type !== "ip" || netWanted[id] === false)
+          continue;
+        const next = await callNet("netStart", id);
+        setNetStatus((prev) => ({ ...prev, [id]: next }));
+      }
+    })();
+  }, [outputsHydrated, netWantedHydrated, outputs, netWanted]);
 
   const [messagesIndexLoaded, setMessagesIndexLoaded] = useState(() =>
     isMessageChunkIndexReady(),

@@ -112,6 +112,18 @@ const outputStyle = {};
 
 app.setName("ChoirPresenter");
 
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+  process.exit(0);
+}
+
+app.on("second-instance", () => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
+
 process.on("uncaughtException", (err) => {
   console.error("[uncaught]", err);
 });

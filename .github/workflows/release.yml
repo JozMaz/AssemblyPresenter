@@ -5,9 +5,29 @@ on:
     tags:
       - "v*.*.*"
 
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ github.ref_name }}
+
 jobs:
+  draft:
+    name: Draft release
+    runs-on: ubuntu-latest
+    steps:
+      # Installers go straight to the release instead of through workflow
+      # artifacts, so the Actions storage quota never blocks a release.
+      - name: Create draft release
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+              --title "$TAG" --generate-notes --verify-tag
+
   build:
     name: Build ${{ matrix.os }}
+    needs: draft
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -66,43 +86,28 @@ jobs:
         working-directory: electron-next-app
         run: npm run dist:win
 
-      - name: Upload artifacts (macOS)
+      - name: Upload to release (macOS)
         if: matrix.os == 'macos-latest'
-        uses: actions/upload-artifact@v4
-        with:
-          name: mac-dist
-          path: |
-            electron-next-app/dist/*.dmg
-            electron-next-app/dist/*.dmg.blockmap
-            electron-next-app/dist/latest-mac.yml
+        working-directory: electron-next-app
+        shell: bash
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/*.dmg dist/*.dmg.blockmap dist/latest-mac.yml
 
-      - name: Upload artifacts (Windows)
+      - name: Upload to release (Windows)
         if: matrix.os == 'windows-latest'
-        uses: actions/upload-artifact@v4
-        with:
-          name: win-dist
-          path: |
-            electron-next-app/dist/*.exe
-            electron-next-app/dist/*.exe.blockmap
-            electron-next-app/dist/latest.yml
+        working-directory: electron-next-app
+        shell: bash
+        run: |
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/*.exe dist/*.exe.blockmap dist/latest.yml
 
-  release:
+  publish:
     name: Publish release
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            artifacts/mac-dist/*
-            artifacts/win-dist/*
-          draft: false
-          prerelease: false
-          generate_release_notes: true
+      - name: Publish release
+        run: |
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --draft=false --latest

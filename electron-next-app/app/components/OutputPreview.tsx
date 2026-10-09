@@ -961,7 +961,11 @@ export default function OutputPreview({
 
                     {netStatus?.error && (
                       <p className="text-[11px] text-danger">
-                        {t.outputPreview.couldNotStart(netStatus.error)}
+                        {netStatus.error.startsWith("EADDRINUSE:")
+                          ? t.outputPreview.portBusy(
+                              netStatus.error.slice("EADDRINUSE:".length),
+                            )
+                          : t.outputPreview.couldNotStart(netStatus.error)}
                       </p>
                     )}
                     {running && addresses.length === 0 && (
@@ -970,9 +974,14 @@ export default function OutputPreview({
                       </p>
                     )}
                     {running && addresses.length > 0 && (
-                      <p className="text-[10px] text-text-muted leading-snug">
-                        {t.outputPreview.browserSourceHint}
-                      </p>
+                      <>
+                        <p className="text-[10px] text-text-muted leading-snug">
+                          {t.outputPreview.browserSourceHint}
+                        </p>
+                        <p className="text-[10px] text-text-muted leading-snug">
+                          {t.outputPreview.stableAddressHint}
+                        </p>
+                      </>
                     )}
                   </div>
                 )}

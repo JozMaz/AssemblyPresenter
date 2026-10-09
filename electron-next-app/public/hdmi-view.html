@@ -735,14 +735,49 @@
       }
 
       if (isServed) {
-        const source = new EventSource("/events");
-        source.addEventListener("html", (e) => applyUpdate(JSON.parse(e.data)));
-        source.addEventListener("blackout", (e) =>
-          applyBlackout(JSON.parse(e.data)),
-        );
-        source.addEventListener("config", (e) =>
-          applyConfig(JSON.parse(e.data)),
-        );
+        const STALE_MS = 40000;
+        const RETRY_MS = 2000;
+        let source = null;
+        let lastSeen = Date.now();
+        let retryTimer = null;
+
+        const seen = () => {
+          lastSeen = Date.now();
+        };
+
+        const reconnect = () => {
+          if (source) source.close();
+          source = null;
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(connect, RETRY_MS);
+        };
+
+        const connect = () => {
+          seen();
+          source = new EventSource("/events");
+          source.addEventListener("open", seen);
+          source.addEventListener("ping", seen);
+          source.addEventListener("html", (e) => {
+            seen();
+            applyUpdate(JSON.parse(e.data));
+          });
+          source.addEventListener("blackout", (e) => {
+            seen();
+            applyBlackout(JSON.parse(e.data));
+          });
+          source.addEventListener("config", (e) => {
+            seen();
+            applyConfig(JSON.parse(e.data));
+          });
+          source.addEventListener("error", () => {
+            if (source && source.readyState === EventSource.CLOSED) reconnect();
+          });
+        };
+
+        connect();
+        setInterval(() => {
+          if (Date.now() - lastSeen > STALE_MS) reconnect();
+        }, 5000);
       }
 
       ipcRenderer.on("hdmi-update", (_, html) => applyUpdate(html));

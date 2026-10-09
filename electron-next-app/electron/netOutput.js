@@ -7,6 +7,12 @@ const HEARTBEAT_MS = 15000;
 
 const PORT_STRIDE = 10;
 
+const BUSY_RETRIES = 16;
+
+const BUSY_WAIT_MS = 500;
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const instances = new Map();
 
 function instanceFor(id) {
@@ -34,6 +40,16 @@ function addressRank(ip) {
   if (ip.startsWith("10.")) return 1;
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return 2;
   return 3;
+}
+
+function stableAddresses() {
+  const host = os.hostname();
+  const name =
+    process.platform === "darwin" && !host.includes(".") ? `${host}.local` : host;
+  const out = [];
+  if (name) out.push({ address: name, name: "hostname" });
+  out.push({ address: "127.0.0.1", name: "localhost" });
+  return out;
 }
 
 export function localAddresses() {
@@ -135,14 +151,12 @@ export async function start(id, basePort, root) {
   const inst = instanceFor(id);
   if (inst.server) return status(id);
 
-  const taken = new Set(
-    [...instances.values()].map((i) => i.activePort).filter(Boolean),
-  );
-  const from = basePort + portOffset(id);
+  const port = basePort + portOffset(id);
 
   let lastError = "EADDRINUSE";
-  for (let port = from; port < from + 5; port++) {
-    if (taken.has(port)) continue;
+  for (let attempt = 0; attempt < BUSY_RETRIES; attempt++) {
+    if (attempt > 0) await wait(BUSY_WAIT_MS);
+    if (inst.server) return status(id);
     const result = await listen(inst, port, root);
     if (result.ok) {
       inst.server = result.server;
@@ -150,7 +164,7 @@ export async function start(id, basePort, root) {
       inst.heartbeat = setInterval(() => {
         for (const res of inst.clients) {
           try {
-            res.write(": ping\n\n");
+            res.write(frame("ping", Date.now()));
           } catch {
             inst.clients.delete(res);
           }
@@ -161,7 +175,10 @@ export async function start(id, basePort, root) {
     lastError = result.error;
     if (lastError !== "EADDRINUSE") break;
   }
-  return { ...status(id), error: lastError };
+  return {
+    ...status(id),
+    error: lastError === "EADDRINUSE" ? `EADDRINUSE:${port}` : lastError,
+  };
 }
 
 export function stop(id) {
@@ -191,6 +208,6 @@ export function status(id) {
   return {
     running: inst.server !== null,
     port: inst.activePort,
-    addresses: localAddresses(),
+    addresses: [...localAddresses(), ...stableAddresses()],
   };
 }

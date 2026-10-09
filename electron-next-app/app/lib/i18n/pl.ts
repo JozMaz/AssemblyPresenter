@@ -367,6 +367,10 @@ export const pl: Dict = {
     couldNotStart: (error) => `Nie udało się uruchomić: ${error}`,
     noNetworkAddress:
       "Nie znaleziono adresu sieciowego — ten komputer nie jest w sieci lokalnej.",
+    portBusy: (port) =>
+      `Port ${port} jest zajęty przez inny program, więc to wyjście się nie uruchomiło. Zamknij ten program (albo drugą kopię ChoirPresenter) i naciśnij Start ponownie — adres się nie zmieni.`,
+    stableAddressHint:
+      "Port się nie zmienia. Adres IP może się zmienić po restarcie routera — jeśli vMix działa na tym komputerze, użyj localhost; na innym komputerze spróbuj nazwy komputera (hostname), która się nie zmienia.",
     browserSourceHint:
       "Dodaj ten adres jako źródło przeglądarki w programie do streamingu. Oba komputery muszą być w tej samej sieci, a zapora musi przepuszczać połączenia przychodzące.",
     dragHint:

@@ -356,6 +356,10 @@ export const en = {
     couldNotStart: (error: string) => `Could not start: ${error}`,
     noNetworkAddress:
       "No network address found — this machine is not on a LAN.",
+    portBusy: (port: string) =>
+      `Port ${port} is taken by another program, so this output did not start. Close that program (or another copy of ChoirPresenter) and press Start again — the address stays the same.`,
+    stableAddressHint:
+      "The port never changes. The IP address can change when the router restarts — if vMix runs on this computer, use localhost; on another computer, try the hostname, which stays the same.",
     browserSourceHint:
       "Add this address as a browser source in your streaming software. Both computers have to be on the same network, and the firewall must allow incoming connections.",
     dragHint:
