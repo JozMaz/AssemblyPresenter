@@ -9,7 +9,6 @@ permissions:
   contents: write
 
 env:
-  GH_TOKEN: ${{ github.token }}
   TAG: ${{ github.ref_name }}
 
 jobs:
@@ -20,6 +19,10 @@ jobs:
       # Installers go straight to the release instead of through workflow
       # artifacts, so the Actions storage quota never blocks a release.
       - name: Create draft release
+        # Only the gh steps get the token: electron-builder would see it and
+        # try to publish on its own.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
@@ -87,6 +90,10 @@ jobs:
         run: npm run dist:win
 
       - name: Upload to release (macOS)
+        # Only the gh steps get the token: electron-builder would see it and
+        # try to publish on its own.
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: matrix.os == 'macos-latest'
         working-directory: electron-next-app
         shell: bash
@@ -95,6 +102,10 @@ jobs:
             dist/*.dmg dist/*.dmg.blockmap dist/latest-mac.yml
 
       - name: Upload to release (Windows)
+        # Only the gh steps get the token: electron-builder would see it and
+        # try to publish on its own.
+        env:
+          GH_TOKEN: ${{ github.token }}
         if: matrix.os == 'windows-latest'
         working-directory: electron-next-app
         shell: bash
@@ -108,6 +119,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Publish release
+        # Only the gh steps get the token: electron-builder would see it and
+        # try to publish on its own.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
             --draft=false --latest
