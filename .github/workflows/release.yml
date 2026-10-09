@@ -99,7 +99,7 @@ jobs:
         shell: bash
         run: |
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/*.dmg dist/*.dmg.blockmap dist/latest-mac.yml
+            dist/*.dmg dist/*.dmg.blockmap
 
       - name: Upload to release (Windows)
         # Only the gh steps get the token: electron-builder would see it and
@@ -111,7 +111,7 @@ jobs:
         shell: bash
         run: |
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/*.exe dist/*.exe.blockmap dist/latest.yml
+            dist/*.exe dist/*.exe.blockmap
 
   publish:
     name: Publish release
