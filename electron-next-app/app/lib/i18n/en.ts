@@ -163,6 +163,50 @@ export const en = {
     loadOrGoLive: "Click to load, double-click to send to the outputs",
   },
 
+  own: {
+    tab: "Own",
+    newItem: "New",
+    searchPlaceholder: "Search excerpts",
+    clearSearch: "Clear search",
+    empty: "Nothing here yet. Click New to add a sermon excerpt.",
+    count: (n: number) => `${n} sermon ${n === 1 ? "excerpt" : "excerpts"}`,
+    countOf: (n: number, total: number) => `${n} of ${total}`,
+    untitled: "Untitled",
+    edit: "Edit",
+    newTitle: "New sermon excerpt",
+    editTitle: "Edit sermon excerpt",
+    titleLabel: "Sermon title",
+    date: "Date code",
+    datePlaceholder: "e.g. 65-1127E",
+    location: "Place",
+    paragraph: "Paragraph",
+    textPlaceholder: "Text…",
+    numberedHint:
+      "Each paragraph is shown with its number, the caption is the title and date. An empty line inside a paragraph starts a new slide that carries on as “N. ...”.",
+    addParagraph: "Add paragraph",
+    removeParagraph: "Remove paragraph",
+    deleteBold: "Delete this excerpt.",
+    deleteRest: "It is removed from this device and from Selected.",
+    confirmDeleteTitle: "Delete the excerpt?",
+    confirmDeleteMessage: (title: string) =>
+      `“${title}” is removed from this device. This cannot be undone.`,
+    fromSermons: "Sermons — click one to fill in the fields",
+    suggestHint:
+      "Start typing the title, date, year or place and pick a sermon from the list — the title, date and place fill in by themselves. Then type a paragraph number to pick its text from the sermon.",
+    paragraphFromSermon: (pnum: number, parts: number) =>
+      parts > 1
+        ? `Paragraph ${pnum} of the sermon — ${parts} parts, pick one or the whole`
+        : `Paragraph ${pnum} of the sermon — click to use it`,
+    wholeParagraph: "Whole paragraph",
+    deleteOne: "Delete this excerpt",
+    deleteAll: "Delete all",
+    deleteAllHint: "Delete every excerpt",
+    confirmDeleteAllTitle: "Delete all excerpts?",
+    confirmDeleteAllMessage: (count: number) =>
+      `All ${count} excerpts are removed from this device and from Selected. This cannot be undone.`,
+    storedLocally: "Excerpts are kept on this device only.",
+  },
+
   messagesBrowser: {
     titlePlaceholder: "Title or year...",
     clearTitleSearch: "Clear title search (Esc)",
@@ -180,6 +224,16 @@ export const en = {
   },
 
   sectionsList: {
+    backToExcerpt: "Back to the excerpt",
+    openSermonAt: (pnum: number) => `Open the sermon at ${pnum}`,
+    openSermonAtHint:
+      "Opens the whole sermon in Sermons with this paragraph picked — nothing goes to the outputs until you click it",
+    skippedParagraphs: (from: number, to: number) =>
+      from > to
+        ? "paragraphs out of order"
+        : from === to
+          ? `paragraph ${from} skipped`
+          : `paragraphs ${from}–${to} skipped`,
     pickSomething: "Pick a song, Bible chapter or message to begin.",
     findInMessage: "Find in this message...",
     clearEsc: "Clear (Esc)",
@@ -310,6 +364,7 @@ export const en = {
 
   settings: {
     title: "Settings",
+    tabApp: "App",
     admin: "Admin",
     backToSettings: "Back to settings",
 
@@ -356,11 +411,26 @@ export const en = {
 
     whatGoesOnOutputs: "What goes on each output",
     whatGoesOnOutputsHint:
-      "How much text each output shows and which captions it prints, set per songbook. Whole = the entire section, Saved = the split stored with the song, Max lines = split evenly into parts of at most N lines, smallest part first.",
+      "How much text each output shows and which captions it prints.",
+    groupHint:
+      "Whole = the entire section, Saved = the split stored with the text, Max lines = split evenly into parts of at most N lines, smallest part first.",
+    displayInPreview: (group: string) =>
+      `Text size, position and fade for ${group} are set in each output's preview on the right.`,
     groupWhole: "Whole",
     groupSaved: "Saved",
     groupMaxLines: "Max lines",
-    copyToEverySongbook: "Copy to every songbook",
+    oneLanguage: "1 language",
+    twoLanguages: "2 languages",
+    maxLinesPerLanguageHint:
+      "The 2 languages limit is used when this output shows the second language and the section has one. It counts lines of each language, so 2 means two lines plus their two-line translation.",
+    songbookPicker: "Songbook",
+    songbookPickerHint:
+      "Cards below with “Shared by every songbook” unticked show and change the songbook picked here.",
+    allShared:
+      "Every card below is shared by all songbooks. Untick “Shared by every songbook” on a card to set that card per songbook.",
+    sharedForAll: "Shared by every songbook",
+    sharedForAllHint:
+      "On, a change in this card applies to all songbooks — turning it on copies the picked songbook to the others. Off, it applies only to the songbook picked at the top.",
 
     chromeSongHeader: "Section label (top left)",
     chromeSongFooter: "Song caption (bottom)",
@@ -397,20 +467,23 @@ export const en = {
     language: "Language",
 
     songFooter: "Song footer on the fullscreen output",
-    songFooterHint:
-      "Which parts of the caption are printed under the lyrics, per songbook. Bible chapters and messages have their own caption and are not affected.",
+    songFooterHint: "Which parts of the caption are printed under the lyrics.",
     footerNumber: "Number",
     footerTitle: "Title",
     footerKey: "Key",
-    footerCell: (field: string, book: string) => `${field} — ${book}`,
 
+    sequenceMarks: "Sequence progress (top right)",
+    sequenceMarksHint:
+      "How the sequence of a song marks where you are. Saved on this computer and shared by every songbook.",
+    sequenceMarkCurrent: "Highlight the part being sung",
+    sequenceMarkSung: "Fade the parts already sung",
     divider: "Divider between languages",
     dividerHint:
-      "Thickness of the line between the two languages and of the box around the translation label. Applies to all outputs.",
+      "Thickness of the line between the two languages and of the box around the translation label. Shared by every songbook and every output.",
 
     translationLabel: "Translation label",
     translationLabelHint:
-      "Text of the box printed on the divider above a translation, per songbook. Leave empty to detect it from the text of the translation. A song can override this in the editor.",
+      "Text of the box printed on the divider above a translation. Leave empty to detect it from the text of the translation. A song can override this in the editor.",
     translationLabelAuto: (fallback: string) => `auto (${fallback})`,
 
     backup: "Backup",
@@ -555,11 +628,20 @@ export const en = {
     addSecondLanguage: "Add a second language to this section",
     secondLanguage: "Second language",
     removeSection: "Remove section",
+    duplicateSection:
+      "Duplicate this section below — drag the copy wherever the section repeats",
     dragSectionHint: "Drag this bar to move the section",
     insertSection: "Insert a section here",
 
     primaryColumn: "Output 1 — full section",
     lyricsPlaceholder: "Lyrics…",
+    splitDone: (count: number) =>
+      `Pasted text was split into ${count} sections by its headings and blank lines.`,
+    splitUndo: "Undo",
+    splitHide: "Hide",
+    splitIntoSections: "Split into sections",
+    splitIntoSectionsHint:
+      "Split this text into sections by headings like “Zwrotka 1”, “Ref:”, “Ch1” or by blank lines",
     enterTwiceHint: "Press Enter twice to add a new section below this one",
     secondLanguagePlaceholder: "Second language…",
     translationOnly: "Second language is a translation only",

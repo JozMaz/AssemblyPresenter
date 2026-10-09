@@ -38,16 +38,53 @@ export interface SequenceProgress {
   visitedSections: number[];
 }
 
-function sequenceHtml(song: ApiItem, progress?: SequenceProgress | null) {
+export interface SequenceMarks {
+  current: boolean;
+  sung: boolean;
+}
+
+export const DEFAULT_SEQUENCE_MARKS: SequenceMarks = {
+  current: true,
+  sung: true,
+};
+
+export function readSequenceMarks(raw: string | null): SequenceMarks {
+  try {
+    const parsed = raw ? JSON.parse(raw) : null;
+    return {
+      current:
+        typeof parsed?.current === "boolean"
+          ? parsed.current
+          : DEFAULT_SEQUENCE_MARKS.current,
+      sung:
+        typeof parsed?.sung === "boolean"
+          ? parsed.sung
+          : DEFAULT_SEQUENCE_MARKS.sung,
+    };
+  } catch {
+    return DEFAULT_SEQUENCE_MARKS;
+  }
+}
+
+function sequenceHtml(
+  song: ApiItem,
+  progress?: SequenceProgress | null,
+  marks: SequenceMarks = DEFAULT_SEQUENCE_MARKS,
+) {
   const tokens = sequenceTokens(song.sections);
-  if (!progress || tokens.length === 0) return escapeHtml(song.sequence || "");
+  if (!progress || tokens.length === 0 || (!marks.current && !marks.sung))
+    return escapeHtml(song.sequence || "");
   return tokens
     .map(({ label, sectionIndexes }) => {
-      const state = sectionIndexes.includes(progress.sectionIndex)
-        ? " current"
-        : sectionIndexes.some((i) => progress.visitedSections.includes(i))
-          ? " sung"
-          : "";
+      const isCurrent = sectionIndexes.includes(progress.sectionIndex);
+      const state =
+        isCurrent && marks.current
+          ? " current"
+          : !isCurrent &&
+              marks.sung &&
+              sectionIndexes.some((i) => progress.visitedSections.includes(i))
+            ? " sung"
+            : "";
       return `<span class="seq-token${state}">${escapeHtml(label)}</span>`;
     })
     .join(" ");
@@ -62,6 +99,7 @@ interface BuildOutputHtmlArgs {
   footerConfig?: FooterConfig;
   translationLabel?: string;
   progress?: SequenceProgress | null;
+  sequenceMarks?: SequenceMarks;
 }
 
 function buildCenteredHtml(
@@ -141,6 +179,7 @@ export function buildOutputHtml({
   footerConfig,
   translationLabel,
   progress,
+  sequenceMarks,
 }: BuildOutputHtmlArgs): string {
   if (!song || isEmpty(text)) return "";
   const lower = mode === "lowerThirds";
@@ -171,7 +210,7 @@ export function buildOutputHtml({
       ? `<div class="header"><span class="sequence">${escapeHtml(
           chrome.header ? sectionLabel : "",
         )}</span><span class="sequence">${
-          chrome.sequence ? sequenceHtml(song, progress) : ""
+          chrome.sequence ? sequenceHtml(song, progress, sequenceMarks) : ""
         }</span></div>`
       : "";
   const footer = chrome.footer

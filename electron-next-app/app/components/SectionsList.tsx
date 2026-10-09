@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ApiItem, SectionListItem } from "../lib/types";
 import { getSongSections } from "../lib/songAdapter";
 import { normalizeSearch } from "../lib/textUtils";
@@ -18,6 +25,7 @@ interface SectionsListProps {
   activeSectionIndex: number;
   liveSectionIndex: number;
   onGoToSection: (idx: number) => void;
+  onOpenSermonParagraph?: (pnum: number) => void;
 }
 
 function HighlightedSectionText({
@@ -59,6 +67,7 @@ export default function SectionsList({
   activeSectionIndex,
   liveSectionIndex,
   onGoToSection,
+  onOpenSermonParagraph,
 }: SectionsListProps) {
   const { t } = useI18n();
   const activeRef = useRef<HTMLButtonElement>(null);
@@ -249,82 +258,134 @@ export default function SectionsList({
                 const isActive = isLive || isPreselected;
                 const isBible = currentSong.isBible || currentSong.isMessage;
                 const hl = highlights?.[idx];
+                const pnums = currentSong.ownMeta
+                  ? currentSong.messageMeta?.pnums
+                  : undefined;
+                const prev = idx > 0 ? pnums?.[idx - 1] : undefined;
+                const pnum = pnums?.[idx];
+                const gap =
+                  prev !== undefined &&
+                  pnum !== undefined &&
+                  pnum !== prev &&
+                  pnum !== prev + 1;
                 return (
-                  <button
-                    key={idx}
-                    ref={isActive ? activeRef : null}
-                    onClick={() => onGoToSection(idx)}
-                    className={`w-full text-left rounded border transition-colors flex items-start ${
-                      isBible ? "px-2 py-0.5 gap-1.5" : "px-2 py-1 gap-2"
-                    } ${
-                      isLive
-                        ? "bg-primary border-primary text-white"
-                        : isPreselected
-                          ? "bg-amber-500/20 border-amber-500 text-text-primary"
-                          : isBible
-                            ? "border-transparent text-text-secondary hover:bg-surface-hover"
-                            : "bg-surface-secondary border-border text-text-secondary hover:bg-surface-hover"
-                    }`}
-                  >
-                    {section.label && (
-                      <span
-                        className={`text-xs font-semibold shrink-0 ${
-                          isBible ? "min-w-5" : "w-16 pt-0.5"
-                        } ${isLive ? "text-white" : "text-text-primary"}`}
-                      >
-                        {section.label}
-                      </span>
+                  <Fragment key={idx}>
+                    {idx > 0 &&
+                      !gap &&
+                      (currentSong.isBible ||
+                        (currentSong.isMessage &&
+                          currentSong.messageMeta?.pnums[idx] !==
+                            currentSong.messageMeta?.pnums[idx - 1])) && (
+                        <div className="mx-2 my-0.5 border-t border-border/50" />
+                      )}
+                    {gap && (
+                      <div className="flex items-center gap-2 px-2 py-1.5">
+                        <span className="flex-1 border-t border-dashed border-border-secondary" />
+                        <span className="text-[10px] text-text-muted">
+                          {t.sectionsList.skippedParagraphs(prev + 1, pnum - 1)}
+                        </span>
+                        {onOpenSermonParagraph && pnum > prev && (
+                          <button
+                            onClick={() => onOpenSermonParagraph(prev + 1)}
+                            title={t.sectionsList.openSermonAtHint}
+                            className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded text-primary transition-colors hover:bg-primary hover:text-white"
+                          >
+                            {t.sectionsList.openSermonAt(prev + 1)}
+                            <Icon name="ArrowUpRight" size={11} />
+                          </button>
+                        )}
+                        <span className="flex-1 border-t border-dashed border-border-secondary" />
+                      </div>
                     )}
-                    <div className="flex-1 min-w-0 flex flex-col">
-                      {currentSong.isMessage || currentSong.isBible ? (
-                        <div
-                          className={`text-xs whitespace-pre-wrap ${
-                            isLive ? "text-white" : "text-text-secondary"
+                    <button
+                      ref={isActive ? activeRef : null}
+                      onClick={() => onGoToSection(idx)}
+                      className={`w-full text-left rounded border transition-colors flex items-start ${
+                        currentSong.isBible
+                          ? "px-2 py-1 gap-2"
+                          : isBible
+                            ? "px-2 py-0.5 gap-1.5"
+                            : "px-2 py-1 gap-2"
+                      } ${
+                        isLive
+                          ? "bg-primary border-primary text-white"
+                          : isPreselected
+                            ? "bg-amber-500/20 border-amber-500 text-text-primary"
+                            : isBible
+                              ? "border-transparent text-text-secondary hover:bg-surface-hover"
+                              : "bg-surface-secondary border-border text-text-secondary hover:bg-surface-hover"
+                      }`}
+                    >
+                      {section.label && currentSong.isBible ? (
+                        <span
+                          className={`mt-px min-w-6 px-1 py-px shrink-0 rounded text-[10px] font-semibold text-center tabular-nums leading-tight ${
+                            isLive
+                              ? "bg-white/20 text-white"
+                              : "bg-primary/10 text-primary"
                           }`}
                         >
-                          {hl ? (
-                            <HighlightedSectionText
-                              hl={hl}
-                              firstHit={hitOffsets[idx]}
-                              currentHit={currentHit}
-                            />
-                          ) : (
-                            section.fullText
-                          )}
-                        </div>
-                      ) : (
-                        <>
-                          {section.previewPrimary && (
-                            <span
-                              className={`text-xs truncate ${
-                                isLive ? "text-white" : "text-text-secondary"
-                              }`}
-                            >
-                              {section.previewPrimary}
-                            </span>
-                          )}
-                          {section.previewPrimary2 && (
-                            <span
-                              className={`text-xs truncate ${
-                                isLive ? "text-white" : "text-text-secondary"
-                              }`}
-                            >
-                              {section.previewPrimary2}
-                            </span>
-                          )}
-                          {section.previewSecondary && (
-                            <span
-                              className={`text-xs truncate italic ${
-                                isLive ? "text-white/80" : "text-text-muted"
-                              }`}
-                            >
-                              {section.previewSecondary}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </button>
+                          {section.label.replace(/\.$/, "")}
+                        </span>
+                      ) : section.label ? (
+                        <span
+                          className={`text-xs font-semibold shrink-0 ${
+                            isBible ? "min-w-5" : "w-16 pt-0.5"
+                          } ${isLive ? "text-white" : "text-text-primary"}`}
+                        >
+                          {section.label}
+                        </span>
+                      ) : null}
+                      <div className="flex-1 min-w-0 flex flex-col">
+                        {currentSong.isMessage || currentSong.isBible ? (
+                          <div
+                            className={`text-xs whitespace-pre-wrap ${
+                              isLive ? "text-white" : "text-text-secondary"
+                            }`}
+                          >
+                            {hl ? (
+                              <HighlightedSectionText
+                                hl={hl}
+                                firstHit={hitOffsets[idx]}
+                                currentHit={currentHit}
+                              />
+                            ) : (
+                              section.fullText
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            {section.previewPrimary && (
+                              <span
+                                className={`text-xs truncate ${
+                                  isLive ? "text-white" : "text-text-secondary"
+                                }`}
+                              >
+                                {section.previewPrimary}
+                              </span>
+                            )}
+                            {section.previewPrimary2 && (
+                              <span
+                                className={`text-xs truncate ${
+                                  isLive ? "text-white" : "text-text-secondary"
+                                }`}
+                              >
+                                {section.previewPrimary2}
+                              </span>
+                            )}
+                            {section.previewSecondary && (
+                              <span
+                                className={`text-xs truncate italic ${
+                                  isLive ? "text-white/80" : "text-text-muted"
+                                }`}
+                              >
+                                {section.previewSecondary}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </button>
+                  </Fragment>
                 );
               })}
             </div>

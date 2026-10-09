@@ -48,7 +48,7 @@ backend is only needed if you want to change it; see
 ## How the data works
 
 Songbooks, Bibles and sermons are not in this repository — they are ~114 MB of
-JSON living in the R2 bucket. The app downloads what you pick in Settings →
+JSON living in the R2 bucket. The app downloads what you pick in Settings → App →
 Downloaded content and keeps it in the per-user data folder
 (`~/Library/Application Support/ChoirPresenter/data/` on macOS,
 `%APPDATA%/ChoirPresenter/data/` on Windows). A manifest poll detects new

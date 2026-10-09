@@ -31,6 +31,7 @@ const KIND_ICON: Record<SelectedEntry["kind"], IconName> = {
   song: "Music",
   bible: "BookOpen",
   message: "Mic",
+  own: "NotebookPen",
 };
 
 export default function SelectedPanel({

@@ -1,6 +1,7 @@
 import { partsForMax } from "./slideSplit";
 import {
   DEFAULT_OUTPUT_CONFIG,
+  groupForSection,
   outputScopeFor,
   type GroupMode,
   type OutputConfig,
@@ -138,8 +139,11 @@ export function buildPlan(song: ApiItem, config: OutputConfig): SongPlan {
   const sectionCount: number[] = [];
 
   song.sections.forEach((section, sectionIndex) => {
-    const out1Own = cutsFor(song, section, pair.out1.group);
-    const out2Own = cutsFor(song, section, pair.out2.group);
+    const hasSecondary = (section.secondary?.length ?? 0) > 0;
+    const out1Group = groupForSection(pair.out1, hasSecondary);
+    const out2Group = groupForSection(pair.out2, hasSecondary);
+    const out1Own = cutsFor(song, section, out1Group);
+    const out2Own = cutsFor(song, section, out2Group);
     const out1IsOuter = out1Own.length <= out2Own.length;
 
     const outerCuts = out1IsOuter ? out1Own : out2Own;
@@ -147,20 +151,20 @@ export function buildPlan(song: ApiItem, config: OutputConfig): SongPlan {
       outerCuts,
       song,
       section,
-      out1IsOuter ? pair.out2.group : pair.out1.group,
+      out1IsOuter ? out2Group : out1Group,
     );
 
     const out1Blocks = materialize(
       song,
       section,
       out1IsOuter ? outerCuts : innerCuts,
-      pair.out1.group,
+      out1Group,
     );
     const out2Blocks = materialize(
       song,
       section,
       out1IsOuter ? innerCuts : outerCuts,
-      pair.out2.group,
+      out2Group,
     );
 
     const outerBlocks = out1IsOuter ? out1Blocks : out2Blocks;

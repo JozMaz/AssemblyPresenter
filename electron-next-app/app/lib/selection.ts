@@ -1,5 +1,6 @@
 import type { BibleKey } from "./bibleData";
 import { formatKey } from "./musicKeys";
+import { ownEntryKey } from "./ownItems";
 import type { ApiItem, SongSource } from "./types";
 
 export interface BibleChapterRef {
@@ -31,7 +32,18 @@ export interface SelectedMessage extends SelectedBase {
   location: string;
 }
 
-export type SelectedEntry = SelectedSong | SelectedBible | SelectedMessage;
+export interface SelectedOwn extends SelectedBase {
+  kind: "own";
+  ownId: string;
+  title: string;
+  sub: string;
+}
+
+export type SelectedEntry =
+  | SelectedSong
+  | SelectedBible
+  | SelectedMessage
+  | SelectedOwn;
 
 export const songEntryKey = (source: SongSource, id: string): string =>
   `song:${source}:${id}`;
@@ -56,6 +68,18 @@ export function entryFor(
       bibleName: meta.bibleName,
     };
     return { kind: "bible", key: bibleEntryKey(ref), stepIndex, ...ref };
+  }
+  if (item.ownMeta) {
+    return {
+      kind: "own",
+      key: ownEntryKey(item.ownMeta.id),
+      stepIndex,
+      ownId: item.ownMeta.id,
+      title: item.title,
+      sub: [item.messageMeta?.dateKey, item.messageMeta?.location]
+        .filter(Boolean)
+        .join(" · "),
+    };
   }
   if (item.isMessage) {
     const meta = item.messageMeta;
@@ -91,6 +115,9 @@ export function entryTitle(entry: SelectedEntry): {
       sub: entry.bibleName,
       musicKey: "",
     };
+  }
+  if (entry.kind === "own") {
+    return { main: entry.title, sub: entry.sub, musicKey: "" };
   }
   if (entry.kind === "message") {
     return {

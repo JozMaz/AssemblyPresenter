@@ -11,7 +11,13 @@ import MessagesBrowser from "./MessagesBrowser";
 
 interface LibraryProps {
   songbooksContent: React.ReactNode;
-  available: { songbooks: boolean; bibles: boolean; messages: boolean };
+  ownContent: React.ReactNode;
+  available: {
+    songbooks: boolean;
+    bibles: boolean;
+    messages: boolean;
+    own: boolean;
+  };
   bibles: Record<BibleKey, Bible | null>;
   biblesLoaded: boolean;
   onShowBibleChapter: (
@@ -31,6 +37,7 @@ interface LibraryProps {
 
 export default function Library({
   songbooksContent,
+  ownContent,
   available,
   bibles,
   biblesLoaded,
@@ -45,6 +52,7 @@ export default function Library({
       { key: "songbooks", label: t.common.songbooks, icon: "Music" },
       { key: "bibles", label: t.common.bibles, icon: "BookOpen" },
       { key: "messages", label: t.common.messages, icon: "Mic" },
+      { key: "own", label: t.own.tab, icon: "NotebookPen" },
     ] as { key: LibraryTab; label: string; icon: IconName }[]
   ).filter((tab) => available[tab.key]);
 
@@ -87,6 +95,7 @@ export default function Library({
             onShowChapter={onShowBibleChapter}
           />
         )}
+        {activeTab === "own" && ownContent}
         {activeTab === "messages" && (
           <MessagesBrowser
             activeDateKey={activeDateKey}

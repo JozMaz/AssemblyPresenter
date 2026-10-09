@@ -266,6 +266,10 @@ export interface MessageMeta {
   pnums: number[];
 }
 
+export interface OwnMeta {
+  id: string;
+}
+
 export interface SlideText {
   primary: string[];
   secondary?: string[];
@@ -309,6 +313,7 @@ export interface ApiItem {
   bibleMeta?: BibleMeta;
   isMessage?: boolean;
   messageMeta?: MessageMeta;
+  ownMeta?: OwnMeta;
 }
 
 export interface EditorSection {

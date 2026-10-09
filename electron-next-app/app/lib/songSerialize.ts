@@ -7,6 +7,7 @@ import type {
 } from "./types";
 import { deriveSequence } from "./songSchema";
 import { splitLines, evenSplit } from "./slideSplit";
+import { splitTextLines } from "./textUtils";
 
 export interface BuildSongArgs {
   songName: string;
@@ -17,11 +18,7 @@ export interface BuildSongArgs {
   existingId?: string;
 }
 
-export const toLines = (text: string): string[] =>
-  text
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l !== "");
+export const toLines = (text: string): string[] => splitTextLines(text);
 
 export function generateSlides(
   section: Pick<EditorSection, "lines" | "altLines" | "showAlt">,

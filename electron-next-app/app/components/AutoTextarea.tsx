@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef } from "react";
+import { clipboardText } from "../lib/pasteText";
 
 interface AutoTextareaProps
   extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
@@ -13,6 +14,7 @@ export default function AutoTextarea({
   className = "",
   value,
   ref,
+  onPaste,
   ...rest
 }: AutoTextareaProps) {
   const inner = useRef<HTMLTextAreaElement>(null);
@@ -25,6 +27,15 @@ export default function AutoTextarea({
     },
     [ref],
   );
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    onPaste?.(e);
+    if (e.defaultPrevented) return;
+    const { raw, text } = clipboardText(e.clipboardData);
+    if (text === raw) return;
+    e.preventDefault();
+    document.execCommand("insertText", false, text);
+  };
 
   useLayoutEffect(() => {
     const el = inner.current;
@@ -39,6 +50,7 @@ export default function AutoTextarea({
       rows={minRows}
       value={value}
       className={`resize-none overflow-hidden ${className}`}
+      onPaste={handlePaste}
       {...rest}
     />
   );

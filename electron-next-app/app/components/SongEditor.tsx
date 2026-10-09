@@ -1,11 +1,13 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EditorSection, SectionType, SongBookKey } from "../lib/types";
 import { MUSICAL_KEYS, formatKey } from "../lib/musicKeys";
 import { deriveSequence, sectionLabel } from "../lib/songSchema";
 import { SONGBOOK_NAMES } from "../lib/songAdapter";
 import { generateSlides, toLines } from "../lib/songSerialize";
+import { parseSections } from "../lib/sectionParse";
+import { clipboardText } from "../lib/pasteText";
 import { translationLabelFor } from "../lib/language";
 import { useI18n } from "../lib/i18n/context";
 import type { Dict } from "../lib/i18n";
@@ -331,6 +333,72 @@ export default function SongEditor({
     patchSection(section.id, { lines: el.value.slice(0, at - 1) });
     pendingFocus.current = addSection(index + 1);
   };
+
+  const [splitUndo, setSplitUndo] = useState<{
+    before: EditorSection[];
+    after: EditorSection[];
+  } | null>(null);
+
+  const splitSection = (
+    id: string,
+    text: string,
+    before: EditorSection[],
+  ): boolean => {
+    const parsed = parseSections(text);
+    const index = sections.findIndex((s) => s.id === id);
+    if (parsed.length < 2 || index === -1) return false;
+    const created = parsed.map((p) =>
+      withRegeneratedSlides({
+        ...createEmptySection(),
+        type: p.type,
+        number: p.number,
+        lines: p.lines.join("\n"),
+      }),
+    );
+    const after = [
+      ...sections.slice(0, index),
+      ...created,
+      ...sections.slice(index + 1),
+    ];
+    setSections(after);
+    setSplitUndo({ before, after });
+    return true;
+  };
+
+  const pasteIntoLines = (
+    e: React.ClipboardEvent<HTMLTextAreaElement>,
+    section: EditorSection,
+  ) => {
+    if (section.showAlt) return;
+    const el = e.currentTarget;
+    const replacesAll =
+      el.value.trim() === "" ||
+      (el.selectionStart === 0 && el.selectionEnd === el.value.length);
+    if (!replacesAll) return;
+    const { text } = clipboardText(e.clipboardData);
+    const before = sections.map((s) =>
+      s.id === section.id ? withRegeneratedSlides({ ...s, lines: text }) : s,
+    );
+    if (splitSection(section.id, text, before)) e.preventDefault();
+  };
+
+  const showSplitNotice = splitUndo !== null && splitUndo.after === sections;
+
+  const duplicateSection = (id: string) =>
+    setSections((prev) => {
+      const index = prev.findIndex((s) => s.id === id);
+      if (index === -1) return prev;
+      const source = prev[index];
+      const copy: EditorSection = {
+        ...source,
+        id: crypto.randomUUID(),
+        slides: source.slides.map((slide) => ({
+          ...slide,
+          id: crypto.randomUUID(),
+        })),
+      };
+      return [...prev.slice(0, index + 1), copy, ...prev.slice(index + 1)];
+    });
 
   const insertSection = (at: number) => {
     pendingFocus.current = addSection(at);
@@ -684,6 +752,31 @@ export default function SongEditor({
           )}
         </div>
 
+        {showSplitNotice && (
+          <div className="flex items-center gap-2 bg-primary/10 border border-primary/30 rounded-md px-3 py-1.5">
+            <Icon name="WandSparkles" size={13} className="shrink-0 text-primary" />
+            <span className="flex-1 text-[11px] text-text-secondary">
+              {t.editor.splitDone(sections.length)}
+            </span>
+            <button
+              onClick={() => {
+                setSections(splitUndo.before);
+                setSplitUndo(null);
+              }}
+              className="px-2 py-0.5 text-[11px] font-semibold rounded border border-primary/50 text-primary transition-colors hover:bg-primary hover:text-white"
+            >
+              {t.editor.splitUndo}
+            </button>
+            <button
+              onClick={() => setSplitUndo(null)}
+              title={t.editor.splitHide}
+              className="w-5 h-5 flex items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-text-primary"
+            >
+              <Icon name="X" size={12} />
+            </button>
+          </div>
+        )}
+
         {sections.map((section, idx) => (
           <div key={section.id} className="relative">
             <SectionGap
@@ -766,6 +859,13 @@ export default function SongEditor({
                 >
                   {t.editor.secondLanguage}
                 </button>
+                <button
+                  onClick={() => duplicateSection(section.id)}
+                  className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
+                  title={t.editor.duplicateSection}
+                >
+                  <Icon name="Copy" size={12} />
+                </button>
                 {sections.length > 1 && (
                   <button
                     onClick={() => removeSection(section.id)}
@@ -779,8 +879,24 @@ export default function SongEditor({
 
               <div className="grid grid-cols-1 lg:grid-cols-2">
                 <div className="p-2 space-y-1.5 lg:border-r border-border">
-                  <div className="text-[10px] font-semibold text-text-muted uppercase tracking-wide">
-                    {t.editor.primaryColumn}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wide">
+                      {t.editor.primaryColumn}
+                    </span>
+                    <span className="flex-1" />
+                    {!section.showAlt &&
+                      parseSections(section.lines).length > 1 && (
+                        <button
+                          onClick={() =>
+                            splitSection(section.id, section.lines, sections)
+                          }
+                          title={t.editor.splitIntoSectionsHint}
+                          className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded text-primary transition-colors hover:bg-primary hover:text-white"
+                        >
+                          <Icon name="WandSparkles" size={11} />
+                          {t.editor.splitIntoSections}
+                        </button>
+                      )}
                   </div>
                   <AutoTextarea
                     ref={registerLines(section.id)}
@@ -789,13 +905,19 @@ export default function SongEditor({
                       patchSection(section.id, { lines: e.target.value })
                     }
                     onKeyDown={(e) => handleLinesKeyDown(e, section, idx)}
+                    onPaste={(e) => pasteIntoLines(e, section)}
                     placeholder={t.editor.lyricsPlaceholder}
                     minRows={3}
                     className={areaClass}
                     title={t.editor.enterTwiceHint}
                   />
                   {section.showAlt && (
-                    <>
+                    <div className="mt-2 ml-3 pl-2 space-y-1.5 border-l-2 border-sky-500/60">
+                      <div className="text-[10px] font-semibold text-sky-500 uppercase tracking-wide">
+                        {section.isTranslation
+                          ? secondaryLabel
+                          : t.editor.secondLanguage}
+                      </div>
                       <AutoTextarea
                         value={section.altLines}
                         onChange={(e) =>
@@ -803,7 +925,7 @@ export default function SongEditor({
                         }
                         placeholder={t.editor.secondLanguagePlaceholder}
                         minRows={3}
-                        className={`${areaClass} italic`}
+                        className={`${areaClass} text-text-secondary! ${section.isTranslation ? "italic" : ""}`}
                       />
                       <Checkbox
                         checked={section.isTranslation}
@@ -813,7 +935,7 @@ export default function SongEditor({
                         label={t.editor.translationOnly}
                         hint={t.editor.translationOnlyHint(secondaryLabel)}
                       />
-                    </>
+                    </div>
                   )}
                 </div>
 
@@ -882,16 +1004,18 @@ export default function SongEditor({
                           className={areaClass}
                         />
                         {section.showAlt && (
-                          <AutoTextarea
-                            value={slide.altLines}
-                            onChange={(e) =>
-                              patchSlide(section.id, slide.id, {
-                                altLines: e.target.value,
-                              })
-                            }
-                            minRows={2}
-                            className={`${areaClass} italic`}
-                          />
+                          <div className="ml-2 pl-1.5 border-l-2 border-sky-500/60">
+                            <AutoTextarea
+                              value={slide.altLines}
+                              onChange={(e) =>
+                                patchSlide(section.id, slide.id, {
+                                  altLines: e.target.value,
+                                })
+                              }
+                              minRows={2}
+                              className={`${areaClass} text-text-secondary! ${section.isTranslation ? "italic" : ""}`}
+                            />
+                          </div>
                         )}
                       </div>
                     </div>

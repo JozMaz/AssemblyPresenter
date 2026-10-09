@@ -34,11 +34,17 @@ import {
   type Identity,
 } from "./lib/access";
 import {
+  getCachedTitles,
   isMessageChunkIndexReady,
   prebuildMessageChunkIndex,
 } from "./lib/messageIndex";
 import { prebuildBibleVerseIndexes } from "./lib/bibleIndex";
-import { buildOutputHtml } from "./lib/hdmiHtml";
+import {
+  DEFAULT_SEQUENCE_MARKS,
+  buildOutputHtml,
+  readSequenceMarks,
+  type SequenceMarks,
+} from "./lib/hdmiHtml";
 import {
   DEFAULT_OUTPUT_CONFIG,
   outputSettingsFor,
@@ -103,6 +109,15 @@ import SongbooksTree from "./components/SongbooksTree";
 import OutputPreview from "./components/OutputPreview";
 import SectionsList from "./components/SectionsList";
 import SettingsModal from "./components/SettingsModal";
+import OwnBrowser from "./components/OwnBrowser";
+import OwnEditor from "./components/OwnEditor";
+import {
+  newOwnItem,
+  ownEntryKey,
+  ownItemToApiItem,
+  readOwnItems,
+  type OwnItem,
+} from "./lib/ownItems";
 import SongChunks from "./components/SongChunks";
 import SongEditor, {
   type EditorState,
@@ -214,6 +229,20 @@ function HomeContent({
     () => customSongEntries.map((s) => toApiItem(s, "custom", "")),
     [customSongEntries],
   );
+  const [ownItems, setOwnItems] = usePersistedState<OwnItem[]>(
+    LS_KEYS.ownItems,
+    [],
+    readOwnItems,
+  );
+  const [ownReturn, setOwnReturn] = useState<{
+    ownId: string;
+    stepIndex: number;
+    sermon: ApiItem;
+  } | null>(null);
+  const [ownEditor, setOwnEditor] = useState<{
+    item: OwnItem;
+    isNew: boolean;
+  } | null>(null);
   const {
     dataByBook,
     bookNames,
@@ -267,6 +296,11 @@ function HomeContent({
       style: { order: index === -1 ? OUTPUT_IDS.length : index },
     };
   };
+  const [sequenceMarks, setSequenceMarks] = usePersistedState<SequenceMarks>(
+    LS_KEYS.sequenceMarks,
+    DEFAULT_SEQUENCE_MARKS,
+    readSequenceMarks,
+  );
   const [dividerWidth, setDividerWidth] = usePersistedState<number>(
     LS_KEYS.dividerWidth,
     3,
@@ -288,7 +322,7 @@ function HomeContent({
   const [editorContext, setEditorContext] = useState<EditorContext | null>(
     null,
   );
-  const editorMode = editorContext !== null;
+  const editorMode = editorContext !== null || ownEditor !== null;
 
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   const [displaysRead, setDisplaysRead] = useState(false);
@@ -551,6 +585,39 @@ function HomeContent({
     };
   };
 
+  const openSermonAtParagraph = async (
+    dateKey: string,
+    title: string,
+    pnum: number,
+  ) => {
+    const item = await buildMessageItem(dateKey, title);
+    if (!item) return;
+    const chunkIdx =
+      item.messageMeta?.pnums.findIndex((p) => p >= pnum) ?? -1;
+    const fromOwn = player.currentSong?.ownMeta;
+    setOwnReturn(
+      fromOwn
+        ? { ownId: fromOwn.id, stepIndex: player.stepIndex, sermon: item }
+        : null,
+    );
+    useLibraryState.getState().setTab("messages");
+    player.sendFirstPart(item);
+    if (chunkIdx >= 0) player.goToSection(chunkIdx, false);
+  };
+
+  const returnToOwn = () => {
+    if (!ownReturn) return;
+    const own = ownItems.find((item) => item.id === ownReturn.ownId);
+    setOwnReturn(null);
+    if (!own) return;
+    const item = ownItemToApiItem(own);
+    useLibraryState.getState().setTab("own");
+    player.restoreOpened(
+      item,
+      Math.min(ownReturn.stepIndex, item.sections.length - 1),
+    );
+  };
+
   const showMessage = async (
     dateKey: string,
     title: string,
@@ -575,12 +642,64 @@ function HomeContent({
     setSelectedItems([...selectedItems, entry]);
   };
 
-  const itemForEntry = async (entry: SelectedEntry): Promise<ApiItem | null> =>
-    entry.kind === "song"
-      ? entry.item
-      : entry.kind === "bible"
-        ? buildBibleItem(entry)
-        : await buildMessageItem(entry.dateKey, entry.title);
+  const itemForEntry = async (entry: SelectedEntry): Promise<ApiItem | null> => {
+    if (entry.kind === "song") return entry.item;
+    if (entry.kind === "bible") return buildBibleItem(entry);
+    if (entry.kind === "message")
+      return await buildMessageItem(entry.dateKey, entry.title);
+    const own = ownItems.find((item) => item.id === entry.ownId);
+    return own ? ownItemToApiItem(own) : null;
+  };
+
+  const openOwnEditor = (item: OwnItem, isNew: boolean) => {
+    setEditorContext(null);
+    setOwnEditor({ item, isNew });
+  };
+
+  const createOwn = () => openOwnEditor(newOwnItem(), true);
+
+  const saveOwn = (item: OwnItem) => {
+    const exists = ownItems.some((own) => own.id === item.id);
+    setOwnItems(
+      exists
+        ? ownItems.map((own) => (own.id === item.id ? item : own))
+        : [...ownItems, item],
+    );
+    const apiItem = ownItemToApiItem(item);
+    const refreshed = entryFor(apiItem, -1);
+    if (refreshed?.kind === "own") {
+      setSelectedItems(
+        selectedItems.map((entry) =>
+          entry.key === refreshed.key
+            ? { ...refreshed, stepIndex: entry.stepIndex }
+            : entry,
+        ),
+      );
+    }
+    if (player.currentSong?.ownMeta?.id === item.id || !exists) {
+      player.restoreOpened(
+        apiItem,
+        exists ? Math.min(player.stepIndex, apiItem.sections.length - 1) : -1,
+      );
+    }
+    setOwnEditor(null);
+  };
+
+  const deleteOwn = (id: string) => {
+    setOwnItems(ownItems.filter((own) => own.id !== id));
+    setSelectedItems(
+      selectedItems.filter((entry) => entry.key !== ownEntryKey(id)),
+    );
+    if (player.currentSong?.ownMeta?.id === id) player.clearSelection();
+    if (ownEditor?.item.id === id) setOwnEditor(null);
+  };
+
+  const deleteAllOwn = () => {
+    setOwnItems([]);
+    setSelectedItems(selectedItems.filter((entry) => entry.kind !== "own"));
+    if (player.currentSong?.ownMeta) player.clearSelection();
+    setOwnEditor(null);
+  };
 
   const openEntry = async (entry: SelectedEntry, goLive: boolean) => {
     const item = await itemForEntry(entry);
@@ -594,7 +713,10 @@ function HomeContent({
     setBlackoutActive(false);
   };
 
-  const openEditorForNew = () => setEditorContext({});
+  const openEditorForNew = () => {
+    setOwnEditor(null);
+    setEditorContext({});
+  };
 
   const openEditorForExisting = (item: ApiItem) => {
     const targetBook: TargetBook =
@@ -606,6 +728,7 @@ function HomeContent({
         : findSongById(item.source as SongBookKey, item.id);
     if (!song) return;
 
+    setOwnEditor(null);
     setEditorContext({
       initial: {
         songName: song.title,
@@ -875,6 +998,22 @@ function HomeContent({
   }, [outputs, hdmiActive, hdmi2Active, netStatus]);
 
   const activeKey = entryKeyFor(player.currentSong);
+  const ownSermonDate = player.currentSong?.ownMeta
+    ? (player.currentSong.messageMeta?.dateKey ?? "")
+    : "";
+  const ownSermon =
+    ownSermonDate &&
+    selection.messages &&
+    getCachedTitles()?.some((entry) => entry.date === ownSermonDate)
+      ? {
+          dateKey: ownSermonDate,
+          title: player.currentSong?.messageMeta?.title ?? "",
+        }
+      : null;
+  const currentOwn = player.currentSong?.ownMeta
+    ? (ownItems.find((item) => item.id === player.currentSong?.ownMeta?.id) ??
+      null)
+    : null;
 
   const libraryTab = useLibraryState((s) => s.tab);
   const currentSong = player.currentSong;
@@ -919,6 +1058,7 @@ function HomeContent({
             footerConfig: songFooter,
             translationLabel: liveTranslationLabel,
             progress: player.liveProgress,
+            sequenceMarks,
           })
         : "";
     return { out1: build("out1"), out2: build("out2") };
@@ -932,6 +1072,7 @@ function HomeContent({
     songFooter,
     liveTranslationLabel,
     player.liveProgress,
+    sequenceMarks,
   ]);
 
   const out1Frame = useDelayedOutput(
@@ -1131,7 +1272,9 @@ function HomeContent({
                   onShowBibleChapter={showBibleChapter}
                   onShowMessage={showMessage}
                   activeDateKey={
-                    player.currentSong?.messageMeta?.dateKey ?? null
+                    player.currentSong?.ownMeta
+                      ? null
+                      : (player.currentSong?.messageMeta?.dateKey ?? null)
                   }
                   activeBibleRef={
                     player.currentSong?.bibleMeta
@@ -1145,7 +1288,24 @@ function HomeContent({
                     songbooks: selection.songbooks.length > 0,
                     bibles: selection.bibles.length > 0,
                     messages: selection.messages,
+                    own: true,
                   }}
+                  ownContent={
+                    <OwnBrowser
+                      items={ownItems}
+                      activeId={player.currentSong?.ownMeta?.id ?? null}
+                      selectedKeys={selectedKeys}
+                      onShow={(item) =>
+                        player.sendFirstPart(ownItemToApiItem(item))
+                      }
+                      onPlay={(item) => playItem(ownItemToApiItem(item))}
+                      onSelect={(item) => selectItem(ownItemToApiItem(item))}
+                      onEdit={(item) => openOwnEditor(item, false)}
+                      onCreate={createOwn}
+                      onDelete={(item) => deleteOwn(item.id)}
+                      onDeleteAll={deleteAllOwn}
+                    />
+                  }
                   songbooksContent={
                     <SongbooksTree
                       dataByBook={dataByBook}
@@ -1164,7 +1324,20 @@ function HomeContent({
 
           <Allotment.Pane preferredSize={mainSizes ? undefined : "32%"}>
             <div className="h-full flex flex-col bg-surface overflow-hidden">
-              {editorMode && editorContext ? (
+              {ownEditor ? (
+                <OwnEditor
+                  key={ownEditor.item.id}
+                  initial={ownEditor.item}
+                  isEditing={!ownEditor.isNew}
+                  onSave={saveOwn}
+                  onDelete={
+                    ownEditor.isNew
+                      ? undefined
+                      : () => deleteOwn(ownEditor.item.id)
+                  }
+                  onCancel={() => setOwnEditor(null)}
+                />
+              ) : editorContext ? (
                 <SongEditor
                   initial={editorContext.initial}
                   lockTargetBook={editorContext.lockTargetBook}
@@ -1196,15 +1369,39 @@ function HomeContent({
                       }}
                     />
                   ) : (
-                    <SectionsList
-                      currentSong={player.currentSong}
-                      activeSectionIndex={activeSectionIndex}
-                      liveSectionIndex={player.liveSectionIndex}
-                      onGoToSection={(idx) => {
-                        player.goToSection(idx);
-                        setBlackoutActive(false);
-                      }}
-                    />
+                    <>
+                      {ownReturn &&
+                        player.currentSong === ownReturn.sermon && (
+                          <div className="shrink-0 px-4 pt-2 pb-2.5 mb-2.5 border-b border-border">
+                            <button
+                              onClick={returnToOwn}
+                              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded border border-primary/50 bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
+                            >
+                              <Icon name="ArrowLeft" size={13} />
+                              {t.sectionsList.backToExcerpt}
+                            </button>
+                          </div>
+                        )}
+                      <SectionsList
+                        currentSong={player.currentSong}
+                        activeSectionIndex={activeSectionIndex}
+                        liveSectionIndex={player.liveSectionIndex}
+                        onGoToSection={(idx) => {
+                          player.goToSection(idx);
+                          setBlackoutActive(false);
+                        }}
+                        onOpenSermonParagraph={
+                          ownSermon
+                            ? (pnum) =>
+                                void openSermonAtParagraph(
+                                  ownSermon.dateKey,
+                                  ownSermon.title,
+                                  pnum,
+                                )
+                            : undefined
+                        }
+                      />
+                    </>
                   )}
                 </>
               )}
@@ -1241,13 +1438,16 @@ function HomeContent({
                       : openEditorForNew
                   }
                   onEditCurrentSong={
-                    !editorMode &&
-                    player.currentSong &&
-                    !player.currentSong.isBible &&
-                    !player.currentSong.isMessage &&
-                    (canEditCloud || player.currentSong.source === "custom")
-                      ? () => openEditorForExisting(player.currentSong!)
-                      : undefined
+                    !editorMode && currentOwn
+                      ? () => openOwnEditor(currentOwn, false)
+                      : !editorMode &&
+                          player.currentSong &&
+                          !player.currentSong.isBible &&
+                          !player.currentSong.isMessage &&
+                          (canEditCloud ||
+                            player.currentSong.source === "custom")
+                        ? () => openEditorForExisting(player.currentSong!)
+                        : undefined
                   }
                 />
               </div>
@@ -1339,6 +1539,8 @@ function HomeContent({
         onChangeTranslationLabels={setTranslationLabels}
         dividerWidth={dividerWidth}
         onChangeDividerWidth={setDividerWidth}
+        sequenceMarks={sequenceMarks}
+        onChangeSequenceMarks={setSequenceMarks}
         remoteEnabled={remoteEnabled}
         onChangeRemoteEnabled={setRemoteEnabled}
         remoteStatus={remoteStatus}

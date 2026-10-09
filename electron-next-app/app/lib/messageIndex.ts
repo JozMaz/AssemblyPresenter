@@ -12,6 +12,13 @@ export interface ChunkRow {
   idx: string;
 }
 
+export interface MessageCatalogRow {
+  date: string;
+  title: string;
+  location: string;
+  idx: string;
+}
+
 export function messageDateYear(date: string): string {
   const yy = Number(date.slice(0, 2));
   if (!Number.isFinite(yy)) return "";
@@ -20,6 +27,8 @@ export function messageDateYear(date: string): string {
 
 let cachedTitles: MessageTitlesEntry[] | null = null;
 let cachedChunks: ChunkRow[] | null = null;
+let cachedCatalog: MessageCatalogRow[] | null = null;
+const textHeaders = new Map<string, { title: string; location: string }>();
 let scheduled = false;
 let buildPromise: Promise<ChunkRow[]> | null = null;
 let listeners: Array<() => void> = [];
@@ -52,6 +61,10 @@ async function build(): Promise<ChunkRow[]> {
     const data = await api.readMessageText(entry.date);
     if (!data) return;
     const fallbackTitle = data.title || entry.titles[0]?.title || entry.date;
+    textHeaders.set(entry.date, {
+      title: fallbackTitle,
+      location: data.location || "",
+    });
     for (let cIdx = 0; cIdx < data.chunks.length; cIdx++) {
       const c = data.chunks[cIdx];
       list.push({
@@ -86,6 +99,31 @@ export async function getMessageChunkIndex(): Promise<ChunkRow[]> {
   listeners = [];
   for (const l of ls) l();
   return result;
+}
+
+export async function getMessageCatalog(): Promise<MessageCatalogRow[]> {
+  if (cachedCatalog) return cachedCatalog;
+  await getMessageChunkIndex();
+  cachedCatalog = (cachedTitles ?? []).map((entry) => {
+    const header = textHeaders.get(entry.date);
+    const title = header?.title || entry.titles[0]?.title || entry.date;
+    const location = header?.location ?? "";
+    return {
+      date: entry.date,
+      title,
+      location,
+      idx: buildSearchIndex(
+        [
+          entry.date,
+          messageDateYear(entry.date),
+          title,
+          ...entry.titles.map((t) => t.title),
+          location,
+        ].join(" "),
+      ),
+    };
+  });
+  return cachedCatalog;
 }
 
 export function prebuildMessageChunkIndex(onDone?: () => void): void {

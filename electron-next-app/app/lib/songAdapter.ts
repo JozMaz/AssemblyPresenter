@@ -3,7 +3,7 @@ import { footerFieldsFor, type FooterConfig } from "./footerConfig";
 import { buildSectionsAndSlides, sectionLabel } from "./songSchema";
 import type { SectionTypeLabels } from "./songSchema";
 import { splitLines } from "./slideSplit";
-import { buildSearchIndex } from "./textUtils";
+import { buildSearchIndex, splitTextLines } from "./textUtils";
 import { formatKey } from "./musicKeys";
 import { translationLabelFor } from "./language";
 import { TRANSLATION_LABEL_DEFAULT } from "./constants";
@@ -16,13 +16,32 @@ export const SONGBOOK_NAMES: Record<string, string> = {
   children: "Śpiewnik dziecięcy",
 };
 
+const splitStored = (lines: string[]): string[] =>
+  lines.flatMap(splitTextLines);
+
+function splitSection<T extends { lines: string[]; slides: string[][] }>(
+  sec: T,
+): T {
+  return {
+    ...sec,
+    lines: splitStored(sec.lines),
+    slides: sec.slides.map(splitStored),
+  };
+}
+
 export function toApiItem(
   song: SongEntry,
   source: SongSource,
   bookName: string,
 ): ApiItem {
-  const primary = song.text[0];
-  const secondary = song.text[1];
+  const primary = song.text[0] && {
+    ...song.text[0],
+    sections: song.text[0].sections.map(splitSection),
+  };
+  const secondary = song.text[1] && {
+    ...song.text[1],
+    sections: song.text[1].sections.map(splitSection),
+  };
 
   const altByOrder = secondary
     ? new Map(secondary.sections.map((s) => [s.order, s]))
@@ -101,7 +120,7 @@ export function getSelectionTitle(
     const { title, dateKey, location } = song.messageMeta;
     return {
       main: title,
-      sub: location ? `${dateKey} · ${location}` : dateKey,
+      sub: [dateKey, location].filter(Boolean).join(" · "),
     };
   }
   const key = formatKey(song.key);

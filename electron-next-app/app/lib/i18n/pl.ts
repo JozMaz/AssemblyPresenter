@@ -171,6 +171,50 @@ export const pl: Dict = {
       "Kliknij, aby otworzyć; kliknij dwukrotnie, aby wysłać na wyjścia",
   },
 
+  own: {
+    tab: "Własne",
+    newItem: "Nowy",
+    searchPlaceholder: "Szukaj w urywkach",
+    clearSearch: "Wyczyść wyszukiwanie",
+    empty: "Nic tu jeszcze nie ma. Kliknij Nowy, aby dodać urywek kazania.",
+    count: (n) => `Urywki kazań: ${n}`,
+    countOf: (n, total) => `${n} z ${total}`,
+    untitled: "Bez tytułu",
+    edit: "Edytuj",
+    newTitle: "Nowy urywek kazania",
+    editTitle: "Edycja urywka kazania",
+    titleLabel: "Tytuł kazania",
+    date: "Data (kod)",
+    datePlaceholder: "np. 65-1127E",
+    location: "Miejsce",
+    paragraph: "Paragraf",
+    textPlaceholder: "Tekst…",
+    numberedHint:
+      "Każdy paragraf jest wyświetlany ze swoim numerem, a w podpisie jest tytuł i data. Pusta linia w paragrafie zaczyna nowy slajd, który ciągnie się dalej jako „N. ...”.",
+    addParagraph: "Dodaj paragraf",
+    removeParagraph: "Usuń paragraf",
+    deleteBold: "Usuń ten urywek.",
+    deleteRest: "Zniknie z tego urządzenia i z listy wybranych.",
+    confirmDeleteTitle: "Usunąć urywek?",
+    confirmDeleteMessage: (title) =>
+      `„${title}” zostanie usunięty z tego urządzenia. Nie da się tego cofnąć.`,
+    fromSermons: "Kazania — kliknij, aby uzupełnić pola",
+    suggestHint:
+      "Zacznij wpisywać tytuł, datę, rok albo miejsce i wybierz kazanie z listy — tytuł, data i miejsce uzupełnią się same. Potem wpisz numer paragrafu, aby wybrać jego tekst z kazania.",
+    paragraphFromSermon: (pnum, parts) =>
+      parts > 1
+        ? `Paragraf ${pnum} kazania — ${parts} części, wybierz jedną albo całość`
+        : `Paragraf ${pnum} kazania — kliknij, aby użyć`,
+    wholeParagraph: "Cały paragraf",
+    deleteOne: "Usuń ten urywek",
+    deleteAll: "Usuń wszystko",
+    deleteAllHint: "Usuń wszystkie urywki",
+    confirmDeleteAllTitle: "Usunąć wszystkie urywki?",
+    confirmDeleteAllMessage: (count) =>
+      `Wszystkie urywki (${count}) zostaną usunięte z tego urządzenia i z listy wybranych. Nie da się tego cofnąć.`,
+    storedLocally: "Urywki są zapisane tylko na tym urządzeniu.",
+  },
+
   messagesBrowser: {
     titlePlaceholder: "Tytuł lub rok...",
     clearTitleSearch: "Wyczyść wyszukiwanie tytułu (Esc)",
@@ -188,6 +232,16 @@ export const pl: Dict = {
   },
 
   sectionsList: {
+    backToExcerpt: "Wróć do urywka",
+    openSermonAt: (pnum) => `Otwórz kazanie od ${pnum}`,
+    openSermonAtHint:
+      "Otwiera całe kazanie w Kazaniach z zaznaczonym tym paragrafem — nic nie trafia na wyjścia, dopóki go nie klikniesz",
+    skippedParagraphs: (from, to) =>
+      from > to
+        ? "paragrafy nie po kolei"
+        : from === to
+          ? `pominięto paragraf ${from}`
+          : `pominięto paragrafy ${from}–${to}`,
     pickSomething:
       "Wybierz pieśń, rozdział Biblii albo kazanie, aby zacząć.",
     findInMessage: "Znajdź w tym kazaniu...",
@@ -321,6 +375,7 @@ export const pl: Dict = {
 
   settings: {
     title: "Ustawienia",
+    tabApp: "Aplikacja",
     admin: "Administracja",
     backToSettings: "Powrót do ustawień",
 
@@ -368,11 +423,26 @@ export const pl: Dict = {
 
     whatGoesOnOutputs: "Co trafia na każde wyjście",
     whatGoesOnOutputsHint:
-      "Ile tekstu pokazuje każde wyjście i jakie podpisy wyświetla — osobno dla każdego śpiewnika. Całość = cały fragment naraz, Zapisany podział = podział zapisany razem z pieśnią, Maks. linii = równy podział na części po najwyżej tyle linii, najkrótsza część na początku.",
+      "Ile tekstu pokazuje każde wyjście i jakie podpisy wyświetla.",
+    groupHint:
+      "Całość = cały fragment naraz, Zapisany podział = podział zapisany razem z tekstem, Maks. linii = równy podział na części po najwyżej tyle linii, najkrótsza część na początku.",
+    displayInPreview: (group) =>
+      `Rozmiar tekstu, położenie i przejście dla: ${group} ustawiasz w podglądzie każdego wyjścia po prawej.`,
     groupWhole: "Całość",
     groupSaved: "Zapisany",
     groupMaxLines: "Maks. linii",
-    copyToEverySongbook: "Skopiuj do wszystkich śpiewników",
+    oneLanguage: "1 język",
+    twoLanguages: "2 języki",
+    maxLinesPerLanguageHint:
+      "Limit dla 2 języków działa, gdy to wyjście pokazuje drugi język, a fragment go ma. Liczy linie każdego języka, więc 2 oznacza dwie linie i dwie linie tłumaczenia.",
+    songbookPicker: "Śpiewnik",
+    songbookPickerHint:
+      "Karty poniżej z odznaczonym „Wspólne dla wszystkich śpiewników” pokazują i zmieniają śpiewnik wybrany tutaj.",
+    allShared:
+      "Każda karta poniżej jest wspólna dla wszystkich śpiewników. Odznacz „Wspólne dla wszystkich śpiewników” na karcie, aby ustawić ją osobno dla każdego śpiewnika.",
+    sharedForAll: "Wspólne dla wszystkich śpiewników",
+    sharedForAllHint:
+      "Włączone — zmiana w tej karcie dotyczy wszystkich śpiewników, a włączenie kopiuje wybrany śpiewnik do pozostałych. Wyłączone — dotyczy tylko śpiewnika wybranego u góry.",
 
     chromeSongHeader: "Nazwa fragmentu (lewy górny róg)",
     chromeSongFooter: "Podpis pieśni (na dole)",
@@ -409,20 +479,23 @@ export const pl: Dict = {
     language: "Język",
 
     songFooter: "Podpis pieśni na wyjściu pełnoekranowym",
-    songFooterHint:
-      "Które elementy podpisu pojawiają się pod tekstem pieśni — osobno dla każdego śpiewnika. Rozdziały Biblii i kazania mają własny podpis i to ustawienie ich nie dotyczy.",
+    songFooterHint: "Które elementy podpisu pojawiają się pod tekstem pieśni.",
     footerNumber: "Numer",
     footerTitle: "Tytuł",
     footerKey: "Tonacja",
-    footerCell: (field, book) => `${field} — ${book}`,
 
+    sequenceMarks: "Postęp kolejności (prawy górny róg)",
+    sequenceMarksHint:
+      "Jak kolejność zwrotek pokazuje, gdzie jesteście. Zapisywane na tym komputerze, wspólne dla wszystkich śpiewników.",
+    sequenceMarkCurrent: "Podświetl śpiewaną część",
+    sequenceMarkSung: "Wyszarz części już zaśpiewane",
     divider: "Linia między językami",
     dividerHint:
-      "Grubość linii rozdzielającej oba języki oraz ramki wokół etykiety tłumaczenia. Dotyczy wszystkich wyjść.",
+      "Grubość linii rozdzielającej oba języki oraz ramki wokół etykiety tłumaczenia. Wspólna dla wszystkich śpiewników i wyjść.",
 
     translationLabel: "Etykieta tłumaczenia",
     translationLabelHint:
-      "Napis w ramce na linii nad tłumaczeniem — osobno dla każdego śpiewnika. Zostaw puste, aby rozpoznać go z treści tłumaczenia. Pojedyncza pieśń może to zmienić w edytorze.",
+      "Napis w ramce na linii nad tłumaczeniem. Zostaw puste, aby rozpoznać go z treści tłumaczenia. Pojedyncza pieśń może to zmienić w edytorze.",
     translationLabelAuto: (fallback) => `automatycznie (${fallback})`,
 
     backup: "Kopia zapasowa",
@@ -574,11 +647,24 @@ export const pl: Dict = {
     addSecondLanguage: "Dodaj drugi język do tego fragmentu",
     secondLanguage: "Drugi język",
     removeSection: "Usuń fragment",
+    duplicateSection:
+      "Powiel ten fragment poniżej — przeciągnij kopię tam, gdzie fragment się powtarza",
     dragSectionHint: "Przeciągnij ten pasek, aby przenieść fragment",
     insertSection: "Wstaw fragment w tym miejscu",
 
     primaryColumn: "Wyjście 1 — cały fragment",
     lyricsPlaceholder: "Tekst…",
+    splitDone: (count) =>
+      `Wklejony tekst rozdzielono na ${count} ${
+        count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 10 || count % 100 >= 20)
+          ? "sekcje"
+          : "sekcji"
+      } według nagłówków i pustych linii.`,
+    splitUndo: "Cofnij",
+    splitHide: "Ukryj",
+    splitIntoSections: "Rozdziel na sekcje",
+    splitIntoSectionsHint:
+      "Rozdziel ten tekst na sekcje według nagłówków typu „Zwrotka 1”, „Ref:”, „Ch1” albo pustych linii",
     enterTwiceHint:
       "Naciśnij Enter dwa razy, aby dodać nowy fragment poniżej",
     secondLanguagePlaceholder: "Drugi język…",

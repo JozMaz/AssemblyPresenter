@@ -363,7 +363,10 @@ export default function BibleBrowser({
                   </button>
 
                   {isBookOpen && (
-                    <div className="ml-3 mt-0.5 mb-1 flex flex-wrap gap-1 border-l border-border pl-2">
+                    <div
+                      style={bibleGroupTint(bIdx, false)}
+                      className="ml-2 mt-1 mb-2 pl-2 border-l-2 border-l-(--tint-border) grid grid-cols-[repeat(auto-fill,minmax(1.625rem,1fr))] gap-0.5"
+                    >
                       {chapters.map((_, cIdx) => {
                         const isActive =
                           (activeChapter?.bookIdx === bIdx &&
@@ -376,10 +379,10 @@ export default function BibleBrowser({
                           <button
                             key={cIdx}
                             onClick={() => handleChapterClick(bIdx, cIdx)}
-                            className={`min-w-7 px-2 py-0.5 rounded text-xs text-center transition-colors ${
+                            className={`h-5.5 flex items-center justify-center rounded border text-[11px] font-semibold tabular-nums transition-colors ${
                               isActive
-                                ? "bg-primary text-white hover:bg-primary-hover"
-                                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                                ? "bg-primary border-primary text-white shadow-sm hover:bg-primary-hover"
+                                : "bg-surface-secondary border-border text-text-secondary hover:bg-(--tint) hover:border-(--tint-border) hover:text-text-primary"
                             }`}
                           >
                             {cIdx + 1}

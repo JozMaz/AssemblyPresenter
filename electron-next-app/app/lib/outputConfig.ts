@@ -8,7 +8,9 @@ export type OutputScope = SongSource | "bible" | "messages";
 export type OutputKey = OutputId;
 
 export type GroupMode =
-  { kind: "section" } | { kind: "stored" } | { kind: "max"; lines: number };
+  | { kind: "section" }
+  | { kind: "stored" }
+  | { kind: "max"; lines: number; twoLanguageLines: number };
 
 export interface OutputChrome {
   header: boolean;
@@ -115,18 +117,38 @@ export function outputSettingsFor(
   return (config[scope] ?? DEFAULT_OUTPUT_CONFIG[scope])[output];
 }
 
+export const clampGroupLines = (lines: number): number =>
+  Math.min(MAX_GROUP_LINES, Math.max(MIN_GROUP_LINES, Math.round(lines)));
+
+const readLines = (value: unknown, fallback: number): number =>
+  typeof value === "number" && Number.isFinite(value)
+    ? clampGroupLines(value)
+    : fallback;
+
 function normalizeGroup(value: unknown, fallback: GroupMode): GroupMode {
-  const raw = value as { kind?: string; lines?: unknown } | null;
+  const raw = value as
+    | { kind?: string; lines?: unknown; twoLanguageLines?: unknown }
+    | null;
   if (!raw || typeof raw.kind !== "string") return fallback;
   if (raw.kind === "section" || raw.kind === "stored")
     return { kind: raw.kind };
   if (raw.kind !== "max") return fallback;
-  const lines = typeof raw.lines === "number" ? Math.round(raw.lines) : NaN;
-  if (!Number.isFinite(lines)) return { kind: "max", lines: DEFAULT_MAX_LINES };
+  const lines = readLines(raw.lines, DEFAULT_MAX_LINES);
   return {
     kind: "max",
-    lines: Math.min(MAX_GROUP_LINES, Math.max(MIN_GROUP_LINES, lines)),
+    lines,
+    twoLanguageLines: readLines(raw.twoLanguageLines, lines),
   };
+}
+
+export function groupForSection(
+  settings: OutputSettings,
+  hasSecondary: boolean,
+): GroupMode {
+  const { group } = settings;
+  if (group.kind !== "max" || !hasSecondary || !settings.chrome.secondary)
+    return group;
+  return { ...group, lines: group.twoLanguageLines };
 }
 
 function normalizeChrome(value: unknown, fallback: OutputChrome): OutputChrome {

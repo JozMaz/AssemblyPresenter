@@ -7,7 +7,9 @@ import {
   type BootstrapProgress,
 } from "../lib/cloudData";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
+import type { SequenceMarks } from "../lib/hdmiHtml";
 import { LS_KEYS } from "../lib/constants";
+import { usePersistedState } from "../hooks/usePersistedState";
 import {
   FOOTER_SOURCE_ORDER,
   footerFieldsFor,
@@ -20,9 +22,10 @@ import {
   MAX_GROUP_LINES,
   MIN_GROUP_LINES,
   OUTPUT_KEYS,
-  OUTPUT_SCOPE_ORDER,
+  clampGroupLines,
   type GroupMode,
   type OutputConfig,
+  type OutputPair,
   type OutputScope,
   type OutputSettings,
 } from "../lib/outputConfig";
@@ -67,15 +70,57 @@ const footerSourceLabels = (t: Dict): Record<SongSource, string> => ({
   children: SONGBOOK_NAMES.children,
 });
 
-const outputScopeLabels = (t: Dict): Record<OutputScope, string> => ({
-  ...footerSourceLabels(t),
-  bible: t.common.bible,
-  messages: t.common.sermons,
+const SONG_SCOPES: SongSource[] = FOOTER_SOURCE_ORDER;
+
+type SettingsTab = "outputs" | "songbooks" | "bible" | "messages" | "app";
+
+const settingsTabs = (
+  t: Dict,
+): { id: SettingsTab; label: string; icon: IconName }[] => [
+  { id: "outputs", label: t.settings.outputs, icon: "MonitorPlay" },
+  { id: "songbooks", label: t.common.songbooks, icon: "Music" },
+  { id: "bible", label: t.common.bible, icon: "BookOpen" },
+  { id: "messages", label: t.common.sermons, icon: "Mic" },
+  { id: "app", label: t.settings.tabApp, icon: "SlidersHorizontal" },
+];
+
+const CARD = "bg-surface-secondary/30 border border-border rounded-md p-4";
+
+const cloneSettings = (settings: OutputSettings): OutputSettings => ({
+  group: { ...settings.group },
+  chrome: { ...settings.chrome },
 });
 
-const SONG_SCOPES = OUTPUT_SCOPE_ORDER.filter(
-  (s) => s !== "bible" && s !== "messages",
-);
+const clonePair = (pair: OutputPair): OutputPair =>
+  Object.fromEntries(
+    OUTPUT_KEYS.map((key) => [key, cloneSettings(pair[key])]),
+  ) as OutputPair;
+
+type LinkGroup = "output" | "footer" | "label";
+
+type LinkPrefs = Record<LinkGroup, boolean | null>;
+
+const LINK_GROUPS: LinkGroup[] = ["output", "footer", "label"];
+
+const readLinkPrefs = (raw: string | null): LinkPrefs => {
+  if (raw === "true" || raw === "false") {
+    const linked = raw === "true";
+    return { output: linked, footer: linked, label: linked };
+  }
+  try {
+    const parsed = raw ? JSON.parse(raw) : null;
+    const pick = (group: LinkGroup) =>
+      typeof parsed?.[group] === "boolean" ? parsed[group] : null;
+    return { output: pick("output"), footer: pick("footer"), label: pick("label") };
+  } catch {
+    return { output: null, footer: null, label: null };
+  }
+};
+
+const sameForEverySongbook = (signature: (source: SongSource) => string) => {
+  const first = signature(SONG_SCOPES[0]);
+  return SONG_SCOPES.every((source) => signature(source) === first);
+};
 
 const groupChoices = (
   t: Dict,
@@ -135,6 +180,43 @@ const outputModeLabels = (t: Dict): Record<OutputMode, string> => ({
   lowerThirds: t.outputModes.lowerThirds,
 });
 
+function LinesStepper({
+  value,
+  onChange,
+  label,
+}: {
+  value: number;
+  onChange: (next: number) => void;
+  label?: string;
+}) {
+  return (
+    <span className="flex items-center gap-1">
+      {label && (
+        <span className="min-w-14 text-[10px] text-text-muted">{label}</span>
+      )}
+      <button
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => onChange(value - 1)}
+        disabled={value <= MIN_GROUP_LINES}
+        className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-40"
+      >
+        <Icon name="Minus" size={10} />
+      </button>
+      <span className="w-3 text-center text-[11px] font-semibold text-text-primary tabular-nums">
+        {value}
+      </span>
+      <button
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => onChange(value + 1)}
+        disabled={value >= MAX_GROUP_LINES}
+        className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-40"
+      >
+        <Icon name="Plus" size={10} />
+      </button>
+    </span>
+  );
+}
+
 function OutputPanel({
   scope,
   label,
@@ -151,24 +233,27 @@ function OutputPanel({
   const CHROME_LABELS = chromeLabels(t);
   const { group, chrome } = settings;
   const maxLines = group.kind === "max" ? group.lines : DEFAULT_MAX_LINES;
+  const twoLanguageLines =
+    group.kind === "max" ? group.twoLanguageLines : maxLines;
   const isSong = scope !== "bible" && scope !== "messages";
   const splitMatters = scope !== "messages";
 
   const setGroup = (kind: GroupMode["kind"]) =>
     onChange({
       ...settings,
-      group: kind === "max" ? { kind, lines: maxLines } : { kind },
+      group:
+        kind === "max"
+          ? { kind, lines: maxLines, twoLanguageLines }
+          : { kind },
     });
 
-  const stepLines = (delta: number) =>
+  const setLines = (lines: number, twoLanguage: number) =>
     onChange({
       ...settings,
       group: {
         kind: "max",
-        lines: Math.min(
-          MAX_GROUP_LINES,
-          Math.max(MIN_GROUP_LINES, maxLines + delta),
-        ),
+        lines: clampGroupLines(lines),
+        twoLanguageLines: clampGroupLines(twoLanguage),
       },
     });
 
@@ -195,29 +280,31 @@ function OutputPanel({
               {choice.label}
             </button>
           ))}
-          {group.kind === "max" && (
-            <span className="flex items-center gap-1 ml-0.5">
-              <button
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => stepLines(-1)}
-                disabled={maxLines <= MIN_GROUP_LINES}
-                className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
-              >
-                <Icon name="Minus" size={10} />
-              </button>
-              <span className="w-3 text-center text-[11px] font-semibold text-text-primary tabular-nums">
-                {maxLines}
-              </span>
-              <button
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => stepLines(1)}
-                disabled={maxLines >= MAX_GROUP_LINES}
-                className="w-5 h-5 flex items-center justify-center rounded border border-border text-text-secondary hover:text-text-primary disabled:opacity-40"
-              >
-                <Icon name="Plus" size={10} />
-              </button>
+          {group.kind === "max" && !isSong && (
+            <span className="ml-0.5">
+              <LinesStepper
+                value={maxLines}
+                onChange={(lines) => setLines(lines, lines)}
+              />
             </span>
           )}
+        </div>
+      )}
+      {splitMatters && group.kind === "max" && isSong && (
+        <div
+          className="space-y-1 mb-2"
+          title={t.settings.maxLinesPerLanguageHint}
+        >
+          <LinesStepper
+            label={t.settings.oneLanguage}
+            value={maxLines}
+            onChange={(lines) => setLines(lines, twoLanguageLines)}
+          />
+          <LinesStepper
+            label={t.settings.twoLanguages}
+            value={twoLanguageLines}
+            onChange={(lines) => setLines(maxLines, lines)}
+          />
         </div>
       )}
       <div className="space-y-1">
@@ -441,6 +528,334 @@ function OutputsSection({
   );
 }
 
+function ScopePanels({
+  scope,
+  targets,
+  outputs,
+  outputConfig,
+  onChange,
+}: {
+  scope: OutputScope;
+  targets: OutputScope[];
+  outputs: OutputsConfig;
+  outputConfig: OutputConfig;
+  onChange: (config: OutputConfig) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row">
+      {OUTPUT_KEYS.filter((output) => outputs[output].enabled).map((output) => (
+        <OutputPanel
+          key={output}
+          scope={scope}
+          label={outputName(outputs[output], output)}
+          settings={outputConfig[scope][output]}
+          onChange={(next) => {
+            const config = { ...outputConfig };
+            for (const target of targets) {
+              config[target] = {
+                ...config[target],
+                [output]: cloneSettings(next),
+              };
+            }
+            onChange(config);
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function CardTitle({
+  title,
+  aside,
+}: {
+  title: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 mb-1">
+      <label className="text-xs font-semibold text-text-primary">{title}</label>
+      {aside}
+    </div>
+  );
+}
+
+function ContentCard({
+  scope,
+  targets,
+  outputs,
+  outputConfig,
+  onChange,
+  title,
+  aside,
+}: {
+  scope: OutputScope;
+  targets: OutputScope[];
+  outputs: OutputsConfig;
+  outputConfig: OutputConfig;
+  onChange: (config: OutputConfig) => void;
+  title?: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const group =
+    scope === "bible" ? "bible" : scope === "messages" ? "messages" : "songs";
+  return (
+    <div className={CARD}>
+      <CardTitle title={title ?? t.settings.whatGoesOnOutputs} aside={aside} />
+      <p className="text-[11px] text-text-muted mb-1 leading-snug">
+        {t.settings.whatGoesOnOutputsHint}
+        {scope !== "messages" && ` ${t.settings.groupHint}`}
+      </p>
+      <p className="text-[11px] text-text-muted mb-2 leading-snug">
+        {t.settings.displayInPreview(t.displayGroups[group])}
+      </p>
+      <ScopePanels
+        scope={scope}
+        targets={targets}
+        outputs={outputs}
+        outputConfig={outputConfig}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+function SongbooksTab({
+  outputs,
+  outputConfig,
+  onChangeOutputConfig,
+  songFooter,
+  onChangeSongFooter,
+  translationLabels,
+  onChangeTranslationLabels,
+  dividerWidth,
+  onChangeDividerWidth,
+  sequenceMarks,
+  onChangeSequenceMarks,
+}: {
+  outputs: OutputsConfig;
+  outputConfig: OutputConfig;
+  onChangeOutputConfig: (config: OutputConfig) => void;
+  songFooter: FooterConfig;
+  onChangeSongFooter: (config: FooterConfig) => void;
+  translationLabels: TranslationLabelConfig;
+  onChangeTranslationLabels: (config: TranslationLabelConfig) => void;
+  dividerWidth: number;
+  onChangeDividerWidth: (value: number) => void;
+  sequenceMarks: SequenceMarks;
+  onChangeSequenceMarks: (marks: SequenceMarks) => void;
+}) {
+  const { t } = useI18n();
+  const FOOTER_FIELDS = footerFields(t);
+  const SONGBOOK_LABELS = footerSourceLabels(t);
+  const [songbook, setSongbook] = useState<SongSource>(SONG_SCOPES[0]);
+  const [linkPrefs, setLinkPrefs] = usePersistedState<LinkPrefs>(
+    LS_KEYS.songbooksLinked,
+    { output: null, footer: null, label: null },
+    readLinkPrefs,
+  );
+  const fields = footerFieldsFor(songbook, songFooter);
+  const matches: Record<LinkGroup, boolean> = {
+    output: sameForEverySongbook((s) => JSON.stringify(outputConfig[s])),
+    footer: sameForEverySongbook((s) =>
+      JSON.stringify(footerFieldsFor(s, songFooter)),
+    ),
+    label: sameForEverySongbook((s) => translationLabels[s]?.trim() ?? ""),
+  };
+  const linked = (group: LinkGroup) => linkPrefs[group] ?? matches[group];
+  const targetsFor = (group: LinkGroup) =>
+    linked(group) ? SONG_SCOPES : [songbook];
+  const anySeparate = LINK_GROUPS.some((group) => !linked(group));
+
+  const setLinked = (group: LinkGroup, next: boolean) => {
+    setLinkPrefs({ ...linkPrefs, [group]: next });
+    if (!next) return;
+    if (group === "output") {
+      const config = { ...outputConfig };
+      for (const source of SONG_SCOPES)
+        config[source] = clonePair(outputConfig[songbook]);
+      onChangeOutputConfig(config);
+    } else if (group === "footer") {
+      const footer = { ...songFooter };
+      for (const source of SONG_SCOPES) footer[source] = { ...fields };
+      onChangeSongFooter(footer);
+    } else {
+      const labels = { ...translationLabels };
+      for (const source of SONG_SCOPES)
+        labels[source] = translationLabels[songbook] ?? "";
+      onChangeTranslationLabels(labels);
+    }
+  };
+
+  const linkToggle = (group: LinkGroup) => (
+    <Checkbox
+      checked={linked(group)}
+      onChange={(next) => setLinked(group, next)}
+      label={t.settings.sharedForAll}
+      hint={t.settings.sharedForAllHint}
+    />
+  );
+
+  const cardTitle = (title: string, group: LinkGroup) =>
+    linked(group) ? (
+      title
+    ) : (
+      <>
+        {title}
+        <span className="font-normal text-primary">
+          {" "}
+          · {SONGBOOK_LABELS[songbook]}
+        </span>
+      </>
+    );
+
+  const setFooterField = (key: keyof FooterFields, checked: boolean) => {
+    const footer = { ...songFooter };
+    for (const source of targetsFor("footer"))
+      footer[source] = { ...fields, [key]: checked };
+    onChangeSongFooter(footer);
+  };
+
+  const setTranslationLabel = (value: string) => {
+    const labels = { ...translationLabels };
+    for (const source of targetsFor("label")) labels[source] = value;
+    onChangeTranslationLabels(labels);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className={CARD}>
+        <label className="block text-xs font-semibold text-text-primary mb-1">
+          {t.settings.songbookPicker}
+        </label>
+        <p className="text-[11px] text-text-muted leading-snug">
+          {anySeparate ? t.settings.songbookPickerHint : t.settings.allShared}
+        </p>
+        {anySeparate && (
+          <div className="flex flex-wrap items-center gap-1 mt-2">
+            {SONG_SCOPES.map((source) => (
+              <button
+                key={source}
+                onClick={() => setSongbook(source)}
+                className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
+                  songbook === source
+                    ? "bg-primary border-primary text-white hover:bg-primary-hover"
+                    : "bg-surface-secondary border-border text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                }`}
+              >
+                {SONGBOOK_LABELS[source]}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <ContentCard
+        scope={songbook}
+        targets={targetsFor("output")}
+        outputs={outputs}
+        outputConfig={outputConfig}
+        onChange={onChangeOutputConfig}
+        title={cardTitle(t.settings.whatGoesOnOutputs, "output")}
+        aside={linkToggle("output")}
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div className="space-y-4">
+          <div className={CARD}>
+            <CardTitle
+              title={cardTitle(t.settings.songFooter, "footer")}
+              aside={linkToggle("footer")}
+            />
+            <p className="text-[11px] text-text-muted mb-2 leading-snug">
+              {t.settings.songFooterHint}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {FOOTER_FIELDS.map((f) => (
+                <Checkbox
+                  key={f.key}
+                  checked={fields[f.key]}
+                  onChange={(checked) => setFooterField(f.key, checked)}
+                  label={f.label}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className={CARD}>
+            <label className="block text-xs font-semibold text-text-primary mb-1">
+              {t.settings.sequenceMarks}
+            </label>
+            <p className="text-[11px] text-text-muted mb-2 leading-snug">
+              {t.settings.sequenceMarksHint}
+            </p>
+            <div className="space-y-1">
+              <Checkbox
+                checked={sequenceMarks.current}
+                onChange={(current) =>
+                  onChangeSequenceMarks({ ...sequenceMarks, current })
+                }
+                label={t.settings.sequenceMarkCurrent}
+              />
+              <Checkbox
+                checked={sequenceMarks.sung}
+                onChange={(sung) =>
+                  onChangeSequenceMarks({ ...sequenceMarks, sung })
+                }
+                label={t.settings.sequenceMarkSung}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="space-y-4">
+          <div className={CARD}>
+            <CardTitle
+              title={cardTitle(t.settings.translationLabel, "label")}
+              aside={linkToggle("label")}
+            />
+            <p className="text-[11px] text-text-muted mb-2 leading-snug">
+              {t.settings.translationLabelHint}
+            </p>
+            <input
+              type="text"
+              value={translationLabels[songbook] ?? ""}
+              onChange={(e) => setTranslationLabel(e.target.value)}
+              placeholder={t.settings.translationLabelAuto(
+                TRANSLATION_LABEL_DEFAULT,
+              )}
+              className="w-full px-2 py-1 text-[11px] border border-border-secondary rounded hover:border-primary/60 transition-colors focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted"
+            />
+          </div>
+
+          <div className={CARD}>
+            <label className="block text-xs font-semibold text-text-primary mb-1">
+              {t.settings.divider}
+            </label>
+            <p className="text-[11px] text-text-muted mb-2 leading-snug">
+              {t.settings.dividerHint}
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="range"
+                min={1}
+                max={8}
+                step={1}
+                value={dividerWidth}
+                onChange={(e) => onChangeDividerWidth(Number(e.target.value))}
+                className="flex-1 min-w-0 h-3 appearance-none bg-transparent cursor-pointer outline-none [&::-webkit-slider-runnable-track]:h-0.75 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-border-secondary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
+              />
+              <span className="w-8 shrink-0 text-right text-[11px] font-mono tabular-nums text-text-secondary">
+                {dividerWidth}px
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
@@ -454,6 +869,8 @@ interface SettingsModalProps {
   onChangeTranslationLabels: (config: TranslationLabelConfig) => void;
   dividerWidth: number;
   onChangeDividerWidth: (value: number) => void;
+  sequenceMarks: SequenceMarks;
+  onChangeSequenceMarks: (marks: SequenceMarks) => void;
   remoteEnabled: boolean;
   onChangeRemoteEnabled: (enabled: boolean) => void;
   remoteStatus: RemoteStatus | null;
@@ -476,6 +893,8 @@ export default function SettingsModal({
   onChangeTranslationLabels,
   dividerWidth,
   onChangeDividerWidth,
+  sequenceMarks,
+  onChangeSequenceMarks,
   remoteEnabled,
   onChangeRemoteEnabled,
   remoteStatus,
@@ -485,11 +904,9 @@ export default function SettingsModal({
   selectionSummary,
 }: SettingsModalProps) {
   const { t } = useI18n();
-  const FOOTER_FIELDS = footerFields(t);
-  const FOOTER_SOURCE_LABELS = footerSourceLabels(t);
-  const OUTPUT_SCOPE_LABELS = outputScopeLabels(t);
   const THEME_OPTIONS = themeOptions(t);
-  const [outputScope, setOutputScope] = useState<OutputScope>("newSong");
+  const TABS = settingsTabs(t);
+  const [tab, setTab] = useState<SettingsTab>("outputs");
   const [token, setToken] = useState("");
   const [savedToken, setSavedToken] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -635,7 +1052,7 @@ export default function SettingsModal({
     localVersion !== null &&
     remoteVersion !== localVersion;
 
-  const card = "bg-surface-secondary/30 border border-border rounded-md p-4";
+  const card = CARD;
 
   return (
     <div
@@ -663,7 +1080,7 @@ export default function SettingsModal({
       />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl max-h-[85vh] flex flex-col bg-surface rounded-lg border border-border shadow-xl"
+        className="w-full max-w-3xl h-[85vh] flex flex-col bg-surface rounded-lg border border-border shadow-xl"
       >
         <div className="shrink-0 flex items-center gap-2 px-6 pt-5 pb-3">
           {adminView && (
@@ -695,225 +1112,79 @@ export default function SettingsModal({
           </button>
         </div>
 
+        {!adminView && (
+          <div
+            role="tablist"
+            className="shrink-0 flex flex-wrap items-center gap-1 px-6 pb-3 border-b border-border"
+          >
+            {TABS.map((entry) => (
+              <button
+                key={entry.id}
+                role="tab"
+                aria-selected={tab === entry.id}
+                onClick={() => setTab(entry.id)}
+                className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
+                  tab === entry.id
+                    ? "bg-primary text-white hover:bg-primary-hover"
+                    : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                }`}
+              >
+                <Icon name={entry.icon} size={13} />
+                {entry.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {adminView && <AdminPanel />}
 
         <div
-          className={`flex-1 overflow-y-auto px-6 pb-5 ${adminView ? "hidden" : ""}`}
+          className={`flex-1 overflow-y-auto px-6 pt-4 pb-5 ${adminView ? "hidden" : ""}`}
         >
-          <div className={`${card} mb-4`}>
-            <label className="block text-xs font-semibold text-text-primary mb-1">
-              {t.settings.outputs}
-            </label>
-            <p className="text-[11px] text-text-muted mb-2 leading-snug">
-              {t.settings.outputsHint}
-            </p>
-            <p className="text-[11px] text-text-muted mb-2 leading-snug">
-              {t.settings.delayHint}
-            </p>
-            <OutputsSection outputs={outputs} onChange={onChangeOutputs} />
-          </div>
-
-          <div className={`${card} mb-4`}>
-            <label className="block text-xs font-semibold text-text-primary mb-1">
-              {t.settings.whatGoesOnOutputs}
-            </label>
-            <p className="text-[11px] text-text-muted mb-2 leading-snug">
-              {t.settings.whatGoesOnOutputsHint}
-            </p>
-            <div className="flex flex-wrap items-center gap-1 mb-3">
-              {OUTPUT_SCOPE_ORDER.map((scope) => (
-                <button
-                  key={scope}
-                  onClick={() => setOutputScope(scope)}
-                  className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
-                    outputScope === scope
-                      ? "bg-primary border-primary text-white"
-                      : "bg-surface-secondary border-border text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {OUTPUT_SCOPE_LABELS[scope]}
-                </button>
-              ))}
+          {tab === "outputs" && (
+            <div className={card}>
+              <label className="block text-xs font-semibold text-text-primary mb-1">
+                {t.settings.outputs}
+              </label>
+              <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                {t.settings.outputsHint}
+              </p>
+              <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                {t.settings.delayHint}
+              </p>
+              <OutputsSection outputs={outputs} onChange={onChangeOutputs} />
             </div>
-            <div className="flex gap-2">
-              {OUTPUT_KEYS.filter((output) => outputs[output].enabled).map(
-                (output) => (
-                  <OutputPanel
-                    key={output}
-                    scope={outputScope}
-                    label={outputName(outputs[output], output)}
-                    settings={outputConfig[outputScope][output]}
-                    onChange={(next) =>
-                      onChangeOutputConfig({
-                        ...outputConfig,
-                        [outputScope]: {
-                          ...outputConfig[outputScope],
-                          [output]: next,
-                        },
-                      })
-                    }
-                  />
-                ),
-              )}
-            </div>
-            {outputScope !== "bible" && outputScope !== "messages" && (
-              <button
-                onClick={() => {
-                  const pair = outputConfig[outputScope];
-                  const next = { ...outputConfig };
-                  for (const scope of SONG_SCOPES) {
-                    next[scope] = {
-                      out1: { ...pair.out1, chrome: { ...pair.out1.chrome } },
-                      out2: { ...pair.out2, chrome: { ...pair.out2.chrome } },
-                    };
-                  }
-                  onChangeOutputConfig(next);
-                }}
-                className="mt-2 px-2.5 py-1 text-[11px] font-semibold rounded border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-              >
-                {t.settings.copyToEverySongbook}
-              </button>
-            )}
-          </div>
+          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-            <div className="space-y-4">
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.downloadedContent}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {selectionSummary
-                    ? t.settings.nowDownloaded(selectionSummary)
-                    : t.settings.nothingDownloaded}
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    onClick={onOpenContentPicker}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded border border-primary/50 bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
-                  >
-                    <Icon name="Download" size={13} />
-                    {t.settings.chooseWhatToDownload}
-                  </button>
-                  <button
-                    onClick={() => setConfirmWipe(true)}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded border border-border text-text-secondary transition-colors hover:bg-danger hover:text-white hover:border-danger"
-                  >
-                    <Icon name="Trash2" size={13} />
-                    {t.settings.deleteDownloadedData}
-                  </button>
-                </div>
-              </div>
+          {tab === "songbooks" && (
+            <SongbooksTab
+              outputs={outputs}
+              outputConfig={outputConfig}
+              onChangeOutputConfig={onChangeOutputConfig}
+              songFooter={songFooter}
+              onChangeSongFooter={onChangeSongFooter}
+              translationLabels={translationLabels}
+              onChangeTranslationLabels={onChangeTranslationLabels}
+              dividerWidth={dividerWidth}
+              onChangeDividerWidth={onChangeDividerWidth}
+              sequenceMarks={sequenceMarks}
+              onChangeSequenceMarks={onChangeSequenceMarks}
+            />
+          )}
 
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.access}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {identity
-                    ? t.settings.signedInAs(
-                        identity.name,
-                        identity.role === "admin",
-                      )
-                    : t.settings.notSignedIn}
-                </p>
-                <button
-                  onClick={() => setConfirmSignOut(true)}
-                  className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
-                >
-                  <Icon name="LogOut" size={13} />
-                  {t.settings.forgetToken}
-                </button>
-              </div>
+          {(tab === "bible" || tab === "messages") && (
+            <ContentCard
+              scope={tab}
+              targets={[tab]}
+              outputs={outputs}
+              outputConfig={outputConfig}
+              onChange={onChangeOutputConfig}
+            />
+          )}
 
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-2">
-                  {t.settings.appearance}
-                </label>
-                <div className="flex items-center gap-1.5">
-                  {THEME_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      onClick={() => {
-                        setThemePref(opt.value);
-                        setTheme(opt.value);
-                      }}
-                      title={opt.label}
-                      aria-label={opt.label}
-                      aria-pressed={theme === opt.value}
-                      className={`w-8 h-7 flex items-center justify-center rounded border transition-colors ${
-                        theme === opt.value
-                          ? "bg-primary border-primary text-white"
-                          : "bg-surface-secondary border-border text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      <Icon name={opt.icon} size={14} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-2">
-                  {t.settings.language}
-                </label>
-                <LanguageSwitch />
-              </div>
-
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.songFooter}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {t.settings.songFooterHint}
-                </p>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 pb-1 border-b border-border">
-                    <span className="flex-1" />
-                    {FOOTER_FIELDS.map((f) => (
-                      <span
-                        key={f.key}
-                        className="w-12 text-[10px] font-semibold text-text-muted uppercase text-center"
-                      >
-                        {f.label}
-                      </span>
-                    ))}
-                  </div>
-                  {FOOTER_SOURCE_ORDER.map((source) => {
-                    const fields = footerFieldsFor(source, songFooter);
-                    return (
-                      <div key={source} className="flex items-center gap-2">
-                        <span className="flex-1 min-w-0 text-[11px] text-text-secondary truncate">
-                          {FOOTER_SOURCE_LABELS[source]}
-                        </span>
-                        {FOOTER_FIELDS.map((f) => (
-                          <span
-                            key={f.key}
-                            className="w-12 flex justify-center"
-                          >
-                            <Checkbox
-                              checked={fields[f.key]}
-                              onChange={(checked) =>
-                                onChangeSongFooter({
-                                  ...songFooter,
-                                  [source]: { ...fields, [f.key]: checked },
-                                })
-                              }
-                              label=""
-                              hint={t.settings.footerCell(
-                                f.label,
-                                FOOTER_SOURCE_LABELS[source],
-                              )}
-                            />
-                          </span>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className={card}>
+          {tab === "app" && (
+            <>
+              <div className={`${card} mb-4`}>
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   {t.remote.title}
                 </label>
@@ -930,12 +1201,12 @@ export default function SettingsModal({
                     {remoteStatus.addresses.map((entry) => (
                       <div
                         key={entry.address}
-                        className="flex items-center gap-2"
+                        className="flex items-baseline gap-2"
                       >
                         <span className="text-[10px] text-text-muted w-20 shrink-0 truncate">
                           {entry.name}
                         </span>
-                        <code className="flex-1 min-w-0 truncate text-[11px] font-mono text-text-primary">
+                        <code className="flex-1 min-w-0 break-all select-all text-xs font-mono text-text-primary">
                           http://{entry.address}:{remoteStatus.port}
                           {remoteStatus.path}
                         </code>
@@ -957,278 +1228,305 @@ export default function SettingsModal({
                   </p>
                 )}
               </div>
-
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.divider}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {t.settings.dividerHint}
-                </p>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min={1}
-                    max={8}
-                    step={1}
-                    value={dividerWidth}
-                    onChange={(e) =>
-                      onChangeDividerWidth(Number(e.target.value))
-                    }
-                    className="flex-1 min-w-0 h-3 appearance-none bg-transparent cursor-pointer outline-none [&::-webkit-slider-runnable-track]:h-0.75 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-border-secondary [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:-mt-[4.5px] [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
-                  />
-                  <span className="w-8 shrink-0 text-right text-[11px] font-mono tabular-nums text-text-secondary">
-                    {dividerWidth}px
-                  </span>
-                </div>
-              </div>
-
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.translationLabel}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {t.settings.translationLabelHint}
-                </p>
-                <div className="space-y-1">
-                  {FOOTER_SOURCE_ORDER.map((source) => (
-                    <div key={source} className="flex items-center gap-2">
-                      <span className="flex-1 min-w-0 text-[11px] text-text-secondary truncate">
-                        {FOOTER_SOURCE_LABELS[source]}
-                      </span>
-                      <input
-                        type="text"
-                        value={translationLabels[source] ?? ""}
-                        onChange={(e) =>
-                          onChangeTranslationLabels({
-                            ...translationLabels,
-                            [source]: e.target.value,
-                          })
-                        }
-                        placeholder={t.settings.translationLabelAuto(
-                          TRANSLATION_LABEL_DEFAULT,
-                        )}
-                        className="w-40 px-2 py-1 text-[11px] border border-border-secondary rounded hover:border-primary/60 transition-colors focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted"
-                      />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div className="space-y-4">
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-2">
+                      {t.settings.appearance}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {THEME_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          onClick={() => {
+                            setThemePref(opt.value);
+                            setTheme(opt.value);
+                          }}
+                          title={opt.label}
+                          aria-label={opt.label}
+                          aria-pressed={theme === opt.value}
+                          className={`w-8 h-7 flex items-center justify-center rounded border transition-colors ${
+                            theme === opt.value
+                              ? "bg-primary border-primary text-white"
+                              : "bg-surface-secondary border-border text-text-secondary hover:text-text-primary"
+                          }`}
+                        >
+                          <Icon name={opt.icon} size={14} />
+                        </button>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
 
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.backup}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {t.settings.backupHint}
-                </p>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    onClick={() => runExport(["songs", "bibles", "messages"])}
-                    disabled={exporting}
-                    className="px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:bg-primary-hover transition-colors disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    <Icon name="FolderDown" size={12} />
-                    {t.settings.exportAll}
-                  </button>
-                  <button
-                    onClick={() => runExport(["songs"])}
-                    disabled={exporting}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
-                  >
-                    <Icon name="Music" size={12} />
-                    {t.common.songs}
-                  </button>
-                  <button
-                    onClick={() => runExport(["bibles"])}
-                    disabled={exporting}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
-                  >
-                    <Icon name="BookOpen" size={12} />
-                    {t.common.bibles}
-                  </button>
-                  <button
-                    onClick={() => runExport(["messages"])}
-                    disabled={exporting}
-                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
-                  >
-                    <Icon name="Mic" size={12} />
-                    {t.common.messages}
-                  </button>
-                </div>
-                {exporting && (
-                  <div className="text-[11px] text-text-muted mt-2 flex items-center gap-1">
-                    <Icon name="Loader" size={12} className="animate-spin" />
-                    {t.settings.exporting}
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-2">
+                      {t.settings.language}
+                    </label>
+                    <LanguageSwitch />
                   </div>
-                )}
-                {exportMsg && (
-                  <div
-                    className={`text-[11px] mt-2 break-all ${
-                      exportFailed ? "text-danger" : "text-success"
-                    }`}
-                  >
-                    {exportMsg}
-                  </div>
-                )}
-              </div>
-            </div>
 
-            <div className="space-y-4">
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.cloudData}
-                </label>
-                <div className="text-[11px] text-text-muted leading-snug space-y-0.5 mb-2">
-                  <div>
-                    {t.settings.localVersion}{" "}
-                    <span className="font-mono text-text-primary">
-                      {localVersion ?? "—"}
-                    </span>
-                  </div>
-                  <div>
-                    {t.settings.cloudVersion}{" "}
-                    <span className="font-mono text-text-primary">
-                      {remoteVersion ?? "—"}
-                    </span>
-                  </div>
-                </div>
-
-                {updateAvailable && !syncBusy && (
-                  <div className="mb-2 px-2 py-1.5 bg-primary/10 border border-primary/30 rounded text-[11px] text-primary">
-                    {t.settings.updateAvailable}
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  {updateAvailable && !syncBusy && (
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-1">
+                      {t.settings.access}
+                    </label>
+                    <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                      {identity
+                        ? t.settings.signedInAs(
+                            identity.name,
+                            identity.role === "admin",
+                          )
+                        : t.settings.notSignedIn}
+                    </p>
                     <button
-                      onClick={() => handleSync(false)}
-                      className="px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:bg-primary-hover transition-colors flex items-center gap-1.5"
+                      onClick={() => setConfirmSignOut(true)}
+                      className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded border border-border text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
                     >
-                      <Icon name="Download" size={12} />
-                      {t.settings.updateNow}
+                      <Icon name="LogOut" size={13} />
+                      {t.settings.forgetToken}
                     </button>
-                  )}
-                  <button
-                    onClick={() => handleSync(true)}
-                    disabled={syncBusy}
-                    title={t.settings.forceResyncHint}
-                    className="px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50 flex items-center gap-1.5"
-                  >
-                    {syncBusy ? (
-                      <>
-                        <Icon
-                          name="Loader"
-                          size={12}
-                          className="animate-spin"
-                        />
-                        {t.settings.syncing}
-                      </>
-                    ) : (
-                      <>
-                        <Icon name="RefreshCw" size={12} />
-                        {t.settings.forceResync}
-                      </>
-                    )}
-                  </button>
-                </div>
+                  </div>
 
-                {syncProgress && (
-                  <div className="mt-2">
-                    {syncProgress.phase === "downloading" && (
-                      <>
-                        <div className="w-full h-1.5 rounded bg-surface-secondary overflow-hidden">
-                          <div
-                            className="h-full bg-primary transition-all duration-200"
-                            style={{
-                              width: `${Math.round(syncProgress.ratio * 100)}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="text-[10px] text-text-muted mt-1 truncate">
-                          {syncProgress.currentFile}
-                        </div>
-                      </>
-                    )}
-                    {syncProgress.phase === "done" && (
-                      <div className="text-[11px] text-success flex items-center gap-1">
-                        <Icon name="Check" size={12} />
-                        {syncProgress.message ?? t.settings.upToDate}
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-1">
+                      {t.settings.writeToken}
+                    </label>
+                    <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                      {t.settings.writeTokenHint}
+                    </p>
+                    <input
+                      type="password"
+                      placeholder={
+                        savedToken
+                          ? t.settings.tokenSaved
+                          : t.settings.tokenPlaceholder
+                      }
+                      value={token}
+                      onChange={(e) => setToken(e.target.value)}
+                      className="w-full px-2 py-1.5 text-xs border border-border-secondary rounded hover:border-primary/60 transition-colors focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted font-mono"
+                    />
+                    <div className="flex items-center gap-2 mt-2">
+                      <button
+                        onClick={handleSave}
+                        disabled={saving}
+                        className="px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:bg-primary-hover transition-colors disabled:opacity-50"
+                      >
+                        {saving ? t.common.saving : t.common.save}
+                      </button>
+                      {savedToken && (
+                        <button
+                          onClick={handleClear}
+                          className="px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 rounded transition-colors"
+                        >
+                          {t.common.clear}
+                        </button>
+                      )}
+                      {savedMsg && (
+                        <span className="text-[11px] text-text-muted">
+                          {savedMsg}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-3">
+                      {t.settings.status}{" "}
+                      {savedToken ? (
+                        <span className="text-success">
+                          {t.settings.writeEnabled}
+                        </span>
+                      ) : (
+                        <span className="text-text-secondary">
+                          {t.settings.readOnly}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-4">
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-1">
+                      {t.settings.downloadedContent}
+                    </label>
+                    <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                      {selectionSummary
+                        ? t.settings.nowDownloaded(selectionSummary)
+                        : t.settings.nothingDownloaded}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        onClick={onOpenContentPicker}
+                        className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded border border-primary/50 bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
+                      >
+                        <Icon name="Download" size={13} />
+                        {t.settings.chooseWhatToDownload}
+                      </button>
+                      <button
+                        onClick={() => setConfirmWipe(true)}
+                        className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded border border-border text-text-secondary transition-colors hover:bg-danger hover:text-white hover:border-danger"
+                      >
+                        <Icon name="Trash2" size={13} />
+                        {t.settings.deleteDownloadedData}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-1">
+                      {t.settings.cloudData}
+                    </label>
+                    <div className="text-[11px] text-text-muted leading-snug space-y-0.5 mb-2">
+                      <div>
+                        {t.settings.localVersion}{" "}
+                        <span className="font-mono text-text-primary">
+                          {localVersion ?? "—"}
+                        </span>
+                      </div>
+                      <div>
+                        {t.settings.cloudVersion}{" "}
+                        <span className="font-mono text-text-primary">
+                          {remoteVersion ?? "—"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {updateAvailable && !syncBusy && (
+                      <div className="mb-2 px-2 py-1.5 bg-primary/10 border border-primary/30 rounded text-[11px] text-primary">
+                        {t.settings.updateAvailable}
                       </div>
                     )}
-                    {syncProgress.phase === "error" && (
-                      <div className="text-[11px] text-danger flex items-center gap-1">
-                        <Icon name="TriangleAlert" size={12} />
-                        {syncProgress.message ?? t.settings.syncFailed}
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {updateAvailable && !syncBusy && (
+                        <button
+                          onClick={() => handleSync(false)}
+                          className="px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:bg-primary-hover transition-colors flex items-center gap-1.5"
+                        >
+                          <Icon name="Download" size={12} />
+                          {t.settings.updateNow}
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleSync(true)}
+                        disabled={syncBusy}
+                        title={t.settings.forceResyncHint}
+                        className="px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        {syncBusy ? (
+                          <>
+                            <Icon
+                              name="Loader"
+                              size={12}
+                              className="animate-spin"
+                            />
+                            {t.settings.syncing}
+                          </>
+                        ) : (
+                          <>
+                            <Icon name="RefreshCw" size={12} />
+                            {t.settings.forceResync}
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    {syncProgress && (
+                      <div className="mt-2">
+                        {syncProgress.phase === "downloading" && (
+                          <>
+                            <div className="w-full h-1.5 rounded bg-surface-secondary overflow-hidden">
+                              <div
+                                className="h-full bg-primary transition-all duration-200"
+                                style={{
+                                  width: `${Math.round(syncProgress.ratio * 100)}%`,
+                                }}
+                              />
+                            </div>
+                            <div className="text-[10px] text-text-muted mt-1 truncate">
+                              {syncProgress.currentFile}
+                            </div>
+                          </>
+                        )}
+                        {syncProgress.phase === "done" && (
+                          <div className="text-[11px] text-success flex items-center gap-1">
+                            <Icon name="Check" size={12} />
+                            {syncProgress.message ?? t.settings.upToDate}
+                          </div>
+                        )}
+                        {syncProgress.phase === "error" && (
+                          <div className="text-[11px] text-danger flex items-center gap-1">
+                            <Icon name="TriangleAlert" size={12} />
+                            {syncProgress.message ?? t.settings.syncFailed}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
-                )}
-              </div>
 
-              <div className={card}>
-                <label className="block text-xs font-semibold text-text-primary mb-1">
-                  {t.settings.writeToken}
-                </label>
-                <p className="text-[11px] text-text-muted mb-2 leading-snug">
-                  {t.settings.writeTokenHint}
-                </p>
-                <input
-                  type="password"
-                  placeholder={
-                    savedToken
-                      ? t.settings.tokenSaved
-                      : t.settings.tokenPlaceholder
-                  }
-                  value={token}
-                  onChange={(e) => setToken(e.target.value)}
-                  className="w-full px-2 py-1.5 text-xs border border-border-secondary rounded hover:border-primary/60 transition-colors focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted font-mono"
-                />
-                <div className="flex items-center gap-2 mt-2">
-                  <button
-                    onClick={handleSave}
-                    disabled={saving}
-                    className="px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:bg-primary-hover transition-colors disabled:opacity-50"
-                  >
-                    {saving ? t.common.saving : t.common.save}
-                  </button>
-                  {savedToken && (
-                    <button
-                      onClick={handleClear}
-                      className="px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10 rounded transition-colors"
-                    >
-                      {t.common.clear}
-                    </button>
-                  )}
-                  {savedMsg && (
-                    <span className="text-[11px] text-text-muted">
-                      {savedMsg}
-                    </span>
-                  )}
+                  <div className={card}>
+                    <label className="block text-xs font-semibold text-text-primary mb-1">
+                      {t.settings.backup}
+                    </label>
+                    <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                      {t.settings.backupHint}
+                    </p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        onClick={() => runExport(["songs", "bibles", "messages"])}
+                        disabled={exporting}
+                        className="px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:bg-primary-hover transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        <Icon name="FolderDown" size={12} />
+                        {t.settings.exportAll}
+                      </button>
+                      <button
+                        onClick={() => runExport(["songs"])}
+                        disabled={exporting}
+                        className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
+                      >
+                        <Icon name="Music" size={12} />
+                        {t.common.songs}
+                      </button>
+                      <button
+                        onClick={() => runExport(["bibles"])}
+                        disabled={exporting}
+                        className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
+                      >
+                        <Icon name="BookOpen" size={12} />
+                        {t.common.bibles}
+                      </button>
+                      <button
+                        onClick={() => runExport(["messages"])}
+                        disabled={exporting}
+                        className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
+                      >
+                        <Icon name="Mic" size={12} />
+                        {t.common.messages}
+                      </button>
+                    </div>
+                    {exporting && (
+                      <div className="text-[11px] text-text-muted mt-2 flex items-center gap-1">
+                        <Icon name="Loader" size={12} className="animate-spin" />
+                        {t.settings.exporting}
+                      </div>
+                    )}
+                    {exportMsg && (
+                      <div
+                        className={`text-[11px] mt-2 break-all ${
+                          exportFailed ? "text-danger" : "text-success"
+                        }`}
+                      >
+                        {exportMsg}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <p className="text-[11px] text-text-muted mt-3">
-                  {t.settings.status}{" "}
-                  {savedToken ? (
-                    <span className="text-success">
-                      {t.settings.writeEnabled}
-                    </span>
-                  ) : (
-                    <span className="text-text-secondary">
-                      {t.settings.readOnly}
-                    </span>
-                  )}
-                </p>
               </div>
-            </div>
-          </div>
 
-          <div className="mt-4 pt-3 border-t border-border text-[11px] text-text-muted leading-relaxed">
-            <span className="text-text-primary font-semibold">
-              ChoirPresenter{appVersion ? ` v${appVersion}` : ""}
-            </span>{" "}
-            {t.settings.about}
-          </div>
+              <div className="mt-4 pt-3 border-t border-border text-[11px] text-text-muted leading-relaxed">
+                <span className="text-text-primary font-semibold">
+                  ChoirPresenter{appVersion ? ` v${appVersion}` : ""}
+                </span>{" "}
+                {t.settings.about}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

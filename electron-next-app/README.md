@@ -87,7 +87,7 @@ api/                 local data fallback for dev — not in git
   [../cloud-data-worker/README.md](../cloud-data-worker/README.md).
 - **Local cache:** `userData/data/` (macOS:
   `~/Library/Application Support/ChoirPresenter/data/`, Windows:
-  `%APPDATA%/ChoirPresenter/data/`). Settings → Downloaded content picks what
+  `%APPDATA%/ChoirPresenter/data/`). Settings → App → Downloaded content picks what
   is kept there; a manifest poll offers updates when the cloud copy changes.
 - **Settings:** small values in `localStorage`, machine-level config in
   `userData/config.json`.

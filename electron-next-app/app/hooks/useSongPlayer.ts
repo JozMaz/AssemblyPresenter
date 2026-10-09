@@ -63,7 +63,7 @@ export function sectionLabelFor(
 
   if (song.isMessage && song.messageMeta) {
     const { dateKey, title } = song.messageMeta;
-    return `${title} - ${dateKey}`;
+    return dateKey ? `${title} - ${dateKey}` : title;
   }
 
   const section = song.sections[step.sectionIndex];
