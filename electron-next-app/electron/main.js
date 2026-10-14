@@ -126,6 +126,20 @@ app.on("second-instance", () => {
   mainWindow.focus();
 });
 
+app.on("web-contents-created", (_, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  contents.on("will-navigate", (event, url) => {
+    const allowed = app.isPackaged
+      ? url.startsWith("file://")
+      : url.startsWith(`http://localhost:${DEV_SERVER_PORT}`);
+    if (!allowed) event.preventDefault();
+  });
+  contents.on("will-attach-webview", (event) => event.preventDefault());
+});
+
 process.on("uncaughtException", (err) => {
   console.error("[uncaught]", err);
 });
@@ -195,8 +209,7 @@ function createHdmiWindow(targetBounds) {
     enableLargerThanScreen: true,
     type: process.platform === "darwin" ? "panel" : undefined,
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
+      preload: path.join(__dirname, "hdmiPreload.cjs"),
       backgroundThrottling: false,
       offscreen: false,
       disableHtmlFullscreenWindowResize: true,
@@ -330,11 +343,20 @@ ipcMain.on("net-blackout", (_, id, active) =>
 );
 ipcMain.on("net-config", (_, id, config) => netOutput.pushConfig(id, config));
 
-ipcMain.handle("remote-start", () =>
+async function remoteAccessKey() {
+  const cfg = await readConfig();
+  if (typeof cfg.remoteKey === "string" && cfg.remoteKey) return cfg.remoteKey;
+  cfg.remoteKey = crypto.randomBytes(12).toString("base64url");
+  await writeConfig(cfg);
+  return cfg.remoteKey;
+}
+
+ipcMain.handle("remote-start", async () =>
   remoteServer.start(
     REMOTE_BASE_PORT,
     NET_ROOT(),
     app.isPackaged ? null : DEV_SERVER_PORT,
+    await remoteAccessKey(),
   ),
 );
 ipcMain.handle("remote-stop", () => remoteServer.stop());

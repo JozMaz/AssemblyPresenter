@@ -45,6 +45,8 @@ export const pl: Dict = {
   },
 
   boot: {
+    tagline: "Pieśni · Biblia · Kazania",
+    starting: "Uruchamianie…",
     connecting: "Łączenie...",
     checkingForData: "Sprawdzanie danych...",
     downloadingData: (file) => `Pobieranie danych — ${file}`,

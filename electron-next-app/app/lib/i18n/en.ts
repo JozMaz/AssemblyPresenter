@@ -44,6 +44,8 @@ export const en = {
   },
 
   boot: {
+    tagline: "Songs · Bible · Sermons",
+    starting: "Starting…",
     connecting: "Connecting...",
     checkingForData: "Checking for data...",
     downloadingData: (file: string) => `Downloading data — ${file}`,

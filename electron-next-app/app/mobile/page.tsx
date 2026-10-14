@@ -29,6 +29,11 @@ const apiBase = () => {
   return port === DEV_UI_PORT ? `${protocol}//${hostname}:${REMOTE_PORT}` : "";
 };
 
+const accessKey = () =>
+  typeof window === "undefined"
+    ? ""
+    : encodeURIComponent(new URLSearchParams(window.location.search).get("k") ?? "");
+
 type Link = "connecting" | "open" | "lost";
 
 const themeListeners = new Set<() => void>();
@@ -102,7 +107,7 @@ export default function MobilePage() {
   }, []);
 
   useEffect(() => {
-    const source = new EventSource(`${apiBase()}/mobile/events`);
+    const source = new EventSource(`${apiBase()}/mobile/events?k=${accessKey()}`);
     source.onopen = () => setLink("open");
     source.onerror = () => setLink("lost");
     source.addEventListener("state", (e) => {
@@ -130,7 +135,7 @@ export default function MobilePage() {
   const ask = useCallback(
     async (body: Record<string, unknown>): Promise<RemoteAnswer | null> => {
       try {
-        const res = await fetch(`${apiBase()}/mobile/ask`, {
+        const res = await fetch(`${apiBase()}/mobile/ask?k=${accessKey()}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
@@ -146,7 +151,7 @@ export default function MobilePage() {
 
   const send = useCallback((cmd: RemoteCommand) => {
     navigator.vibrate?.(8);
-    void fetch(`${apiBase()}/mobile/cmd`, {
+    void fetch(`${apiBase()}/mobile/cmd?k=${accessKey()}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(cmd),

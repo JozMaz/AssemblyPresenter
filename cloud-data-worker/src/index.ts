@@ -3,6 +3,7 @@ export interface Env {
   TOKENS: KVNamespace;
   WRITE_TOKENS?: string;
   API_VERSION: string;
+  AUTH_LIMITER?: RateLimit;
 }
 
 export type Role = "admin" | "org";
@@ -19,6 +20,8 @@ export interface TokenRecord {
 const ALLOWED_PUT_PREFIX = "data/songs/";
 const ALLOWED_GET_PREFIX = "data/";
 const UPDATES_PREFIX = "updates/";
+const MAX_PUT_BYTES = 25 * 1024 * 1024;
+const MAX_JSON_BYTES = 256 * 1024;
 const MANIFEST_KEY = "manifest.json";
 const CATALOG_KEY = "catalog.json";
 
@@ -34,6 +37,8 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "GET, PUT, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
 };
 
 function corsJson(body: unknown, status = 200): Response {
@@ -93,6 +98,18 @@ async function identify(req: Request, env: Env): Promise<TokenRecord | null> {
     }
   }
   return legacyAdmin(token, env);
+}
+
+function tooLarge(req: Request, max: number): boolean {
+  const length = Number(req.headers.get("Content-Length") ?? "0");
+  return Number.isFinite(length) && length > max;
+}
+
+async function rateLimited(req: Request, env: Env): Promise<boolean> {
+  if (!env.AUTH_LIMITER || !bearerToken(req)) return false;
+  const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
+  const { success } = await env.AUTH_LIMITER.limit({ key: ip });
+  return !success;
 }
 
 async function handleGetManifest(env: Env): Promise<Response> {
@@ -214,8 +231,12 @@ async function handlePutData(
     return corsText("only the admin may publish songbooks", 403);
   }
 
+  if (tooLarge(req, MAX_PUT_BYTES)) return corsText("payload too large", 413);
   const contentType = req.headers.get("Content-Type") || "application/json";
   const body = await req.arrayBuffer();
+  if (body.byteLength > MAX_PUT_BYTES) {
+    return corsText("payload too large", 413);
+  }
   await env.DATA_BUCKET.put(path, body, { httpMetadata: { contentType } });
   await rebuildManifest(env);
   return corsJson({ ok: true, path, size: body.byteLength });
@@ -386,6 +407,17 @@ export default {
 
     if (method === "OPTIONS") {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (await rateLimited(req, env)) {
+      return corsText("too many requests", 429);
+    }
+
+    if (
+      (method === "POST" || method === "PATCH") &&
+      tooLarge(req, MAX_JSON_BYTES)
+    ) {
+      return corsText("payload too large", 413);
     }
 
     if (url.pathname === "/manifest.json" && method === "GET") {

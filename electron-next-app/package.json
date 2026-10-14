@@ -1,6 +1,6 @@
 {
   "name": "choirpresenter",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
@@ -51,7 +51,8 @@
     "files": [
       "electron/**/*",
       "out/**/*",
-      "package.json"
+      "package.json",
+      "!**/*.map"
     ],
     "asar": true,
     "mac": {
@@ -104,7 +105,15 @@
         "provider": "generic",
         "url": "https://choirpresenter-data.joz-maz-work.workers.dev/updates"
       }
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "dependencies": {
     "electron-updater": "^6.8.10"

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Identity } from "../lib/access";
 import { useI18n } from "../lib/i18n/context";
+import AppLogo from "./AppLogo";
 import Icon from "./Icon";
 import LanguageSwitch from "./LanguageSwitch";
 
@@ -44,7 +45,8 @@ export default function TokenGate({
   return (
     <main className="h-screen w-screen bg-background flex items-center justify-center p-6">
       <div className="w-full max-w-sm bg-surface border border-border rounded-lg shadow-xl px-6 py-6">
-        <div className="flex items-start gap-2 mb-1">
+        <div className="flex items-center gap-2.5 mb-1">
+          <AppLogo className="w-9 h-9 shrink-0" />
           <h1 className="flex-1 text-lg font-semibold text-text-primary">
             Assembly Presenter
           </h1>

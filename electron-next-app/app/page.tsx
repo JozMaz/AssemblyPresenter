@@ -1297,6 +1297,12 @@ function HomeContent({
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [splashVisible, startedAt]);
+  const [splashGone, setSplashGone] = useState(false);
+  useEffect(() => {
+    if (splashVisible) return;
+    const timer = setTimeout(() => setSplashGone(true), 500);
+    return () => clearTimeout(timer);
+  }, [splashVisible]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1336,7 +1342,9 @@ function HomeContent({
 
   return (
     <main className="h-screen w-screen bg-background flex flex-col">
-      {splashVisible && <LoadingScreen progress={loadingProgress} />}
+      {!splashGone && (
+        <LoadingScreen progress={loadingProgress} leaving={!splashVisible} />
+      )}
       <TopBar onOpenSettings={() => setSettingsOpen(true)} />
       <div className="flex-1 min-h-0">
         <Allotment

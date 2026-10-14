@@ -61,7 +61,6 @@
   --color-danger-dark: var(--danger-dark);
   --color-disabled: var(--disabled);
   --color-disabled-text: var(--disabled-text);
-  --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -147,5 +146,105 @@ body {
 
   html[data-remote] input:focus:not([type="range"]) {
     box-shadow: none !important;
+  }
+}
+
+.splash {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 38%, rgba(99, 102, 241, 0.28), transparent 70%),
+    linear-gradient(160deg, #1e1b4b 0%, #0f172a 55%, #070a18 100%);
+}
+
+.splash-halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 520px;
+  height: 520px;
+  margin: -360px 0 0 -260px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(165, 180, 252, 0.22), transparent 65%);
+  animation: splash-breathe 4s ease-in-out infinite;
+}
+
+.splash-logo {
+  filter: drop-shadow(0 24px 40px rgba(8, 10, 40, 0.65));
+  animation: splash-float 6s ease-in-out infinite;
+}
+
+.splash-bar {
+  background: linear-gradient(90deg, #6366f1, #a5b4fc 70%, #e0e7ff);
+  box-shadow: 0 0 12px rgba(165, 180, 252, 0.6);
+}
+
+.splash-indeterminate {
+  background: linear-gradient(90deg, transparent, #a5b4fc, transparent);
+  animation: splash-sweep 1.4s ease-in-out infinite;
+}
+
+.logo-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: splash-breathe 4s ease-in-out infinite;
+}
+
+.logo-line {
+  animation: logo-read 2.4s ease-in-out infinite;
+}
+.logo-line-2 {
+  animation-delay: 0.25s;
+}
+.logo-line-3 {
+  animation-delay: 0.5s;
+}
+
+@keyframes splash-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes splash-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes splash-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+@keyframes logo-read {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-halo,
+  .splash-logo,
+  .splash-indeterminate,
+  .logo-glow,
+  .logo-line {
+    animation: none;
   }
 }

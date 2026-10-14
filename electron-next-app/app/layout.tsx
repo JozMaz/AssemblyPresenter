@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { THEME_INIT_SCRIPT } from "./lib/theme";
@@ -9,11 +9,6 @@ export const metadata: Metadata = {
   title: "Assembly Presenter",
   description: "Presentation app for songs, Bible and sermons",
 };
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -53,7 +48,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${myriadPro.variable} antialiased`}
+        className={`${geistMono.variable} ${myriadPro.variable} antialiased`}
       >
         <I18nProvider>{children}</I18nProvider>
       </body>

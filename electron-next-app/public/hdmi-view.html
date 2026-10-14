@@ -7,9 +7,7 @@
         font-family: "MyriadPro";
         src:
           url("fonts/MyriadPro/MyriadProRegular/MyriadProRegular.woff")
-            format("woff"),
-          url("fonts/MyriadPro/MyriadProRegular/MyriadProRegular.ttf")
-            format("truetype");
+            format("woff");
         font-style: normal;
         font-weight: 400;
       }
@@ -17,9 +15,7 @@
         font-family: "MyriadPro";
         src:
           url("fonts/MyriadPro/MyriadProItalic/MyriadProItalic.woff")
-            format("woff"),
-          url("fonts/MyriadPro/MyriadProItalic/MyriadProItalic.ttf")
-            format("truetype");
+            format("woff");
         font-style: italic;
         font-weight: 400;
       }
@@ -27,18 +23,14 @@
         font-family: "MyriadPro";
         src:
           url("fonts/MyriadPro/MyriadProSemiBold/MyriadProSemiBold.woff")
-            format("woff"),
-          url("fonts/MyriadPro/MyriadProSemiBold/MyriadProSemiBold.ttf")
-            format("truetype");
+            format("woff");
         font-style: normal;
         font-weight: 600;
       }
       @font-face {
         font-family: "MyriadPro";
         src:
-          url("fonts/MyriadPro/MyriadProBold/MyriadProBold.woff") format("woff"),
-          url("fonts/MyriadPro/MyriadProBold/MyriadProBold.ttf")
-            format("truetype");
+          url("fonts/MyriadPro/MyriadProBold/MyriadProBold.woff") format("woff");
         font-style: normal;
         font-weight: 700;
       }
@@ -320,9 +312,9 @@
     <script>
       const isEmbedded = window.top !== window;
       const isServed = location.protocol.startsWith("http") && !isEmbedded;
-      const ipcRenderer =
-        !isEmbedded && !isServed && typeof require === "function"
-          ? require("electron").ipcRenderer
+      const bridge =
+        !isEmbedded && !isServed && window.hdmiBridge
+          ? window.hdmiBridge
           : { on() {} };
 
       if (
@@ -780,9 +772,9 @@
         }, 5000);
       }
 
-      ipcRenderer.on("hdmi-update", (_, html) => applyUpdate(html));
-      ipcRenderer.on("hdmi-blackout", (_, active) => applyBlackout(active));
-      ipcRenderer.on("hdmi-config", (_, config) => applyConfig(config));
+      bridge.on("hdmi-update", (html) => applyUpdate(html));
+      bridge.on("hdmi-blackout", (active) => applyBlackout(active));
+      bridge.on("hdmi-config", (config) => applyConfig(config));
 
       window.addEventListener("message", (e) => {
         const d = e.data;

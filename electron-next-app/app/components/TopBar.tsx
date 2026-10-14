@@ -2,6 +2,7 @@
 
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useI18n } from "../lib/i18n/context";
+import AppLogo from "./AppLogo";
 import Icon from "./Icon";
 
 interface TopBarProps {
@@ -14,16 +15,7 @@ export default function TopBar({ onOpenSettings }: TopBarProps) {
   return (
     <header className="shrink-0 h-10 flex items-center justify-between px-3 border-b border-border bg-surface">
       <div className="flex items-center gap-2">
-        <span className="w-6 h-6 rounded-md bg-primary flex items-center justify-center">
-          <svg
-            viewBox="0 0 24 24"
-            className="w-3.5 h-3.5 text-white"
-            fill="currentColor"
-            aria-hidden
-          >
-            <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z" />
-          </svg>
-        </span>
+        <AppLogo className="w-6 h-6" />
         <span className="text-sm font-semibold text-text-primary">
           Assembly Presenter
         </span>

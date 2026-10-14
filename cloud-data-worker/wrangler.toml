@@ -18,6 +18,16 @@ id = "e7e9a84427a44e02acf57e473d3e752d"
 # Legacy comma-separated write tokens, kept out of this file so they stay out of
 # git. Set with `wrangler secret put WRITE_TOKENS`; without it PUT returns 503.
 
+# Requests carrying a token, per client IP. Tokens are 24 random bytes, so
+# this only keeps scripts from hammering the token lookup.
+[[ratelimits]]
+name = "AUTH_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60
+
 [vars]
 # Raise when the manifest schema changes.
 API_VERSION = "1"

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import http from "http";
 
 import { CORS, serveFile } from "./httpStatic.js";
@@ -13,6 +14,7 @@ let activePort = null;
 let heartbeat = null;
 let staticRoot = null;
 let devPort = null;
+let accessKey = null;
 let handler = () => {};
 let asker = () => {};
 
@@ -128,6 +130,16 @@ function readAsk(req, res) {
   });
 }
 
+function authorized(url) {
+  const given = Buffer.from(url.searchParams.get("k") ?? "");
+  const expected = Buffer.from(accessKey ?? "");
+  return (
+    expected.length > 0 &&
+    given.length === expected.length &&
+    crypto.timingSafeEqual(given, expected)
+  );
+}
+
 const hostOf = (req) => (req.headers.host ?? "localhost").split(":")[0];
 
 function redirect(res, location) {
@@ -146,6 +158,13 @@ function route(req, res) {
         "Access-Control-Allow-Headers": "Content-Type",
       })
       .end();
+    return;
+  }
+
+  const isApi =
+    p === `${PREFIX}/events` || p === `${PREFIX}/cmd` || p === `${PREFIX}/ask`;
+  if (isApi && !authorized(url)) {
+    res.writeHead(401, CORS).end();
     return;
   }
 
@@ -171,7 +190,7 @@ function route(req, res) {
 
   if (p === PREFIX) {
     if (devPort) {
-      redirect(res, `http://${hostOf(req)}:${devPort}${PREFIX}`);
+      redirect(res, `http://${hostOf(req)}:${devPort}${PREFIX}${url.search}`);
       return;
     }
     serveFile(res, staticRoot, "mobile.html");
@@ -192,9 +211,10 @@ function listen(port) {
   });
 }
 
-export async function start(basePort, root, devServerPort) {
+export async function start(basePort, root, devServerPort, key) {
   if (server) return status();
   staticRoot = root;
+  accessKey = key;
   devPort = devServerPort ?? null;
 
   let lastError = "EADDRINUSE";
@@ -250,7 +270,7 @@ export function status() {
   return {
     running: server !== null,
     port: activePort,
-    path: PREFIX,
+    path: `${PREFIX}?k=${accessKey ?? ""}`,
     clients: clients.size,
     addresses: localAddresses(),
   };

@@ -19,8 +19,9 @@ const MIME = {
 export const CORS = { "Access-Control-Allow-Origin": "*" };
 
 export function serveFile(res, root, relPath) {
-  const full = path.normalize(path.join(root, relPath));
-  if (!full.startsWith(path.normalize(root))) {
+  const base = path.normalize(root);
+  const full = path.normalize(path.join(base, relPath));
+  if (full !== base && !full.startsWith(base + path.sep)) {
     res.writeHead(403).end();
     return;
   }
