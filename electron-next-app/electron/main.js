@@ -15,6 +15,7 @@ import { attachEditMenu } from "./editMenu.js";
 import * as netOutput from "./netOutput.js";
 import { parseBible } from "./bibleFormat.js";
 import * as remoteServer from "./remoteServer.js";
+import { initUpdater } from "./updater.js";
 
 const CLOUD_DATA_URL =
   process.env.CHOIRPRESENTER_DATA_URL ||
@@ -110,7 +111,8 @@ const hdmiState = {
 
 const outputStyle = {};
 
-app.setName("ChoirPresenter");
+app.setName("Assembly Presenter");
+app.setPath("userData", path.join(app.getPath("appData"), "ChoirPresenter"));
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -146,7 +148,7 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
-    title: "ChoirPresenter",
+    title: "Assembly Presenter",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
     },
@@ -977,7 +979,7 @@ ipcMain.handle("export-data", async (_, categories, customSongsJson) => {
   const suffix = available.length === 3 ? "all" : available.join("-");
   const target = path.join(
     res.filePaths[0],
-    `ChoirPresenter-backup-${stamp}-${suffix}`,
+    `AssemblyPresenter-backup-${stamp}-${suffix}`,
   );
 
   try {
@@ -1134,4 +1136,5 @@ async function migrateDataEpoch() {
 app.whenReady().then(async () => {
   await migrateDataEpoch();
   createWindow();
+  initUpdater(() => mainWindow);
 });

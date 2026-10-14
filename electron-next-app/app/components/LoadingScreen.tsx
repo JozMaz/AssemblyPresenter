@@ -29,7 +29,7 @@ export default function LoadingScreen({
         </div>
 
         <div className="text-2xl font-semibold text-text-primary">
-          ChoirPresenter
+          Assembly Presenter
         </div>
 
         <div className="w-64 h-2 rounded-full bg-surface-secondary overflow-hidden">

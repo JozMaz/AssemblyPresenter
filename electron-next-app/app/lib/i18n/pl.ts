@@ -280,6 +280,21 @@ export const pl: Dict = {
     off: "Dokładna fraza: wyłączona — szuka wszystkich słów w dowolnym miejscu",
   },
 
+  appUpdate: {
+    title: "Aktualizacje aplikacji",
+    hint: "Nowe wersje pobierają się w tle i instalują po zamknięciu aplikacji albo od razu przyciskiem.",
+    check: "Sprawdź aktualizacje",
+    checking: "Sprawdzanie…",
+    latest: "Masz najnowszą wersję.",
+    downloading: (version, percent) =>
+      `Pobieranie wersji ${version}… ${percent} %`,
+    ready: (version) => `Wersja ${version} jest gotowa do instalacji.`,
+    install: (version) => `Uruchom ponownie i zaktualizuj do ${version}`,
+    installHint: "Zamyka aplikację, instaluje nową wersję i otwiera ją ponownie",
+    failed: "Nie udało się sprawdzić aktualizacji:",
+    unsupported: "Aktualizacje działają tylko w zainstalowanej aplikacji.",
+  },
+
   remote: {
     section: "zwrotka",
     verse: "werset",
@@ -373,7 +388,7 @@ export const pl: Dict = {
     noNetworkAddress:
       "Nie znaleziono adresu sieciowego — ten komputer nie jest w sieci lokalnej.",
     portBusy: (port) =>
-      `Port ${port} jest zajęty przez inny program, więc to wyjście się nie uruchomiło. Zamknij ten program (albo drugą kopię ChoirPresenter) i naciśnij Start ponownie — adres się nie zmieni.`,
+      `Port ${port} jest zajęty przez inny program, więc to wyjście się nie uruchomiło. Zamknij ten program (albo drugą kopię Assembly Presenter) i naciśnij Start ponownie — adres się nie zmieni.`,
     stableAddressHint:
       "Port się nie zmienia. Adres IP może się zmienić po restarcie routera — jeśli vMix działa na tym komputerze, użyj localhost; na innym komputerze spróbuj nazwy komputera (hostname), która się nie zmienia.",
     browserSourceHint:

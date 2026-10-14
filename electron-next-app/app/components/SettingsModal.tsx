@@ -10,6 +10,7 @@ import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
 import type { SequenceMarks } from "../lib/hdmiHtml";
 import { LS_KEYS } from "../lib/constants";
 import { usePersistedState } from "../hooks/usePersistedState";
+import { useAppUpdate } from "../hooks/useAppUpdate";
 import {
   FOOTER_SOURCE_ORDER,
   footerFieldsFor,
@@ -913,6 +914,7 @@ export default function SettingsModal({
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemePref>("dark");
   const [appVersion, setAppVersion] = useState<string | null>(null);
+  const update = useAppUpdate();
   const [adminView, setAdminView] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -1184,6 +1186,83 @@ export default function SettingsModal({
 
           {tab === "app" && (
             <>
+              <div className={`${card} mb-4`}>
+                <label className="block text-xs font-semibold text-text-primary mb-1">
+                  {t.appUpdate.title}
+                  {appVersion && (
+                    <span className="ml-1.5 font-normal text-text-muted">
+                      v{appVersion}
+                    </span>
+                  )}
+                </label>
+                <p className="text-[11px] text-text-muted mb-2 leading-snug">
+                  {t.appUpdate.hint}
+                </p>
+                {update.state?.status === "unsupported" ? (
+                  <div className="text-[11px] text-text-muted">
+                    {t.appUpdate.unsupported}
+                  </div>
+                ) : update.state?.status === "ready" ? (
+                  <button
+                    onClick={update.install}
+                    title={t.appUpdate.installHint}
+                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-primary text-white rounded hover:opacity-90 transition-opacity"
+                  >
+                    <Icon name="Download" size={12} />
+                    {t.appUpdate.install(update.state.version ?? "")}
+                  </button>
+                ) : (
+                  <button
+                    onClick={update.check}
+                    disabled={
+                      update.state?.status === "checking" ||
+                      update.state?.status === "downloading"
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold bg-surface-secondary border border-border text-text-primary rounded hover:bg-surface-hover transition-colors disabled:opacity-50"
+                  >
+                    <Icon
+                      name={
+                        update.state?.status === "checking"
+                          ? "Loader"
+                          : "RefreshCw"
+                      }
+                      size={12}
+                      className={
+                        update.state?.status === "checking"
+                          ? "animate-spin"
+                          : undefined
+                      }
+                    />
+                    {update.state?.status === "checking"
+                      ? t.appUpdate.checking
+                      : t.appUpdate.check}
+                  </button>
+                )}
+                {update.state?.status === "latest" && (
+                  <div className="text-[11px] text-success mt-2">
+                    {t.appUpdate.latest}
+                  </div>
+                )}
+                {update.state?.status === "downloading" && (
+                  <div className="text-[11px] text-text-muted mt-2">
+                    {t.appUpdate.downloading(
+                      update.state.version ?? "",
+                      update.state.percent ?? 0,
+                    )}
+                  </div>
+                )}
+                {update.state?.status === "ready" && (
+                  <div className="text-[11px] text-success mt-2">
+                    {t.appUpdate.ready(update.state.version ?? "")}
+                  </div>
+                )}
+                {update.state?.status === "error" && (
+                  <div className="text-[11px] text-danger mt-2 break-all">
+                    {t.appUpdate.failed} {update.state.error}
+                  </div>
+                )}
+              </div>
+
               <div className={`${card} mb-4`}>
                 <label className="block text-xs font-semibold text-text-primary mb-1">
                   {t.remote.title}
@@ -1521,7 +1600,7 @@ export default function SettingsModal({
 
               <div className="mt-4 pt-3 border-t border-border text-[11px] text-text-muted leading-relaxed">
                 <span className="text-text-primary font-semibold">
-                  ChoirPresenter{appVersion ? ` v${appVersion}` : ""}
+                  Assembly Presenter{appVersion ? ` v${appVersion}` : ""}
                 </span>{" "}
                 {t.settings.about}
               </div>

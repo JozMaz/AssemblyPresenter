@@ -18,6 +18,7 @@ export interface TokenRecord {
 
 const ALLOWED_PUT_PREFIX = "data/songs/";
 const ALLOWED_GET_PREFIX = "data/";
+const UPDATES_PREFIX = "updates/";
 const MANIFEST_KEY = "manifest.json";
 const CATALOG_KEY = "catalog.json";
 
@@ -134,6 +135,69 @@ async function handleGetData(env: Env, path: string): Promise<Response> {
       ...CORS_HEADERS,
     },
   });
+}
+
+function updateContentType(key: string): string {
+  if (key.endsWith(".yml")) return "text/yaml";
+  if (key.endsWith(".zip")) return "application/zip";
+  if (key.endsWith(".dmg")) return "application/x-apple-diskimage";
+  if (key.endsWith(".exe")) return "application/vnd.microsoft.portable-executable";
+  return "application/octet-stream";
+}
+
+async function handleGetUpdate(
+  env: Env,
+  req: Request,
+  key: string,
+  method: string,
+): Promise<Response> {
+  if (!key.startsWith(UPDATES_PREFIX) || key.includes("..")) {
+    return corsText("forbidden", 403);
+  }
+  const headers = new Headers(CORS_HEADERS);
+  headers.set("Content-Type", updateContentType(key));
+  headers.set("Accept-Ranges", "bytes");
+  headers.set(
+    "Cache-Control",
+    key.endsWith(".yml") ? "no-store" : "public, max-age=86400",
+  );
+
+  if (method === "HEAD") {
+    const head = await env.DATA_BUCKET.head(key);
+    if (!head) return corsText("not found", 404);
+    headers.set("Content-Length", String(head.size));
+    headers.set("ETag", head.httpEtag);
+    return new Response(null, { status: 200, headers });
+  }
+
+  if ((req.headers.get("Range") || "").includes(",")) {
+    return new Response(null, { status: 416, headers });
+  }
+
+  const obj = await env.DATA_BUCKET.get(key, {
+    range: req.headers,
+    onlyIf: req.headers,
+  });
+  if (!obj) return corsText("not found", 404);
+  headers.set("ETag", obj.httpEtag);
+  if (!("body" in obj)) return new Response(null, { status: 304, headers });
+
+  const range = obj.range as
+    | { offset?: number; length?: number; suffix?: number }
+    | undefined;
+  if (req.headers.has("Range") && range) {
+    const offset =
+      range.suffix !== undefined ? obj.size - range.suffix : (range.offset ?? 0);
+    const length = range.length ?? obj.size - offset;
+    headers.set(
+      "Content-Range",
+      `bytes ${offset}-${offset + length - 1}/${obj.size}`,
+    );
+    headers.set("Content-Length", String(length));
+    return new Response(obj.body, { status: 206, headers });
+  }
+  headers.set("Content-Length", String(obj.size));
+  return new Response(obj.body, { status: 200, headers });
 }
 
 async function handlePutData(
@@ -380,6 +444,14 @@ export default {
       return corsText("method not allowed", 405);
     }
 
+    if (url.pathname.startsWith("/updates/")) {
+      if (method !== "GET" && method !== "HEAD") {
+        return corsText("method not allowed", 405);
+      }
+      const key = decodeURIComponent(url.pathname.slice(1));
+      return handleGetUpdate(env, req, key, method);
+    }
+
     if (url.pathname === "/" || url.pathname === "") {
       return corsJson({
         service: "choirpresenter-data",
@@ -388,6 +460,7 @@ export default {
           "GET /manifest.json",
           "GET /catalog.json",
           "GET /data/{path}",
+          "GET /updates/{file}",
           "PUT /data/songs/{path}  (admin)",
           "GET /auth/whoami  (auth)",
           "GET /admin/orgs  (admin)",

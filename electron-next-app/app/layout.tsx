@@ -6,7 +6,7 @@ import { THEME_INIT_SCRIPT } from "./lib/theme";
 import { I18nProvider } from "./lib/i18n/context";
 
 export const metadata: Metadata = {
-  title: "ChoirPresenter",
+  title: "Assembly Presenter",
   description: "Presentation app for songs, Bible and sermons",
 };
 

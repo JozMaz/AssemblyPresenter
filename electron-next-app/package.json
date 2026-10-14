@@ -1,10 +1,10 @@
 {
   "name": "choirpresenter",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
-  "description": "ChoirPresenter — presentation app for songs, Bible and sermons",
+  "description": "Assembly Presenter — presentation app for songs, Bible and sermons",
   "author": {
     "name": "Josh",
     "email": "joz.maz.work@gmail.com"
@@ -15,10 +15,10 @@
     "electron:dev": "concurrently \"npm run dev\" \"npm run electron\"",
     "build": "next build",
     "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder",
-    "dist:mac": "npm run build && electron-builder --mac",
-    "dist:win": "npm run build && electron-builder --win",
-    "dist:all": "npm run build && electron-builder -mw"
+    "dist": "npm run build && electron-builder --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:all": "npm run build && electron-builder -mw --publish never"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -42,11 +42,11 @@
   },
   "build": {
     "appId": "com.choirpresenter.app",
-    "productName": "ChoirPresenter",
+    "productName": "Assembly Presenter",
     "copyright": "Copyright © 2026 Josh",
     "directories": {
       "output": "dist",
-      "buildResources": "build"
+      "buildResources": "resources"
     },
     "files": [
       "electron/**/*",
@@ -63,16 +63,23 @@
             "x64",
             "arm64"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
         }
       ],
-      "icon": "build/icon.icns",
+      "icon": "resources/icon.icns",
       "darkModeSupport": true,
-      "hardenedRuntime": false,
       "gatekeeperAssess": false,
-      "identity": null
+      "artifactName": "AssemblyPresenter-${version}-${arch}-mac.${ext}"
     },
     "dmg": {
-      "title": "${productName} ${version}"
+      "title": "${productName} ${version}",
+      "artifactName": "AssemblyPresenter-${version}-${arch}.${ext}"
     },
     "win": {
       "target": [
@@ -83,13 +90,23 @@
           ]
         }
       ],
-      "icon": "build/icon.ico"
+      "icon": "resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
+      "createStartMenuShortcut": true,
+      "artifactName": "AssemblyPresenter-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://choirpresenter-data.joz-maz-work.workers.dev/updates"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.10"
   }
 }

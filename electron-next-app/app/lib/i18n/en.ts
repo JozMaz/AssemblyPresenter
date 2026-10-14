@@ -272,6 +272,21 @@ export const en = {
     off: "Exact phrase: off — finds all words anywhere",
   },
 
+  appUpdate: {
+    title: "App updates",
+    hint: "New versions download in the background and install when you close the app, or right away with the button.",
+    check: "Check for updates",
+    checking: "Checking…",
+    latest: "You have the latest version.",
+    downloading: (version: string, percent: number) =>
+      `Downloading version ${version}… ${percent} %`,
+    ready: (version: string) => `Version ${version} is ready to install.`,
+    install: (version: string) => `Restart and update to ${version}`,
+    installHint: "Closes the app, installs the new version and opens it again",
+    failed: "Update check failed:",
+    unsupported: "Updates work only in the installed app.",
+  },
+
   remote: {
     section: "verse",
     verse: "verse",
@@ -363,7 +378,7 @@ export const en = {
     noNetworkAddress:
       "No network address found — this machine is not on a LAN.",
     portBusy: (port: string) =>
-      `Port ${port} is taken by another program, so this output did not start. Close that program (or another copy of ChoirPresenter) and press Start again — the address stays the same.`,
+      `Port ${port} is taken by another program, so this output did not start. Close that program (or another copy of Assembly Presenter) and press Start again — the address stays the same.`,
     stableAddressHint:
       "The port never changes. The IP address can change when the router restarts — if vMix runs on this computer, use localhost; on another computer, try the hostname, which stays the same.",
     browserSourceHint:

@@ -42,6 +42,14 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.send("hdmi-set-config", variant, config),
 
   getAppVersion: () => ipcRenderer.invoke("get-app-version"),
+  updateGetState: () => ipcRenderer.invoke("update-get-state"),
+  updateCheck: () => ipcRenderer.invoke("update-check"),
+  updateInstall: () => ipcRenderer.invoke("update-install"),
+  onUpdateState: (cb) => {
+    const listener = (_, state) => cb(state);
+    ipcRenderer.on("update-state", listener);
+    return () => ipcRenderer.off("update-state", listener);
+  },
 
   readSongBook: (book) => ipcRenderer.invoke("read-songbook", book),
   writeSongBook: (book, data) =>

@@ -100,6 +100,22 @@ export interface RemoteStatus extends NetStatus {
   clients: number;
 }
 
+export type UpdateStatus =
+  | "unsupported"
+  | "idle"
+  | "checking"
+  | "latest"
+  | "downloading"
+  | "ready"
+  | "error";
+
+export interface UpdateState {
+  status: UpdateStatus;
+  version: string | null;
+  percent: number | null;
+  error: string | null;
+}
+
 export interface CloudManifestEntry {
   hash: string;
   size: number;
@@ -158,6 +174,10 @@ declare global {
         },
       ) => void;
       getAppVersion: () => Promise<string>;
+      updateGetState: () => Promise<UpdateState>;
+      updateCheck: () => Promise<UpdateState>;
+      updateInstall: () => Promise<boolean>;
+      onUpdateState: (cb: (state: UpdateState) => void) => () => void;
       readSongBook: (book: SongBookKey) => Promise<Songbook | null>;
       writeSongBook: (
         book: SongBookKey,

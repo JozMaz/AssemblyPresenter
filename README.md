@@ -1,4 +1,4 @@
-# ChoirPresenter
+# Assembly Presenter
 
 Presentation app for churches: songs, Bible passages and sermon transcripts on
 screen, driven from a single operator window. Built with Electron and Next.js,
@@ -14,8 +14,13 @@ congregation sees and what the stream sees are configured separately.
 Installers for macOS (`.dmg`) and Windows (`.exe`) are on the
 [Releases page](https://github.com/JozMaz/choirpresenter/releases).
 
-The builds are not code-signed. On macOS the first launch needs right-click →
-Open; on Windows, "More info" → "Run anyway" past SmartScreen.
+The macOS build is signed and notarized. The Windows build is not signed, so
+SmartScreen asks once: "More info" → "Run anyway".
+
+From 0.7.0 on the app updates itself. It checks for a new version at start and
+every few hours, downloads it in the background and installs it when the app
+closes, or right away from the button in the top bar. The update files live in
+R2 under `updates/` and the Worker serves them at `/updates/`.
 
 The app is locked until an access token is entered. Tokens are issued by the
 admin — see [Access](#access) below.

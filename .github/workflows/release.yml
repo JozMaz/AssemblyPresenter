@@ -32,6 +32,9 @@ jobs:
     name: Build ${{ matrix.os }}
     needs: draft
     runs-on: ${{ matrix.os }}
+    env:
+      HAS_R2: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      HAS_NOTARIZE: ${{ secrets.APPLE_API_KEY_P8 != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -75,13 +78,26 @@ jobs:
           exit 1
         shell: bash
 
+      # notarytool wants the App Store Connect key as a file on disk.
+      - name: Write notarization key
+        if: matrix.os == 'macos-latest' && env.HAS_NOTARIZE == 'true'
+        shell: bash
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          echo "APPLE_API_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+
+      # Without the certificate secrets the build stays unsigned, and macOS
+      # refuses to install updates for it.
       - name: Build (macOS)
         if: matrix.os == 'macos-latest'
         working-directory: electron-next-app
         env:
-          # Unsigned build: the user gets "unidentified developer" and has to
-          # right-click → Open. Apple Developer credentials would go here.
-          CSC_IDENTITY_AUTO_DISCOVERY: false
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: npm run dist:mac
 
       - name: Build (Windows)
@@ -112,6 +128,34 @@ jobs:
         run: |
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
             dist/*.exe dist/*.exe.blockmap
+
+      # The app checks the worker's /updates/ for new versions. The manifest
+      # goes last, so no app sees a version whose files aren't there yet.
+      - name: Publish update (macOS)
+        if: matrix.os == 'macos-latest' && env.HAS_R2 == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: electron-next-app
+        shell: bash
+        run: |
+          for f in dist/*.zip dist/*.zip.blockmap dist/latest-mac.yml; do
+            npx --yes wrangler@4 r2 object put \
+              "choirpresenter-data/updates/$(basename "$f")" --file "$f" --remote
+          done
+
+      - name: Publish update (Windows)
+        if: matrix.os == 'windows-latest' && env.HAS_R2 == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: electron-next-app
+        shell: bash
+        run: |
+          for f in dist/*.exe dist/*.exe.blockmap dist/latest.yml; do
+            npx --yes wrangler@4 r2 object put \
+              "choirpresenter-data/updates/$(basename "$f")" --file "$f" --remote
+          done
 
   publish:
     name: Publish release

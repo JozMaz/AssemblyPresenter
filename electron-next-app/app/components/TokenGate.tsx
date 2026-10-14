@@ -46,7 +46,7 @@ export default function TokenGate({
       <div className="w-full max-w-sm bg-surface border border-border rounded-lg shadow-xl px-6 py-6">
         <div className="flex items-start gap-2 mb-1">
           <h1 className="flex-1 text-lg font-semibold text-text-primary">
-            ChoirPresenter
+            Assembly Presenter
           </h1>
           <LanguageSwitch />
         </div>
