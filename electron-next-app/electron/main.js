@@ -158,17 +158,51 @@ app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-background-timer-throttling");
 app.commandLine.appendSwitch("disable-backgrounding-occluded-windows");
 
+const TITLE_BAR = {
+  dark: { color: "#111827", symbolColor: "#d1d5db" },
+  light: { color: "#e9ecf1", symbolColor: "#374151" },
+};
+const TITLE_BAR_HEIGHT = 44;
+
+function titleBarOptions() {
+  if (process.platform === "darwin") {
+    return {
+      titleBarStyle: "hiddenInset",
+      trafficLightPosition: { x: 18, y: 19 },
+    };
+  }
+  return {
+    titleBarStyle: "hidden",
+    titleBarOverlay: { ...TITLE_BAR.dark, height: TITLE_BAR_HEIGHT },
+  };
+}
+
+ipcMain.on("title-bar-theme", (_, theme) => {
+  if (process.platform === "darwin") return;
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const colors = TITLE_BAR[theme === "light" ? "light" : "dark"];
+  mainWindow.setBackgroundColor(colors.color);
+  mainWindow.setTitleBarOverlay({ ...colors, height: TITLE_BAR_HEIGHT });
+});
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
     title: "Assembly Presenter",
+    backgroundColor: TITLE_BAR.dark.color,
+    ...titleBarOptions(),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
     },
   });
   mainWindow = win;
   attachEditMenu(win, L);
+  const sendFullscreen = () =>
+    win.webContents.send("fullscreen", win.isFullScreen());
+  win.on("enter-full-screen", sendFullscreen);
+  win.on("leave-full-screen", sendFullscreen);
+  win.webContents.on("did-finish-load", sendFullscreen);
   win.on("closed", () => {
     mainWindow = null;
     closeOutputWindows();
@@ -183,7 +217,11 @@ function createWindow() {
   if (app.isPackaged) {
     win.loadFile(path.join(__dirname, "..", "out", "index.html"));
   } else {
-    win.loadURL("http://localhost:3002");
+    const devUrl = `http://localhost:${DEV_SERVER_PORT}`;
+    win.webContents.on("did-fail-load", () =>
+      setTimeout(() => !win.isDestroyed() && win.loadURL(devUrl), 1000),
+    );
+    win.loadURL(devUrl);
   }
 }
 

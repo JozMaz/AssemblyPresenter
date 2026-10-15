@@ -173,6 +173,9 @@ declare global {
           boxOffsetY?: number;
         },
       ) => void;
+      platform: string;
+      setTitleBarTheme: (theme: "dark" | "light") => void;
+      onFullscreen: (cb: (fullscreen: boolean) => void) => () => void;
       getAppVersion: () => Promise<string>;
       updateGetState: () => Promise<UpdateState>;
       updateCheck: () => Promise<UpdateState>;

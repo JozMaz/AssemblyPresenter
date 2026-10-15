@@ -106,6 +106,8 @@ import SelectionHeader from "./components/SelectionHeader";
 import TokenGate from "./components/TokenGate";
 import Library from "./components/Library";
 import TopBar from "./components/TopBar";
+import GuideDialog from "./components/GuideDialog";
+import { markGuideDone, needsGuide } from "./lib/firstRun";
 import LoadingScreen from "./components/LoadingScreen";
 import SelectedPanel from "./components/SelectedPanel";
 import SongbooksTree from "./components/SongbooksTree";
@@ -1298,11 +1300,19 @@ function HomeContent({
     return () => cancelAnimationFrame(raf);
   }, [splashVisible, startedAt]);
   const [splashGone, setSplashGone] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   useEffect(() => {
     if (splashVisible) return;
-    const timer = setTimeout(() => setSplashGone(true), 500);
+    const timer = setTimeout(() => {
+      setSplashGone(true);
+      if (needsGuide()) setGuideOpen(true);
+    }, 500);
     return () => clearTimeout(timer);
   }, [splashVisible]);
+  const closeGuide = () => {
+    markGuideDone();
+    setGuideOpen(false);
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1345,19 +1355,40 @@ function HomeContent({
       {!splashGone && (
         <LoadingScreen progress={loadingProgress} leaving={!splashVisible} />
       )}
-      <TopBar onOpenSettings={() => setSettingsOpen(true)} />
-      <div className="flex-1 min-h-0">
+      <TopBar
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
+      />
+      <GuideDialog
+        open={guideOpen}
+        onClose={closeGuide}
+        outputs={outputs}
+        onChangeOutputs={setOutputs}
+        displays={displays}
+        displaysRead={displaysRead}
+        selectedDisplayId={selectedDisplayId}
+        onSelectDisplayId={setSelectedDisplayId}
+        onRefreshDisplays={() => void refreshDisplays()}
+        hdmiActive={hdmiActive}
+        onToggleHdmi={() => void toggleHdmi()}
+      />
+      <div className="workspace flex-1 min-h-0">
         <Allotment
+          separator={false}
           defaultSizes={mainSizes}
           onDragEnd={savePaneSizes(LS_KEYS.layoutMain)}
         >
           <Allotment.Pane preferredSize={mainSizes ? undefined : "30%"}>
             <Allotment
               vertical
+              separator={false}
               defaultSizes={leftSizes}
               onDragEnd={savePaneSizes(LS_KEYS.layoutLeft)}
             >
-              <Allotment.Pane preferredSize={leftSizes ? undefined : "40%"}>
+              <Allotment.Pane
+                className="workspace-pane"
+                preferredSize={leftSizes ? undefined : "40%"}
+              >
                 <SelectedPanel
                   customSongs={customSongs}
                   entries={selectedItems}
@@ -1380,7 +1411,7 @@ function HomeContent({
                 />
               </Allotment.Pane>
 
-              <Allotment.Pane>
+              <Allotment.Pane className="workspace-pane">
                 <Library
                   bibles={bibles}
                   biblesLoaded={biblesLoaded}
@@ -1440,7 +1471,10 @@ function HomeContent({
             </Allotment>
           </Allotment.Pane>
 
-          <Allotment.Pane preferredSize={mainSizes ? undefined : "32%"}>
+          <Allotment.Pane
+            className="workspace-pane"
+            preferredSize={mainSizes ? undefined : "32%"}
+          >
             <div className="h-full flex flex-col bg-surface overflow-hidden">
               {ownEditor ? (
                 <OwnEditor
@@ -1461,6 +1495,8 @@ function HomeContent({
                   lockTargetBook={editorContext.lockTargetBook}
                   isEditing={!!editorContext.editing}
                   canEditCloud={canEditCloud}
+                  outputConfig={outputConfig}
+                  outputs={outputs}
                   onSave={handleSave}
                   onDelete={editorContext.editing ? handleDelete : undefined}
                   onCancel={closeEditor}
@@ -1609,7 +1645,7 @@ function HomeContent({
             </div>
           </Allotment.Pane>
 
-          <Allotment.Pane>
+          <Allotment.Pane className="workspace-pane">
             <div className="h-full flex flex-col bg-surface overflow-hidden">
               <div className="shrink-0 flex items-center justify-end px-3 pt-2">
                 <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md border border-border bg-surface-secondary">

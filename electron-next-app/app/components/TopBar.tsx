@@ -1,19 +1,32 @@
 "use client";
 
+import { useEffect } from "react";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useI18n } from "../lib/i18n/context";
 import AppLogo from "./AppLogo";
 import Icon from "./Icon";
+import ShortcutsHelp from "./ShortcutsHelp";
 
 interface TopBarProps {
   onOpenSettings: () => void;
+  onOpenGuide: () => void;
 }
 
-export default function TopBar({ onOpenSettings }: TopBarProps) {
+export default function TopBar({ onOpenSettings, onOpenGuide }: TopBarProps) {
   const { t } = useI18n();
   const update = useAppUpdate();
+
+  useEffect(
+    () =>
+      window.api?.onFullscreen?.((fullscreen) => {
+        document.documentElement.dataset.fullscreen = String(fullscreen);
+      }),
+    [],
+  );
+
   return (
-    <header className="shrink-0 h-10 flex items-center justify-between px-3 border-b border-border bg-surface">
+    <header className="title-bar shrink-0 h-11 flex items-end px-2 bg-workspace">
+      <div className="workspace-card flex-1 h-9 flex items-center justify-between pl-2 pr-1 bg-surface">
       <div className="flex items-center gap-2">
         <AppLogo className="w-6 h-6" />
         <span className="text-sm font-semibold text-text-primary">
@@ -33,14 +46,16 @@ export default function TopBar({ onOpenSettings }: TopBarProps) {
             </span>
           </button>
         )}
+        <ShortcutsHelp onOpenGuide={onOpenGuide} />
         <button
           onClick={onOpenSettings}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
           title={t.common.settings}
         >
           <Icon name="Settings" size={16} />
           <span className="text-xs font-semibold">{t.common.settings}</span>
         </button>
+      </div>
       </div>
     </header>
   );

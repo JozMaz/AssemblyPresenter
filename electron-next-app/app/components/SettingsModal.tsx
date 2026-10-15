@@ -127,8 +127,8 @@ const groupChoices = (
   t: Dict,
 ): { kind: GroupMode["kind"]; label: string }[] => [
   { kind: "section", label: t.settings.groupWhole },
-  { kind: "stored", label: t.settings.groupSaved },
   { kind: "max", label: t.settings.groupMaxLines },
+  { kind: "stored", label: t.settings.groupSaved },
 ];
 
 const chromeLabels = (
@@ -657,49 +657,33 @@ function SongbooksTab({
     readLinkPrefs,
   );
   const fields = footerFieldsFor(songbook, songFooter);
-  const matches: Record<LinkGroup, boolean> = {
-    output: sameForEverySongbook((s) => JSON.stringify(outputConfig[s])),
-    footer: sameForEverySongbook((s) =>
-      JSON.stringify(footerFieldsFor(s, songFooter)),
-    ),
-    label: sameForEverySongbook((s) => translationLabels[s]?.trim() ?? ""),
-  };
-  const linked = (group: LinkGroup) => linkPrefs[group] ?? matches[group];
-  const targetsFor = (group: LinkGroup) =>
-    linked(group) ? SONG_SCOPES : [songbook];
-  const anySeparate = LINK_GROUPS.some((group) => !linked(group));
+  const sameByDefault =
+    sameForEverySongbook((s) => JSON.stringify(outputConfig[s])) &&
+    sameForEverySongbook((s) => translationLabels[s]?.trim() ?? "");
 
-  const setLinked = (group: LinkGroup, next: boolean) => {
-    setLinkPrefs({ ...linkPrefs, [group]: next });
-    if (!next) return;
-    if (group === "output") {
-      const config = { ...outputConfig };
-      for (const source of SONG_SCOPES)
-        config[source] = clonePair(outputConfig[songbook]);
-      onChangeOutputConfig(config);
-    } else if (group === "footer") {
-      const footer = { ...songFooter };
-      for (const source of SONG_SCOPES) footer[source] = { ...fields };
-      onChangeSongFooter(footer);
-    } else {
-      const labels = { ...translationLabels };
-      for (const source of SONG_SCOPES)
-        labels[source] = translationLabels[songbook] ?? "";
-      onChangeTranslationLabels(labels);
-    }
-  };
-
-  const linkToggle = (group: LinkGroup) => (
-    <Checkbox
-      checked={linked(group)}
-      onChange={(next) => setLinked(group, next)}
-      label={t.settings.sharedForAll}
-      hint={t.settings.sharedForAllHint}
-    />
+  const shared = LINK_GROUPS.every(
+    (group) => linkPrefs[group] ?? sameByDefault,
   );
+  const targetsFor = () => (shared ? SONG_SCOPES : [songbook]);
 
-  const cardTitle = (title: string, group: LinkGroup) =>
-    linked(group) ? (
+  const setShared = (next: boolean) => {
+    setLinkPrefs({ output: next, footer: next, label: next });
+    if (!next) return;
+    const config = { ...outputConfig };
+    const footer = { ...songFooter };
+    const labels = { ...translationLabels };
+    for (const source of SONG_SCOPES) {
+      config[source] = clonePair(outputConfig[songbook]);
+      footer[source] = { ...fields };
+      labels[source] = translationLabels[songbook] ?? "";
+    }
+    onChangeOutputConfig(config);
+    onChangeSongFooter(footer);
+    onChangeTranslationLabels(labels);
+  };
+
+  const cardTitle = (title: string) =>
+    shared ? (
       title
     ) : (
       <>
@@ -713,27 +697,32 @@ function SongbooksTab({
 
   const setFooterField = (key: keyof FooterFields, checked: boolean) => {
     const footer = { ...songFooter };
-    for (const source of targetsFor("footer"))
+    for (const source of targetsFor())
       footer[source] = { ...fields, [key]: checked };
     onChangeSongFooter(footer);
   };
 
   const setTranslationLabel = (value: string) => {
     const labels = { ...translationLabels };
-    for (const source of targetsFor("label")) labels[source] = value;
+    for (const source of targetsFor()) labels[source] = value;
     onChangeTranslationLabels(labels);
   };
 
   return (
     <div className="space-y-4">
       <div className={CARD}>
-        <label className="block text-xs font-semibold text-text-primary mb-1">
-          {t.settings.songbookPicker}
-        </label>
-        <p className="text-[11px] text-text-muted leading-snug">
-          {anySeparate ? t.settings.songbookPickerHint : t.settings.allShared}
-        </p>
-        {anySeparate && (
+        <Checkbox
+          checked={shared}
+          onChange={setShared}
+          label={t.settings.sharedForAll}
+          hint={t.settings.sharedForAllHint}
+        />
+        {!shared && (
+          <p className="text-[11px] text-text-muted leading-snug mt-2">
+            {t.settings.songbookPickerHint}
+          </p>
+        )}
+        {!shared && (
           <div className="flex flex-wrap items-center gap-1 mt-2">
             {SONG_SCOPES.map((source) => (
               <button
@@ -754,20 +743,18 @@ function SongbooksTab({
 
       <ContentCard
         scope={songbook}
-        targets={targetsFor("output")}
+        targets={targetsFor()}
         outputs={outputs}
         outputConfig={outputConfig}
         onChange={onChangeOutputConfig}
-        title={cardTitle(t.settings.whatGoesOnOutputs, "output")}
-        aside={linkToggle("output")}
+        title={cardTitle(t.settings.whatGoesOnOutputs)}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
         <div className="space-y-4">
           <div className={CARD}>
             <CardTitle
-              title={cardTitle(t.settings.songFooter, "footer")}
-              aside={linkToggle("footer")}
+              title={cardTitle(t.settings.songFooter)}
             />
             <p className="text-[11px] text-text-muted mb-2 leading-snug">
               {t.settings.songFooterHint}
@@ -812,8 +799,7 @@ function SongbooksTab({
         <div className="space-y-4">
           <div className={CARD}>
             <CardTitle
-              title={cardTitle(t.settings.translationLabel, "label")}
-              aside={linkToggle("label")}
+              title={cardTitle(t.settings.translationLabel)}
             />
             <p className="text-[11px] text-text-muted mb-2 leading-snug">
               {t.settings.translationLabelHint}

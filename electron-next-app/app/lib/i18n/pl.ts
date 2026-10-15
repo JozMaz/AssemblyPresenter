@@ -297,6 +297,56 @@ export const pl: Dict = {
     unsupported: "Aktualizacje działają tylko w zainstalowanej aplikacji.",
   },
 
+  shortcuts: {
+    button: "Skróty",
+    title: "Skróty klawiszowe",
+    space: "Spacja",
+    nextPart: "Następna część fragmentu",
+    prevPart: "Poprzednia część",
+    nextSection: "Następny fragment (w kazaniu następny akapit)",
+    prevSection: "Poprzedni fragment (w kazaniu poprzedni akapit)",
+    blackout: "Czarny ekran wł. / wył.",
+    openGuide: "Pokaż ponownie przewodnik",
+    note: "Skróty działają, gdy kursor nie jest w polu tekstowym. W wyszukiwarce Enter przechodzi do następnego wyniku, a Esc ją czyści.",
+  },
+
+  guide: {
+    skip: "Pomiń",
+    back: "Wstecz",
+    next: "Dalej",
+    done: "Zacznij korzystać",
+    welcomeTitle: "Witaj w Assembly Presenter",
+    welcomeText:
+      "Aplikacja wyświetla pieśni, wersety biblijne i kazania na ekranie. Okno ma trzy części, używane od lewej do prawej:",
+    paneLibrary: "Biblioteka",
+    paneLibraryText: "Znajdź pieśń, rozdział Biblii albo kazanie i kliknij.",
+    paneSections: "Fragmenty",
+    paneSectionsText: "Kliknij zwrotkę albo refren, aby pokazać ją na ekranie.",
+    paneOutputs: "Wyjścia",
+    paneOutputsText: "Podgląd dokładnie tego, co pokazuje ekran i stream.",
+    screenTitle: "Ekran albo projektor",
+    screenText:
+      "Wyjście 1 wyświetla się na pełnym ekranie drugiego monitora, telewizora albo projektora. Wybierz go tutaj i włącz; później zmienisz to nad podglądem po prawej.",
+    screenWindowsHint:
+      "Nie widzisz projektora? W Windows naciśnij Win + P, wybierz „Rozszerz” i otwórz listę ponownie.",
+    streamTitle: "Stream (opcjonalnie)",
+    streamText:
+      "Wyjście 2 może wysyłać tekst jako pasek dolny do transmisji na żywo. Pomiń, jeśli nie streamujesz.",
+    streamNone: "Nie streamuję",
+    streamNoneText: "Używane jest tylko Wyjście 1. Wyjście 2 włączysz później w Ustawieniach → Wyjścia.",
+    streamIp: "Program do streamingu przez sieć",
+    streamIpText:
+      "Wyjście 2 działa jako adres internetowy z przezroczystym tłem. Naciśnij Start w jego podglądzie i dodaj adres jako źródło przeglądarki (web) w dowolnym programie do streamingu albo miksowania obrazu, np. vMix albo OBS.",
+    streamHdmi: "Drugi monitor albo mikser wideo (HDMI)",
+    streamHdmiText: "Wyjście 2 wyświetla się na pełnym ekranie innego monitora albo karty przechwytującej.",
+    controlTitle: "Sterowanie slajdami",
+    controlText:
+      "Podczas nabożeństwa wszystkim sterujesz z klawiatury, o ile kursor nie jest w polu tekstowym:",
+    keysSections: "Następna / poprzednia zwrotka albo refren",
+    controlMore:
+      "Wszystkie skróty są pod „Skróty” na górnym pasku. Slajdami może sterować też telefon: Ustawienia → Aplikacja → Sterowanie z telefonu.",
+  },
+
   remote: {
     section: "zwrotka",
     verse: "werset",
@@ -392,7 +442,7 @@ export const pl: Dict = {
     portBusy: (port) =>
       `Port ${port} jest zajęty przez inny program, więc to wyjście się nie uruchomiło. Zamknij ten program (albo drugą kopię Assembly Presenter) i naciśnij Start ponownie — adres się nie zmieni.`,
     stableAddressHint:
-      "Port się nie zmienia. Adres IP może się zmienić po restarcie routera — jeśli vMix działa na tym komputerze, użyj localhost; na innym komputerze spróbuj nazwy komputera (hostname), która się nie zmienia.",
+      "Port się nie zmienia. Adres IP może się zmienić po restarcie routera — jeśli program do streamingu działa na tym komputerze, użyj localhost; na innym komputerze spróbuj nazwy komputera (hostname), która się nie zmienia.",
     browserSourceHint:
       "Dodaj ten adres jako źródło przeglądarki w programie do streamingu. Oba komputery muszą być w tej samej sieci, a zapora musi przepuszczać połączenia przychodzące.",
     dragHint:
@@ -451,24 +501,21 @@ export const pl: Dict = {
     whatGoesOnOutputsHint:
       "Ile tekstu pokazuje każde wyjście i jakie podpisy wyświetla.",
     groupHint:
-      "Całość = cały fragment naraz, Zapisany podział = podział zapisany razem z tekstem, Maks. linii = równy podział na części po najwyżej tyle linii, najkrótsza część na początku.",
+      "Całość = cały fragment naraz, Maks. linii = równy podział na części po najwyżej tyle linii, najkrótsza część na początku, Ręczny podział = podział ustawiony ręcznie w edytorze pieśni.",
     displayInPreview: (group) =>
       `Rozmiar tekstu, położenie i przejście dla: ${group} ustawiasz w podglądzie każdego wyjścia po prawej.`,
     groupWhole: "Całość",
-    groupSaved: "Zapisany",
+    groupSaved: "Ręczny podział",
     groupMaxLines: "Maks. linii",
     oneLanguage: "1 język",
     twoLanguages: "2 języki",
     maxLinesPerLanguageHint:
       "Limit dla 2 języków działa, gdy to wyjście pokazuje drugi język, a fragment go ma. Liczy linie każdego języka, więc 2 oznacza dwie linie i dwie linie tłumaczenia.",
-    songbookPicker: "Śpiewnik",
     songbookPickerHint:
-      "Karty poniżej z odznaczonym „Wspólne dla wszystkich śpiewników” pokazują i zmieniają śpiewnik wybrany tutaj.",
-    allShared:
-      "Każda karta poniżej jest wspólna dla wszystkich śpiewników. Odznacz „Wspólne dla wszystkich śpiewników” na karcie, aby ustawić ją osobno dla każdego śpiewnika.",
-    sharedForAll: "Wspólne dla wszystkich śpiewników",
+      "Wybierz śpiewnik, którego dotyczą ustawienia poniżej.",
+    sharedForAll: "Te same ustawienia dla wszystkich śpiewników",
     sharedForAllHint:
-      "Włączone — zmiana w tej karcie dotyczy wszystkich śpiewników, a włączenie kopiuje wybrany śpiewnik do pozostałych. Wyłączone — dotyczy tylko śpiewnika wybranego u góry.",
+      "Włączone — wszystko poniżej dotyczy wszystkich śpiewników, a włączenie kopiuje wybrany śpiewnik do pozostałych. Wyłączone — każdy śpiewnik ma własne ustawienia.",
 
     chromeSongHeader: "Nazwa fragmentu (lewy górny róg)",
     chromeSongFooter: "Podpis pieśni (na dole)",
@@ -644,16 +691,6 @@ export const pl: Dict = {
     update: "Zapisz zmiany",
     save: "Zapisz",
 
-    slidesInfoBold:
-      "Slajdy są używane tylko przez wyjścia ustawione na „Zapisany” w Ustawieniach → „Co trafia na każde wyjście”.",
-    slidesInfoRest:
-      "Wyjścia ustawione na „Całość” albo „Maks. linii” dzielą tekst same i slajdy pomijają.",
-    keepSplitBefore:
-      "Twój własny podział zostanie zachowany dopiero wtedy, gdy fragment ma znacznik ",
-    keepSplitBold: "zmieniony",
-    keepSplitAfter:
-      " — w przeciwnym razie tekst dzieli się od nowa przy każdym wczytaniu.",
-
     songbook: "Śpiewnik",
     number: "Numer",
     key: "Tonacja",
@@ -678,7 +715,15 @@ export const pl: Dict = {
     dragSectionHint: "Przeciągnij ten pasek, aby przenieść fragment",
     insertSection: "Wstaw fragment w tym miejscu",
 
-    primaryColumn: "Wyjście 1 — cały fragment",
+    textColumn: "Tekst",
+    slideCount: (output, count) =>
+      `${output}: ${count} ${
+        count === 1
+          ? "slajd"
+          : [2, 3, 4].includes(count % 10) && ![12, 13, 14].includes(count % 100)
+            ? "slajdy"
+            : "slajdów"
+      }`,
     lyricsPlaceholder: "Tekst…",
     splitDone: (count) =>
       `Wklejony tekst rozdzielono na ${count} ${
@@ -698,7 +743,13 @@ export const pl: Dict = {
     translationOnlyHint: (label) =>
       `Kursywa i ramka „${label}” na linii rozdzielającej. Zostaw wyłączone, jeśli drugi język też jest śpiewany.`,
 
-    slidesColumn: "Wyjście 2 — slajdy",
+    slidesColumn: "Ręczny podział",
+    manualSplit: "Podziel ręcznie",
+    manualSplitHint:
+      "Sam wybierz, które linie idą razem. Tylko dla wyjść ustawionych na „Ręczny podział” w Ustawieniach.",
+    hideManualSplit: "Ukryj ręczny podział",
+    manualSplitInfo:
+      "Używany tylko przez wyjścia ustawione na „Ręczny podział”. Zmiana slajdu oznacza fragment jako zmieniony i zachowuje Twój podział.",
     editedBadge: "zmieniony",
     regenerateHint: "Odrzuć ręczne zmiany i podziel tekst od nowa",
     regenerate: "Podziel od nowa",

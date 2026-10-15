@@ -289,6 +289,56 @@ export const en = {
     unsupported: "Updates work only in the installed app.",
   },
 
+  shortcuts: {
+    button: "Shortcuts",
+    title: "Keyboard shortcuts",
+    space: "Space",
+    nextPart: "Next part of the section",
+    prevPart: "Previous part",
+    nextSection: "Next section (in a sermon, next paragraph)",
+    prevSection: "Previous section (in a sermon, previous paragraph)",
+    blackout: "Black screen on / off",
+    openGuide: "Show the welcome guide again",
+    note: "Shortcuts work when the cursor is not in a text field. In a search box, Enter jumps to the next match and Esc clears it.",
+  },
+
+  guide: {
+    skip: "Skip",
+    back: "Back",
+    next: "Next",
+    done: "Start using the app",
+    welcomeTitle: "Welcome to Assembly Presenter",
+    welcomeText:
+      "The app shows songs, Bible verses and sermons on a screen. The window has three parts, used left to right:",
+    paneLibrary: "Library",
+    paneLibraryText: "Find a song, a Bible chapter or a sermon and click it.",
+    paneSections: "Sections",
+    paneSectionsText: "Click a verse or a chorus to put it on the screen.",
+    paneOutputs: "Outputs",
+    paneOutputsText: "A preview of exactly what the screen and the stream show.",
+    screenTitle: "Screen or projector",
+    screenText:
+      "Output 1 goes full screen on a second monitor, a TV or a projector. Pick it here and switch it on; you can change it later above the preview on the right.",
+    screenWindowsHint:
+      "Don't see the projector? On Windows press Win + P and choose “Extend”, then open the list again.",
+    streamTitle: "Stream (optional)",
+    streamText:
+      "Output 2 can send the lyrics as a lower third to a live stream. Skip this if you don't stream.",
+    streamNone: "I don't stream",
+    streamNoneText: "Only Output 1 is used. You can turn Output 2 on later in Settings → Outputs.",
+    streamIp: "Streaming software over the network",
+    streamIpText:
+      "Output 2 runs as a web address with a transparent background. Press Start in its preview and add the address as a browser (web) source in any streaming or video mixing program, e.g. vMix or OBS.",
+    streamHdmi: "Another monitor or a video mixer (HDMI)",
+    streamHdmiText: "Output 2 goes full screen on another monitor or a capture card.",
+    controlTitle: "Controlling the slides",
+    controlText:
+      "During the service you can drive everything from the keyboard, as long as the cursor is not in a text field:",
+    keysSections: "Next / previous verse or chorus",
+    controlMore:
+      "All shortcuts are under “Shortcuts” in the top bar. A phone can control the slides too: Settings → App → Phone control.",
+  },
+
   remote: {
     section: "verse",
     verse: "verse",
@@ -382,7 +432,7 @@ export const en = {
     portBusy: (port: string) =>
       `Port ${port} is taken by another program, so this output did not start. Close that program (or another copy of Assembly Presenter) and press Start again — the address stays the same.`,
     stableAddressHint:
-      "The port never changes. The IP address can change when the router restarts — if vMix runs on this computer, use localhost; on another computer, try the hostname, which stays the same.",
+      "The port never changes. The IP address can change when the router restarts — if the streaming program runs on this computer, use localhost; on another computer, try the hostname, which stays the same.",
     browserSourceHint:
       "Add this address as a browser source in your streaming software. Both computers have to be on the same network, and the firewall must allow incoming connections.",
     dragHint:
@@ -440,24 +490,21 @@ export const en = {
     whatGoesOnOutputsHint:
       "How much text each output shows and which captions it prints.",
     groupHint:
-      "Whole = the entire section, Saved = the split stored with the text, Max lines = split evenly into parts of at most N lines, smallest part first.",
+      "Whole = the entire section, Max lines = split evenly into parts of at most N lines, smallest part first, Manual split = the split you set by hand in the song editor.",
     displayInPreview: (group: string) =>
       `Text size, position and fade for ${group} are set in each output's preview on the right.`,
     groupWhole: "Whole",
-    groupSaved: "Saved",
+    groupSaved: "Manual split",
     groupMaxLines: "Max lines",
     oneLanguage: "1 language",
     twoLanguages: "2 languages",
     maxLinesPerLanguageHint:
       "The 2 languages limit is used when this output shows the second language and the section has one. It counts lines of each language, so 2 means two lines plus their two-line translation.",
-    songbookPicker: "Songbook",
     songbookPickerHint:
-      "Cards below with “Shared by every songbook” unticked show and change the songbook picked here.",
-    allShared:
-      "Every card below is shared by all songbooks. Untick “Shared by every songbook” on a card to set that card per songbook.",
-    sharedForAll: "Shared by every songbook",
+      "Pick the songbook the settings below apply to.",
+    sharedForAll: "Same settings for every songbook",
     sharedForAllHint:
-      "On, a change in this card applies to all songbooks — turning it on copies the picked songbook to the others. Off, it applies only to the songbook picked at the top.",
+      "On, everything below applies to all songbooks; turning it on copies the picked songbook to the others. Off, each songbook has its own settings.",
 
     chromeSongHeader: "Section label (top left)",
     chromeSongFooter: "Song caption (bottom)",
@@ -628,14 +675,6 @@ export const en = {
     update: "Update",
     save: "Save",
 
-    slidesInfoBold:
-      "Slides are used only by outputs set to “Saved” in Settings → “What goes on each output”.",
-    slidesInfoRest:
-      "Outputs set to “Whole” or “Max lines” split the text themselves and ignore them.",
-    keepSplitBefore: "Your own split is kept only once a section is marked ",
-    keepSplitBold: "edited",
-    keepSplitAfter: " — otherwise it is split again on every load.",
-
     songbook: "Songbook",
     number: "Number",
     key: "Key",
@@ -660,7 +699,9 @@ export const en = {
     dragSectionHint: "Drag this bar to move the section",
     insertSection: "Insert a section here",
 
-    primaryColumn: "Output 1 — full section",
+    textColumn: "Text",
+    slideCount: (output: string, count: number) =>
+      `${output}: ${count} ${count === 1 ? "slide" : "slides"}`,
     lyricsPlaceholder: "Lyrics…",
     splitDone: (count: number) =>
       `Pasted text was split into ${count} sections by its headings and blank lines.`,
@@ -675,7 +716,13 @@ export const en = {
     translationOnlyHint: (label: string) =>
       `Italics + a „${label}” box on the divider. Leave off when the second language is also sung.`,
 
-    slidesColumn: "Output 2 — slides",
+    slidesColumn: "Manual split",
+    manualSplit: "Split by hand",
+    manualSplitHint:
+      "Choose yourself which lines go together. Only for outputs set to “Manual split” in Settings.",
+    hideManualSplit: "Hide the manual split",
+    manualSplitInfo:
+      "Used only by outputs set to “Manual split”. Editing a slide marks the section as edited and keeps your split.",
     editedBadge: "edited",
     regenerateHint: "Discard manual edits and split again",
     regenerate: "Regenerate",

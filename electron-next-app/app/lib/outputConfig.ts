@@ -1,4 +1,5 @@
 import { LS_KEYS } from "./constants";
+import { returningUser } from "./firstRun";
 import { OUTPUT_IDS, type OutputId } from "./outputs";
 import { DEFAULT_MAX_LINES } from "./slideSplit";
 import type { ApiItem, SongSource } from "./types";
@@ -45,7 +46,9 @@ export const OUTPUT_KEYS: OutputKey[] = OUTPUT_IDS;
 export const MIN_GROUP_LINES = 1;
 export const MAX_GROUP_LINES = 8;
 
-const songPair = (): OutputPair => ({
+export const NEW_USER_LINES = 4;
+
+const songPair = (out2Group: GroupMode): OutputPair => ({
   out1: {
     group: { kind: "section" },
     chrome: {
@@ -57,7 +60,7 @@ const songPair = (): OutputPair => ({
     },
   },
   out2: {
-    group: { kind: "stored" },
+    group: out2Group,
     chrome: {
       header: false,
       sequence: false,
@@ -91,16 +94,24 @@ const readerPair = (header: boolean): OutputPair => ({
   },
 });
 
-export const DEFAULT_OUTPUT_CONFIG: OutputConfig = {
-  newSong: songPair(),
-  newSongPlGb: songPair(),
-  pielgrzym: songPair(),
-  roboczy: songPair(),
-  children: songPair(),
-  custom: songPair(),
+const configWith = (out2Group: GroupMode): OutputConfig => ({
+  newSong: songPair(out2Group),
+  newSongPlGb: songPair(out2Group),
+  pielgrzym: songPair(out2Group),
+  roboczy: songPair(out2Group),
+  children: songPair(out2Group),
+  custom: songPair(out2Group),
   bible: readerPair(true),
   messages: readerPair(false),
-};
+});
+
+const LEGACY_OUTPUT_CONFIG = configWith({ kind: "stored" });
+
+export const DEFAULT_OUTPUT_CONFIG: OutputConfig = configWith({
+  kind: "max",
+  lines: NEW_USER_LINES,
+  twoLanguageLines: NEW_USER_LINES,
+});
 
 export function outputScopeFor(item: ApiItem): OutputScope {
   if (item.isBible) return "bible";
@@ -169,13 +180,16 @@ const LEGACY_OUTPUT_KEYS: Record<OutputKey, string> = {
   out2: "stream",
 };
 
-function normalizeConfig(value: unknown): OutputConfig {
+function normalizeConfig(
+  value: unknown,
+  defaults: OutputConfig,
+): OutputConfig {
   const raw = (value ?? {}) as Partial<
     Record<OutputScope, Record<string, unknown>>
   >;
   const out = {} as OutputConfig;
   for (const scope of OUTPUT_SCOPE_ORDER) {
-    const fallbackPair = DEFAULT_OUTPUT_CONFIG[scope];
+    const fallbackPair = defaults[scope];
     const rawPair = raw[scope] ?? {};
     out[scope] = {} as OutputPair;
     for (const key of OUTPUT_KEYS) {
@@ -200,7 +214,7 @@ function normalizeSettings(
 }
 
 function withStreamSecondary(enabled: boolean): OutputConfig {
-  const config = normalizeConfig(null);
+  const config = normalizeConfig(null, LEGACY_OUTPUT_CONFIG);
   for (const scope of OUTPUT_SCOPE_ORDER) {
     config[scope].out2.chrome.secondary = enabled;
   }
@@ -210,9 +224,9 @@ function withStreamSecondary(enabled: boolean): OutputConfig {
 export function readOutputConfig(raw: string | null): OutputConfig {
   if (raw !== null) {
     try {
-      return normalizeConfig(JSON.parse(raw));
+      return normalizeConfig(JSON.parse(raw), LEGACY_OUTPUT_CONFIG);
     } catch {
-      return normalizeConfig(null);
+      return normalizeConfig(null, LEGACY_OUTPUT_CONFIG);
     }
   }
   try {
@@ -221,5 +235,8 @@ export function readOutputConfig(raw: string | null): OutputConfig {
   } catch {
     /* localStorage unavailable */
   }
-  return normalizeConfig(null);
+  return normalizeConfig(
+    null,
+    returningUser ? LEGACY_OUTPUT_CONFIG : DEFAULT_OUTPUT_CONFIG,
+  );
 }

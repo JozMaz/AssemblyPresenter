@@ -43,7 +43,8 @@ export default function TokenGate({
   };
 
   return (
-    <main className="h-screen w-screen bg-background flex items-center justify-center p-6">
+    <main className="relative h-screen w-screen bg-background flex items-center justify-center p-6">
+      <div className="window-drag absolute inset-x-0 top-0 h-10" aria-hidden />
       <div className="w-full max-w-sm bg-surface border border-border rounded-lg shadow-xl px-6 py-6">
         <div className="flex items-center gap-2.5 mb-1">
           <AppLogo className="w-9 h-9 shrink-0" />

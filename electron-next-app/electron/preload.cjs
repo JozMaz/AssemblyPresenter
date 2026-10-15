@@ -2,6 +2,13 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("api", {
   ping: () => "pong",
+  platform: process.platform,
+  setTitleBarTheme: (theme) => ipcRenderer.send("title-bar-theme", theme),
+  onFullscreen: (cb) => {
+    const listener = (_, value) => cb(value);
+    ipcRenderer.on("fullscreen", listener);
+    return () => ipcRenderer.off("fullscreen", listener);
+  },
   setLanguage: (lang) => ipcRenderer.send("set-language", lang),
   getDisplays: () => ipcRenderer.invoke("get-displays"),
   openHdmi: (displayId) => ipcRenderer.invoke("open-hdmi", displayId),

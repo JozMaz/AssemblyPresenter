@@ -6,6 +6,14 @@ import { MUSICAL_KEYS, formatKey } from "../lib/musicKeys";
 import { deriveSequence, sectionLabel } from "../lib/songSchema";
 import { SONGBOOK_NAMES } from "../lib/songAdapter";
 import { generateSlides, toLines } from "../lib/songSerialize";
+import type { OutputConfig } from "../lib/outputConfig";
+import { sectionSlideCounts } from "../lib/outputPlan";
+import {
+  OUTPUT_IDS,
+  outputName,
+  type OutputId,
+  type OutputsConfig,
+} from "../lib/outputs";
 import { parseSections } from "../lib/sectionParse";
 import { clipboardText } from "../lib/pasteText";
 import { translationLabelFor } from "../lib/language";
@@ -33,6 +41,8 @@ interface SongEditorProps {
   canEditCloud?: boolean;
   lockTargetBook?: boolean;
   isEditing?: boolean;
+  outputConfig: OutputConfig;
+  outputs: OutputsConfig;
   onSave: (state: EditorState) => void | Promise<void>;
   onDelete?: () => void | Promise<void>;
   onCancel: () => void;
@@ -197,6 +207,8 @@ export default function SongEditor({
   canEditCloud = false,
   lockTargetBook,
   isEditing,
+  outputConfig,
+  outputs,
   onSave,
   onDelete,
   onCancel,
@@ -240,6 +252,39 @@ export default function SongEditor({
 
   const withRegeneratedSlides = (s: EditorSection): EditorSection =>
     s.slidesLocked ? s : { ...s, slides: generateSlides(s) };
+
+  const [manualOpen, setManualOpen] = useState<Set<string>>(new Set());
+  const showManual = (section: EditorSection) =>
+    section.slidesLocked || manualOpen.has(section.id);
+  const toggleManual = (id: string, open: boolean) =>
+    setManualOpen((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  const enabledOutputs = OUTPUT_IDS.filter((id) => outputs[id].enabled);
+  const slideCounts = (section: EditorSection) => {
+    const slides = withRegeneratedSlides(section).slides.map((slide) => ({
+      primary: toLines(slide.lines),
+      secondary: section.showAlt ? toLines(slide.altLines) : undefined,
+    }));
+    return sectionSlideCounts(
+      {
+        type: section.type,
+        number: section.number,
+        primary: toLines(section.lines),
+        secondary: section.showAlt ? toLines(section.altLines) : undefined,
+        slideStart: 0,
+        slideCount: slides.length,
+      },
+      slides,
+      outputConfig[targetBook],
+    );
+  };
+  const slideCount = (section: EditorSection, id: OutputId): number =>
+    slideCounts(section)[id];
 
   const inserted = useRef(new Set<string>());
 
@@ -648,29 +693,6 @@ export default function SongEditor({
           </div>
         </div>
 
-        <div className="flex gap-2 items-start bg-primary/10 border border-primary/30 rounded-md px-3 py-2">
-          <Icon
-            name="Info"
-            size={13}
-            className="shrink-0 mt-0.5 text-primary"
-          />
-          <div className="text-[11px] text-text-secondary leading-snug">
-            <p>
-              <span className="font-semibold text-text-primary">
-                {t.editor.slidesInfoBold}
-              </span>{" "}
-              {t.editor.slidesInfoRest}
-            </p>
-            <p>
-              {t.editor.keepSplitBefore}
-              <span className="font-semibold text-amber-600">
-                {t.editor.keepSplitBold}
-              </span>
-              {t.editor.keepSplitAfter}
-            </p>
-          </div>
-        </div>
-
         <div className="bg-surface-secondary border border-border-secondary rounded-md p-2.5 space-y-2">
           <div className="flex gap-2">
             <div className="flex-1 min-w-0">
@@ -877,12 +899,28 @@ export default function SongEditor({
                 )}
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2">
-                <div className="p-2 space-y-1.5 lg:border-r border-border">
+              <div
+                className={`grid grid-cols-1 ${showManual(section) ? "lg:grid-cols-2" : ""}`}
+              >
+                <div
+                  className={`p-2 space-y-1.5 ${showManual(section) ? "lg:border-r border-border" : ""}`}
+                >
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wide">
-                      {t.editor.primaryColumn}
+                      {t.editor.textColumn}
                     </span>
+                    {toLines(section.lines).length > 0 &&
+                      enabledOutputs.map((id) => (
+                        <span
+                          key={id}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-surface-secondary text-text-secondary"
+                        >
+                          {t.editor.slideCount(
+                            outputName(outputs[id], id),
+                            slideCount(section, id),
+                          )}
+                        </span>
+                      ))}
                     <span className="flex-1" />
                     {!section.showAlt &&
                       parseSections(section.lines).length > 1 && (
@@ -897,6 +935,16 @@ export default function SongEditor({
                           {t.editor.splitIntoSections}
                         </button>
                       )}
+                    {!showManual(section) && (
+                      <button
+                        onClick={() => toggleManual(section.id, true)}
+                        title={t.editor.manualSplitHint}
+                        className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold rounded text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary"
+                      >
+                        <Icon name="Scissors" size={11} />
+                        {t.editor.manualSplit}
+                      </button>
+                    )}
                   </div>
                   <AutoTextarea
                     ref={registerLines(section.id)}
@@ -912,8 +960,8 @@ export default function SongEditor({
                     title={t.editor.enterTwiceHint}
                   />
                   {section.showAlt && (
-                    <div className="mt-2 ml-3 pl-2 space-y-1.5 border-l-2 border-sky-500/60">
-                      <div className="text-[10px] font-semibold text-sky-500 uppercase tracking-wide">
+                    <div className="mt-2 ml-3 pl-2 space-y-1.5 border-l-2 border-primary-light/60">
+                      <div className="text-[10px] font-semibold text-primary-light uppercase tracking-wide">
                         {section.isTranslation
                           ? secondaryLabel
                           : t.editor.secondLanguage}
@@ -939,88 +987,102 @@ export default function SongEditor({
                   )}
                 </div>
 
-                <div className="p-2 space-y-1.5 bg-surface-secondary/30">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wide">
-                      {t.editor.slidesColumn}
-                    </span>
-                    {section.slidesLocked && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 font-semibold">
-                        {t.editor.editedBadge}
+                {showManual(section) && (
+                  <div className="p-2 space-y-1.5 bg-surface-secondary/30">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wide">
+                        {t.editor.slidesColumn}
                       </span>
-                    )}
-                    <div className="flex-1" />
-                    {section.slidesLocked && (
-                      <button
-                        onClick={() => regenerateSlides(section.id)}
-                        className="text-[10px] px-1.5 py-0.5 rounded border border-border text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
-                        title={t.editor.regenerateHint}
-                      >
-                        {t.editor.regenerate}
-                      </button>
-                    )}
-                    <button
-                      onClick={() => addSlide(section.id)}
-                      className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
-                      title={t.editor.addSlide}
-                    >
-                      <Icon name="Plus" size={12} />
-                    </button>
-                  </div>
-
-                  {section.slides.length === 0 && (
-                    <p className="text-[11px] text-text-muted py-1">
-                      {t.editor.slidesHint}
-                    </p>
-                  )}
-
-                  {section.slides.map((slide, si) => (
-                    <div
-                      key={slide.id}
-                      className="border border-border rounded bg-surface hover:border-border-secondary transition-colors"
-                    >
-                      <div className="flex items-center gap-1.5 px-1.5 py-0.5 border-b border-border">
-                        <span className="text-[10px] font-bold text-text-muted">
-                          {si + 1}
+                      {section.slidesLocked && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 font-semibold">
+                          {t.editor.editedBadge}
                         </span>
-                        <div className="flex-1" />
+                      )}
+                      <div className="flex-1" />
+                      {section.slidesLocked && (
                         <button
-                          onClick={() => removeSlide(section.id, slide.id)}
-                          className="w-4.5 h-4.5 flex items-center justify-center rounded text-text-muted hover:bg-danger hover:text-white transition-colors"
-                          title={t.editor.removeSlide}
+                          onClick={() => regenerateSlides(section.id)}
+                          className="text-[10px] px-1.5 py-0.5 rounded border border-border text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
+                          title={t.editor.regenerateHint}
                         >
-                          <Icon name="X" size={10} />
+                          {t.editor.regenerate}
                         </button>
-                      </div>
-                      <div className="p-1.5 space-y-1">
-                        <AutoTextarea
-                          value={slide.lines}
-                          onChange={(e) =>
-                            patchSlide(section.id, slide.id, {
-                              lines: e.target.value,
-                            })
-                          }
-                          minRows={2}
-                          className={areaClass}
-                        />
-                        {section.showAlt && (
-                          <div className="ml-2 pl-1.5 border-l-2 border-sky-500/60">
-                            <AutoTextarea
-                              value={slide.altLines}
-                              onChange={(e) =>
-                                patchSlide(section.id, slide.id, {
-                                  altLines: e.target.value,
-                                })
-                              }
-                              minRows={2}
-                              className={`${areaClass} text-text-secondary! ${section.isTranslation ? "italic" : ""}`}
-                            />
-                          </div>
-                        )}
-                      </div>
+                      )}
+                      <button
+                        onClick={() => addSlide(section.id)}
+                        className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
+                        title={t.editor.addSlide}
+                      >
+                        <Icon name="Plus" size={12} />
+                      </button>
+                      {!section.slidesLocked && (
+                        <button
+                          onClick={() => toggleManual(section.id, false)}
+                          className="w-5 h-5 flex items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
+                          title={t.editor.hideManualSplit}
+                        >
+                          <Icon name="X" size={12} />
+                        </button>
+                      )}
                     </div>
-                  ))}
-                </div>
+                    <p className="text-[10px] text-text-muted leading-snug">
+                      {t.editor.manualSplitInfo}
+                    </p>
+
+                    {section.slides.length === 0 && (
+                      <p className="text-[11px] text-text-muted py-1">
+                        {t.editor.slidesHint}
+                      </p>
+                    )}
+
+                    {section.slides.map((slide, si) => (
+                      <div
+                        key={slide.id}
+                        className="border border-border rounded bg-surface hover:border-border-secondary transition-colors"
+                      >
+                        <div className="flex items-center gap-1.5 px-1.5 py-0.5 border-b border-border">
+                          <span className="text-[10px] font-bold text-text-muted">
+                            {si + 1}
+                          </span>
+                          <div className="flex-1" />
+                          <button
+                            onClick={() => removeSlide(section.id, slide.id)}
+                            className="w-4.5 h-4.5 flex items-center justify-center rounded text-text-muted hover:bg-danger hover:text-white transition-colors"
+                            title={t.editor.removeSlide}
+                          >
+                            <Icon name="X" size={10} />
+                          </button>
+                        </div>
+                        <div className="p-1.5 space-y-1">
+                          <AutoTextarea
+                            value={slide.lines}
+                            onChange={(e) =>
+                              patchSlide(section.id, slide.id, {
+                                lines: e.target.value,
+                              })
+                            }
+                            minRows={2}
+                            className={areaClass}
+                          />
+                          {section.showAlt && (
+                            <div className="ml-2 pl-1.5 border-l-2 border-primary-light/60">
+                              <AutoTextarea
+                                value={slide.altLines}
+                                onChange={(e) =>
+                                  patchSlide(section.id, slide.id, {
+                                    altLines: e.target.value,
+                                  })
+                                }
+                                minRows={2}
+                                className={`${areaClass} text-text-secondary! ${section.isTranslation ? "italic" : ""}`}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>

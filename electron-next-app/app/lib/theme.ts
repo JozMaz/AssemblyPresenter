@@ -18,7 +18,9 @@ export function resolveTheme(pref: ThemePref): "dark" | "light" {
 }
 
 export function applyTheme(pref: ThemePref) {
-  document.documentElement.dataset.theme = resolveTheme(pref);
+  const theme = resolveTheme(pref);
+  document.documentElement.dataset.theme = theme;
+  window.api?.setTitleBarTheme?.(theme);
 }
 
 export function setThemePref(pref: ThemePref) {
@@ -35,4 +37,4 @@ export function watchSystemTheme(): () => void {
   return () => mq.removeEventListener("change", onChange);
 }
 
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var r=t==="light"?"light":t==="system"?(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):"dark";document.documentElement.dataset.theme=r;}catch(e){document.documentElement.dataset.theme="dark";}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");var r=t==="light"?"light":t==="system"?(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):"dark";document.documentElement.dataset.theme=r;if(window.api&&window.api.setTitleBarTheme)window.api.setTitleBarTheme(r);document.documentElement.dataset.platform=(window.api&&window.api.platform)||"web";}catch(e){document.documentElement.dataset.theme="dark";}})();`;

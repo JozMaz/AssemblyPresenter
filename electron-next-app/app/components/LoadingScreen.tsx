@@ -25,6 +25,7 @@ export default function LoadingScreen({
         leaving ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
+      <div className="window-drag absolute inset-x-0 top-0 h-10" aria-hidden />
       <div className="splash-halo" aria-hidden />
 
       <div className="relative flex flex-col items-center px-8">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../lib/i18n/context";
 import { useLibraryState, type LibraryTab } from "../lib/libraryState";
 import Icon, { type IconName } from "./Icon";
@@ -64,25 +64,65 @@ export default function Library({
     if (activeTab && activeTab !== tab) setTab(activeTab);
   }, [activeTab, tab, setTab]);
 
+  const barRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  const labelKey = tabs.map((entry) => entry.label).join("|");
+
+  useEffect(() => {
+    const bar = barRef.current;
+    const measure = measureRef.current;
+    if (!bar || !measure) return;
+    const update = () => setCompact(measure.scrollWidth > bar.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [labelKey]);
+
   if (tabs.length === 0) return null;
+
+  const tabClass =
+    "flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-semibold";
 
   return (
     <div className="h-full flex flex-col bg-surface overflow-hidden">
-      <div className="shrink-0 flex border-b border-border bg-surface">
-        {tabs.map((entry) => (
-          <button
-            key={entry.key}
-            onClick={() => setTab(entry.key)}
-            className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold transition-colors ${
-              activeTab === entry.key
-                ? "bg-surface text-primary border-b-2 border-primary"
-                : "text-text-secondary hover:bg-surface-hover"
-            }`}
-          >
-            <Icon name={entry.icon} size={13} className="shrink-0" />
-            {entry.label}
-          </button>
-        ))}
+      <div
+        ref={barRef}
+        className="relative shrink-0 flex border-b border-border bg-surface"
+      >
+        <div
+          ref={measureRef}
+          aria-hidden
+          className="absolute invisible pointer-events-none flex whitespace-nowrap"
+        >
+          {tabs.map((entry) => (
+            <span key={entry.key} className={tabClass}>
+              <Icon name={entry.icon} size={13} className="shrink-0" />
+              {entry.label}
+            </span>
+          ))}
+        </div>
+        {tabs.map((entry) => {
+          const active = activeTab === entry.key;
+          return (
+            <button
+              key={entry.key}
+              onClick={() => setTab(entry.key)}
+              title={entry.label}
+              className={`flex-1 ${tabClass} transition-colors ${
+                active
+                  ? "min-w-fit bg-surface text-primary border-b-2 border-primary"
+                  : "min-w-0 text-text-secondary hover:bg-surface-hover"
+              }`}
+            >
+              <Icon name={entry.icon} size={13} className="shrink-0" />
+              {(active || !compact) && (
+                <span className="truncate">{entry.label}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1 min-h-0">

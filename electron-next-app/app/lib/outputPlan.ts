@@ -5,6 +5,7 @@ import {
   outputScopeFor,
   type GroupMode,
   type OutputConfig,
+  type OutputPair,
 } from "./outputConfig";
 import type { ApiItem, Section, SlideText } from "./types";
 
@@ -130,6 +131,41 @@ function materialize(
   return blocks;
 }
 
+function sectionCuts(song: ApiItem, section: Section, pair: OutputPair) {
+  const hasSecondary = (section.secondary?.length ?? 0) > 0;
+  const out1Group = groupForSection(pair.out1, hasSecondary);
+  const out2Group = groupForSection(pair.out2, hasSecondary);
+  const out1Own = cutsFor(song, section, out1Group);
+  const out2Own = cutsFor(song, section, out2Group);
+  const out1IsOuter = out1Own.length <= out2Own.length;
+  const outerCuts = out1IsOuter ? out1Own : out2Own;
+  const innerCuts = nestedCuts(
+    outerCuts,
+    song,
+    section,
+    out1IsOuter ? out2Group : out1Group,
+  );
+  return { out1Group, out2Group, out1IsOuter, outerCuts, innerCuts };
+}
+
+export function sectionSlideCounts(
+  section: Section,
+  slides: SlideText[],
+  pair: OutputPair,
+): { out1: number; out2: number } {
+  const song = { slides } as ApiItem;
+  const { out1IsOuter, outerCuts, innerCuts } = sectionCuts(
+    song,
+    { ...section, slideStart: 0, slideCount: slides.length },
+    pair,
+  );
+  const outer = outerCuts.length - 1;
+  const inner = innerCuts.length - 1;
+  return out1IsOuter
+    ? { out1: outer, out2: inner }
+    : { out1: inner, out2: outer };
+}
+
 export function buildPlan(song: ApiItem, config: OutputConfig): SongPlan {
   const scope = outputScopeFor(song);
   const pair = config[scope] ?? DEFAULT_OUTPUT_CONFIG[scope];
@@ -139,20 +175,8 @@ export function buildPlan(song: ApiItem, config: OutputConfig): SongPlan {
   const sectionCount: number[] = [];
 
   song.sections.forEach((section, sectionIndex) => {
-    const hasSecondary = (section.secondary?.length ?? 0) > 0;
-    const out1Group = groupForSection(pair.out1, hasSecondary);
-    const out2Group = groupForSection(pair.out2, hasSecondary);
-    const out1Own = cutsFor(song, section, out1Group);
-    const out2Own = cutsFor(song, section, out2Group);
-    const out1IsOuter = out1Own.length <= out2Own.length;
-
-    const outerCuts = out1IsOuter ? out1Own : out2Own;
-    const innerCuts = nestedCuts(
-      outerCuts,
-      song,
-      section,
-      out1IsOuter ? out2Group : out1Group,
-    );
+    const { out1Group, out2Group, out1IsOuter, outerCuts, innerCuts } =
+      sectionCuts(song, section, pair);
 
     const out1Blocks = materialize(
       song,

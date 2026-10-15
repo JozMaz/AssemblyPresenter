@@ -41,6 +41,7 @@ export const LS_KEYS = {
   bibleParallelPair: "app:bibleParallelPair",
   contentSelection: "app:contentSelection",
   identity: "app:identity",
+  guideDone: "app:guideDone",
   seenCatalog: "app:seenCatalog",
   searchExact: "app:searchExact",
   outputs: "app:outputs:v1",
