@@ -289,7 +289,7 @@ export const pl: Dict = {
     checking: "Sprawdzanie…",
     latest: "Masz najnowszą wersję.",
     downloading: (version, percent) =>
-      `Pobieranie wersji ${version}… ${percent} %`,
+      `Pobieranie wersji ${version}… ${percent}\u00A0%`,
     ready: (version) => `Wersja ${version} jest gotowa do instalacji.`,
     install: (version) => `Uruchom ponownie i zaktualizuj do ${version}`,
     installHint: "Zamyka aplikację, instaluje nową wersję i otwiera ją ponownie",

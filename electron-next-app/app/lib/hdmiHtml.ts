@@ -229,3 +229,10 @@ export function buildOutputHtml({
   const html = header + body + footer;
   return lower ? `<div class="out2">${html}</div>` : html;
 }
+
+export function withFitPeers(html: string, peers: string[]): string {
+  if (!html || peers.length < 2) return html;
+  return `${html}<template class="fit-peers">${peers
+    .map((peer) => `<div>${peer}</div>`)
+    .join("")}</template>`;
+}

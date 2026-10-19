@@ -320,14 +320,15 @@ function convertSong(song, book, report, idmap) {
       });
     }
   }
-  const splitFn = bilingual ? splitLinesBilingual : splitLinesMono;
 
   const primarySections = [];
   const secondarySections = [];
 
   liveRows.forEach((r, i) => {
     const order = i + 1;
-    const slides = splitFn(r.primary);
+    const slides = r.secondary
+      ? splitLinesBilingual(r.primary)
+      : splitLinesMono(r.primary);
     const altSlides = r.secondary
       ? alignSecondary(r.secondary, slides.length)
       : [];

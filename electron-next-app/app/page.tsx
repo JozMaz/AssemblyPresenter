@@ -43,8 +43,10 @@ import {
   DEFAULT_SEQUENCE_MARKS,
   buildOutputHtml,
   readSequenceMarks,
+  withFitPeers,
   type SequenceMarks,
 } from "./lib/hdmiHtml";
+import { planFor } from "./lib/outputPlan";
 import {
   DEFAULT_OUTPUT_CONFIG,
   outputSettingsFor,
@@ -310,10 +312,8 @@ function HomeContent({
       className:
         index === -1
           ? "hidden"
-          : `w-full max-w-[64vh] ${
-              paired
-                ? "@min-[620px]:w-[calc(50%-0.25rem)] @min-[620px]:max-w-[42.6vh]"
-                : ""
+          : `w-full max-w-[calc((100cqh-92px)*16/9)] ${
+              paired ? "@min-[620px]:w-[calc(50%-0.25rem)]" : ""
             }`,
       style: { order: index === -1 ? OUTPUT_IDS.length : index },
     };
@@ -1137,20 +1137,38 @@ function HomeContent({
     : "";
 
   const outputHtml = useMemo(() => {
-    const build = (id: OutputId) =>
-      player.liveSong
-        ? buildOutputHtml({
-            song: player.liveSong,
-            text: id === "out1" ? player.out1Text : player.out2Text,
-            sectionLabel,
-            chrome: outputSettingsFor(player.liveSong, id, outputConfig).chrome,
-            mode: outputs[id].mode,
-            footerConfig: songFooter,
-            translationLabel: liveTranslationLabel,
-            progress: player.liveProgress,
-            sequenceMarks,
-          })
-        : "";
+    const song = player.liveSong;
+    const build = (id: OutputId) => {
+      if (!song) return "";
+      const settings = outputSettingsFor(song, id, outputConfig);
+      const base = {
+        song,
+        sectionLabel,
+        chrome: settings.chrome,
+        mode: outputs[id].mode,
+        footerConfig: songFooter,
+        translationLabel: liveTranslationLabel,
+      };
+      const html = buildOutputHtml({
+        ...base,
+        text: id === "out1" ? player.out1Text : player.out2Text,
+        progress: player.liveProgress,
+        sequenceMarks,
+      });
+      const evenSongSize =
+        settings.group.kind === "section" &&
+        outputs[id].mode !== "lowerThirds" &&
+        !song.isBible &&
+        !song.isMessage;
+      if (!evenSongSize) return html;
+      const peers = new Set(
+        planFor(song, outputConfig).steps.map((step) =>
+          buildOutputHtml({ ...base, text: step[id] }),
+        ),
+      );
+      peers.delete("");
+      return withFitPeers(html, [...peers]);
+    };
     return { out1: build("out1"), out2: build("out2") };
   }, [
     player.liveSong,
@@ -1673,7 +1691,10 @@ function HomeContent({
                   ))}
                 </div>
               </div>
-              <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 flex">
+              <div
+                className="flex-1 min-h-0 overflow-y-auto px-2 py-2 flex"
+                style={{ containerType: "size" }}
+              >
                 <div className="@container m-auto w-full flex flex-wrap justify-center items-start gap-2">
                   {OUTPUT_IDS.map((id) => (
                     <div key={id} {...previewSlot(id)}>

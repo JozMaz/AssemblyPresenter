@@ -50,60 +50,8 @@ interface SongEditorProps {
 
 const NEW_SECTION_TYPE: SectionType = "verse";
 
-const shiftCollisions = (
-  rest: EditorSection[],
-  type: SectionType,
-  taken: number,
-): EditorSection[] => {
-  let last = taken;
-  let shifting = true;
-  return rest.map((s) => {
-    if (!shifting || s.type !== type) return s;
-    if (s.number !== last) {
-      shifting = false;
-      return s;
-    }
-    last = s.number + 1;
-    return { ...s, number: last };
-  });
-};
-
-const unshiftCollisions = (
-  rest: EditorSection[],
-  type: SectionType,
-  freed: number,
-): EditorSection[] => {
-  let last = freed;
-  let shifting = true;
-  return rest.map((s) => {
-    if (!shifting || s.type !== type) return s;
-    if (s.number !== last + 1) {
-      shifting = false;
-      return s;
-    }
-    last = s.number;
-    return { ...s, number: s.number - 1 };
-  });
-};
-
-const dropEmptySections = (
-  list: EditorSection[],
-  inserted: Set<string>,
-): EditorSection[] => {
-  let out = list;
-  for (let i = out.length - 1; i >= 0; i--) {
-    const section = out[i];
-    if (toLines(section.lines).length > 0) continue;
-    const rest = out.slice(i + 1);
-    out = [
-      ...out.slice(0, i),
-      ...(inserted.has(section.id)
-        ? unshiftCollisions(rest, section.type, section.number)
-        : rest),
-    ];
-  }
-  return out;
-};
+const dropEmptySections = (list: EditorSection[]): EditorSection[] =>
+  list.filter((section) => toLines(section.lines).length > 0);
 
 const createEmptySection = (): EditorSection => ({
   id: crypto.randomUUID(),
@@ -286,8 +234,6 @@ export default function SongEditor({
   const slideCount = (section: EditorSection, id: OutputId): number =>
     slideCounts(section)[id];
 
-  const inserted = useRef(new Set<string>());
-
   const patchSection = (id: string, patch: Partial<EditorSection>) =>
     setSections((prev) =>
       prev.map((s) =>
@@ -297,18 +243,18 @@ export default function SongEditor({
 
   const addSection = (at?: number): string => {
     const id = crypto.randomUUID();
-    inserted.current.add(id);
     setSections((prev) => {
       const index = at ?? prev.length;
-      const head = prev.slice(0, index);
+      const numbersOf = (list: EditorSection[]) =>
+        list.filter((s) => s.type === NEW_SECTION_TYPE).map((s) => s.number);
+      const before = numbersOf(prev.slice(0, index));
+      const after = numbersOf(prev.slice(index));
       const number =
-        head.filter((s) => s.type === NEW_SECTION_TYPE).length + 1;
+        after.length === 0
+          ? Math.max(0, ...before) + 1
+          : (before[before.length - 1] ?? 1);
       const section = { ...createEmptySection(), id, number };
-      return [
-        ...head,
-        section,
-        ...shiftCollisions(prev.slice(index), NEW_SECTION_TYPE, number),
-      ];
+      return [...prev.slice(0, index), section, ...prev.slice(index)];
     });
     return id;
   };
@@ -453,15 +399,7 @@ export default function SongEditor({
     setSections((prev) => {
       const index = prev.findIndex((s) => s.id === id);
       if (index === -1) return prev;
-      const gone = prev[index];
-      const rest = prev.slice(index + 1);
-      const undo =
-        inserted.current.has(gone.id) && toLines(gone.lines).length === 0;
-      inserted.current.delete(gone.id);
-      return [
-        ...prev.slice(0, index),
-        ...(undo ? unshiftCollisions(rest, gone.type, gone.number) : rest),
-      ];
+      return [...prev.slice(0, index), ...prev.slice(index + 1)];
     });
 
   useEffect(() => {
@@ -639,7 +577,7 @@ export default function SongEditor({
       songName,
       songNumber,
       key: musicKey || null,
-      sections: dropEmptySections(sections, inserted.current).map(
+      sections: dropEmptySections(sections).map(
         withRegeneratedSlides,
       ),
       targetBook,

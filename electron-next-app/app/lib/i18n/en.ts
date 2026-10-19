@@ -281,7 +281,7 @@ export const en = {
     checking: "Checking…",
     latest: "You have the latest version.",
     downloading: (version: string, percent: number) =>
-      `Downloading version ${version}… ${percent} %`,
+      `Downloading version ${version}… ${percent}\u00A0%`,
     ready: (version: string) => `Version ${version} is ready to install.`,
     install: (version: string) => `Restart and update to ${version}`,
     installHint: "Closes the app, installs the new version and opens it again",

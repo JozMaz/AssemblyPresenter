@@ -49,29 +49,31 @@ export default function SongListRow({
       }`}
     >
       <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-        <div className="flex items-center gap-3 min-w-0">
-          {showId && item.number !== null && (
-            <span className="text-xs font-semibold text-primary shrink-0">
-              {item.number}.
+        <div className="flex items-center gap-3 min-w-0 overflow-hidden">
+          <span className="shrink-0 max-w-full min-w-0 flex items-center gap-3">
+            {showId && item.number !== null && (
+              <span className="text-xs font-semibold text-primary shrink-0">
+                {item.number}.
+              </span>
+            )}
+            <span className="min-w-0 text-xs text-text-secondary truncate">
+              {titleHl ? (
+                <HighlightedText result={titleHl} fallback={item.title} />
+              ) : (
+                item.title
+              )}
             </span>
-          )}
-          <span className="text-xs text-text-secondary truncate">
-            {titleHl ? (
-              <HighlightedText result={titleHl} fallback={item.title} />
-            ) : (
-              item.title
+            {musicKey && (
+              <span
+                title={t.songRow.musicKey}
+                className="shrink-0 text-xs font-semibold text-primary"
+              >
+                {musicKey}
+              </span>
             )}
           </span>
-          {musicKey && (
-            <span
-              title={t.songRow.musicKey}
-              className="shrink-0 text-xs font-semibold text-primary"
-            >
-              {musicKey}
-            </span>
-          )}
           {bookLabel && (
-            <span className="text-[9px] text-text-muted shrink-0 ml-auto">
+            <span className="min-w-0 ml-auto text-[9px] text-text-muted truncate">
               {bookLabel}
             </span>
           )}

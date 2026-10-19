@@ -166,10 +166,25 @@ export default function SongbooksTree({
     if (collapsedList.length > 0) setCollapsedList([]);
   }
 
+  const { ref: listRef, onScroll: onListScroll } = useRememberedScroll<HTMLDivElement>(
+    "songbooks",
+    visibleBooks.length > 0,
+  );
+
   const isBookOpen = (key: SongBookKey) =>
     isSearching ? !collapsedInSearch.has(key) : openBook === key;
 
-  const toggleBook = (key: SongBookKey) => {
+  const toggleBook = (key: SongBookKey, header: HTMLElement) => {
+    const list = listRef.current;
+    if (isBookOpen(key) && list) {
+      const book = header.parentElement;
+      requestAnimationFrame(() => {
+        if (!book) return;
+        const above =
+          book.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        if (above < 0) list.scrollTop += above;
+      });
+    }
     if (isSearching) {
       setCollapsedList(
         collapsedInSearch.has(key)
@@ -180,11 +195,6 @@ export default function SongbooksTree({
     }
     setOpenBook(openBook === key ? null : key);
   };
-
-  const { ref: listRef, onScroll: onListScroll } = useRememberedScroll<HTMLDivElement>(
-    "songbooks",
-    visibleBooks.length > 0,
-  );
 
   return (
     <div className="h-full flex flex-col bg-surface overflow-hidden">
@@ -223,7 +233,7 @@ export default function SongbooksTree({
       <div
         ref={listRef}
         onScroll={onListScroll}
-        className="flex-1 overflow-y-auto px-2 pt-2 pb-2 mt-1"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-2 pt-2 pb-2 mt-1"
       >
         <div>
           {visibleBooks.length === 0 && (
@@ -238,18 +248,22 @@ export default function SongbooksTree({
             return (
               <div key={book.key} className="mb-1">
                 <button
-                  onClick={() => toggleBook(book.key)}
+                  onClick={(e) => toggleBook(book.key, e.currentTarget)}
                   className={`w-full flex items-center gap-2 px-2 py-1 rounded transition-colors text-left ${
                     isOpen
-                      ? "text-primary hover:bg-surface-hover"
+                      ? "sticky -top-2 z-10 bg-surface text-primary hover:bg-surface-hover"
                       : "text-text-primary hover:bg-surface-hover"
                   }`}
                 >
                   <Icon
                     name={isOpen ? "ChevronDown" : "ChevronRight"}
                     size={12}
+                    className="shrink-0"
                   />
-                  <span className="text-xs font-semibold">
+                  <span
+                    title={book.label}
+                    className="min-w-0 truncate text-xs font-semibold"
+                  >
                     {book.label} ({book.items.length})
                   </span>
                 </button>

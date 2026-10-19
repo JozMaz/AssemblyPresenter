@@ -1,4 +1,5 @@
-export const DEFAULT_MAX_LINES = 3;
+export const DEFAULT_MAX_LINES = 4;
+export const TWO_LANGUAGE_MAX_LINES = 2;
 
 export function evenSplit(lines: string[], parts: number): string[][] {
   if (parts <= 1) return [lines];
@@ -7,7 +8,7 @@ export function evenSplit(lines: string[], parts: number): string[][] {
   const out: string[][] = [];
   let start = 0;
   for (let i = 0; i < parts; i++) {
-    const size = base + (i >= parts - remainder ? 1 : 0);
+    const size = base + (i < remainder ? 1 : 0);
     out.push(lines.slice(start, start + size));
     start += size;
   }
@@ -19,6 +20,9 @@ export function partsForMax(lineCount: number, maxLines: number): number {
   return Math.max(1, Math.ceil(lineCount / Math.max(1, maxLines)));
 }
 
-export function splitLines(lines: string[]): string[][] {
-  return evenSplit(lines, partsForMax(lines.length, DEFAULT_MAX_LINES));
+export function splitLines(
+  lines: string[],
+  maxLines: number = DEFAULT_MAX_LINES,
+): string[][] {
+  return evenSplit(lines, partsForMax(lines.length, maxLines));
 }

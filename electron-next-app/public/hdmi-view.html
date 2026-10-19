@@ -458,10 +458,44 @@
           return;
         }
         const cap = Math.min(...valid) / MIN_RATIO;
+        const peers = scope.querySelector(":scope > template.fit-peers");
+        const ceilings = peers ? peerCeilings(peers.innerHTML) : [];
         els.forEach((el, i) => {
           if (sizes[i] === null) return;
-          el.style.fontSize = Math.min(sizes[i], cap) + "px";
+          el.style.fontSize =
+            Math.min(sizes[i], cap, ceilings[i] ?? Infinity) + "px";
         });
+      }
+
+      const ceilingCache = new Map();
+      let probe = null;
+
+      function peerCeilings(peersHtml) {
+        const cached = ceilingCache.get(peersHtml);
+        if (cached) return cached;
+        if (!probe) {
+          probe = document.createElement("div");
+          probe.className = "layer";
+          probe.style.visibility = "hidden";
+          probe.setAttribute("aria-hidden", "true");
+          document.getElementById("content").appendChild(probe);
+        }
+        const parsed = document.createElement("template");
+        parsed.innerHTML = peersHtml;
+        const ceilings = [];
+        Array.from(parsed.content.children).forEach((peer) => {
+          probe.innerHTML = peer.innerHTML;
+          fitSongText(probe);
+          probe
+            .querySelectorAll(".text-fit:not(.text-flow)")
+            .forEach((el, i) => {
+              const size = parseFloat(el.style.fontSize);
+              if (size > 0) ceilings[i] = Math.min(ceilings[i] ?? size, size);
+            });
+        });
+        probe.innerHTML = "";
+        ceilingCache.set(peersHtml, ceilings);
+        return ceilings;
       }
 
       function capDividerLabel(scope) {
@@ -632,11 +666,13 @@
         if (next === textScales[name]) return;
         textScales[name] = next;
         setVar(name, next);
+        ceilingCache.clear();
         fitContent(currentLayer());
       }
 
       function applyConfig(config) {
         if (!config) return;
+        ceilingCache.clear();
         if (
           typeof config.boxed === "boolean" &&
           !document.documentElement.classList.contains("overlay")
@@ -789,6 +825,7 @@
       }
 
       function remeasure() {
+        ceilingCache.clear();
         layers.forEach((l) => fitContent(l));
         withoutBoxMorph(() => updateBoxBounds(currentLayer()));
       }

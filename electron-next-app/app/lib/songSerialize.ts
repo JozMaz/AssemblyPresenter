@@ -6,7 +6,12 @@ import type {
   SongEntry,
 } from "./types";
 import { deriveSequence } from "./songSchema";
-import { splitLines, evenSplit } from "./slideSplit";
+import {
+  DEFAULT_MAX_LINES,
+  TWO_LANGUAGE_MAX_LINES,
+  evenSplit,
+  splitLines,
+} from "./slideSplit";
 import { splitTextLines } from "./textUtils";
 
 export interface BuildSongArgs {
@@ -26,8 +31,11 @@ export function generateSlides(
   const lines = toLines(section.lines);
   if (lines.length === 0) return [];
 
-  const parts = splitLines(lines);
   const alt = section.showAlt ? toLines(section.altLines) : [];
+  const parts = splitLines(
+    lines,
+    alt.length ? TWO_LANGUAGE_MAX_LINES : DEFAULT_MAX_LINES,
+  );
   const altParts = alt.length ? evenSplit(alt, parts.length) : [];
 
   return parts.map((part, i) => ({

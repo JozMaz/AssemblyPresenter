@@ -50,8 +50,12 @@ export default function LoadingScreen({
             )}
           </div>
           <div className="mt-2.5 flex items-baseline justify-between gap-4 text-[11px] text-indigo-100/50">
-            <span className="truncate">{message ?? t.boot.starting}</span>
-            {!indeterminate && <span className="tabular-nums">{pct} %</span>}
+            <span className="min-w-0 truncate">{message ?? t.boot.starting}</span>
+            {!indeterminate && (
+              <span className="shrink-0 whitespace-nowrap tabular-nums">
+                {`${pct}\u00A0%`}
+              </span>
+            )}
           </div>
         </div>
       </div>

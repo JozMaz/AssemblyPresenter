@@ -56,7 +56,7 @@ function splitCuts(from: number, to: number, maxLines: number): number[] {
   const cuts: number[] = [];
   let at = from;
   for (let i = 0; i < parts - 1; i++) {
-    at += base + (i >= parts - remainder ? 1 : 0);
+    at += base + (i < remainder ? 1 : 0);
     cuts.push(at);
   }
   return cuts;

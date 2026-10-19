@@ -77,7 +77,7 @@ export default function SelectedPanel({
           <h2 className="text-xs font-semibold text-text-primary mb-1">
             {t.selectedPanel.mySongsCount(customSongs.length)}
           </h2>
-          <div className="space-y-0.5 max-h-50 overflow-y-auto">
+          <div className="space-y-0.5 max-h-50 overflow-y-auto overflow-x-hidden">
             {customSongs.map((item) => (
               <SongListRow
                 key={`custom-${item.id}`}
@@ -113,7 +113,7 @@ export default function SelectedPanel({
             )}
           </div>
 
-          <div className="flex-1 min-h-0 overflow-auto px-1.5 pb-1.5">
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1.5 pb-1.5">
             <div className="space-y-0.5">
               {entries.map((entry) => {
                 const { main, sub, musicKey } = entryTitle(entry);
@@ -166,20 +166,22 @@ export default function SelectedPanel({
                       size={11}
                       className="shrink-0 text-text-muted"
                     />
-                    <span className="flex-1 min-w-0 flex items-baseline gap-1.5">
-                      <span className="text-xs font-semibold text-primary truncate">
-                        {main}
-                      </span>
-                      {musicKey && (
-                        <span
-                          title={t.songRow.musicKey}
-                          className="shrink-0 text-xs font-semibold text-primary"
-                        >
-                          {musicKey}
+                    <span className="flex-1 min-w-0 overflow-hidden flex items-baseline gap-1.5">
+                      <span className="shrink-0 max-w-full min-w-0 flex items-baseline gap-1.5">
+                        <span className="min-w-0 text-xs font-semibold text-primary truncate">
+                          {main}
                         </span>
-                      )}
+                        {musicKey && (
+                          <span
+                            title={t.songRow.musicKey}
+                            className="shrink-0 text-xs font-semibold text-primary"
+                          >
+                            {musicKey}
+                          </span>
+                        )}
+                      </span>
                       {sub && (
-                        <span className="text-[10px] text-text-muted truncate shrink-0 max-w-24">
+                        <span className="min-w-0 text-[10px] text-text-muted truncate">
                           {sub}
                         </span>
                       )}
