@@ -162,7 +162,11 @@ export default function SelectedPanel({
                       className="shrink-0 text-text-muted cursor-grab"
                     />
                     <Icon
-                      name={KIND_ICON[entry.kind]}
+                      name={
+                        entry.kind === "own" && entry.text
+                          ? "Type"
+                          : KIND_ICON[entry.kind]
+                      }
                       size={11}
                       className="shrink-0 text-text-muted"
                     />

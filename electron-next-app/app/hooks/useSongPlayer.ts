@@ -66,6 +66,8 @@ export function sectionLabelFor(
     return dateKey ? `${title} - ${dateKey}` : title;
   }
 
+  if (song.isText) return song.title;
+
   const section = song.sections[step.sectionIndex];
   return section ? sectionLabel(section.type, section.number, typeLabels) : "";
 }

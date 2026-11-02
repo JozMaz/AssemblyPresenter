@@ -336,3 +336,32 @@ body {
 [data-platform="linux"] .title-bar {
   padding-right: 146px;
 }
+
+.rich-text {
+  overflow-wrap: break-word;
+}
+
+.rich-text b {
+  font-weight: 700;
+}
+
+.rich-text ul,
+.rich-text ol {
+  padding-left: 1.4em;
+}
+
+.rich-text ul {
+  list-style: disc;
+}
+
+.rich-text ol {
+  list-style: decimal;
+}
+
+.rich-text[data-empty="true"]::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  inset-inline: 0;
+  color: var(--text-muted);
+  pointer-events: none;
+}

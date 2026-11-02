@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { buildSearchIndex, normalizeSearch } from "../lib/textUtils";
 import { scoreMatch } from "../lib/searchScore";
 import { highlightSnippet } from "../lib/searchHighlight";
@@ -10,11 +10,17 @@ import { useI18n } from "../lib/i18n/context";
 import { useLibraryState } from "../lib/libraryState";
 import { useRememberedScroll } from "../hooks/useRememberedScroll";
 import { messageDateYear } from "../lib/messageIndex";
-import { ownEntryKey, ownPreview, type OwnItem } from "../lib/ownItems";
+import {
+  ownEntryKey,
+  ownPreview,
+  ownSearchText,
+  type OwnItem,
+  type OwnKind,
+} from "../lib/ownItems";
 import ConfirmDialog from "./ConfirmDialog";
 import ExactSearchToggle from "./ExactSearchToggle";
 import HighlightedText from "./HighlightedText";
-import Icon from "./Icon";
+import Icon, { type IconName } from "./Icon";
 
 const inputClass =
   "w-full px-2 py-1 pr-7 text-xs border border-border-secondary rounded hover:border-primary/60 transition-colors focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted";
@@ -27,7 +33,7 @@ interface OwnBrowserProps {
   onPlay: (item: OwnItem) => void;
   onSelect: (item: OwnItem) => void;
   onEdit: (item: OwnItem) => void;
-  onCreate: () => void;
+  onCreate: (kind: OwnKind) => void;
   onDelete: (item: OwnItem) => void;
   onDeleteAll: () => void;
   onReorder: (fromId: string, toId: string) => void;
@@ -54,6 +60,29 @@ export default function OwnBrowser({
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const newRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!newOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!newRef.current?.contains(e.target as Node)) setNewOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setNewOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [newOpen]);
+
+  const kinds: { kind: OwnKind; icon: IconName; label: string }[] = [
+    { kind: "excerpt", icon: "Mic", label: t.own.kindExcerpt },
+    { kind: "text", icon: "Type", label: t.own.kindText },
+  ];
 
   const endDrag = () => {
     setDragId(null);
@@ -71,14 +100,7 @@ export default function OwnBrowser({
       .map((item) => ({
         item,
         score: scoreMatch(
-          buildSearchIndex(
-            [
-              item.title,
-              item.date,
-              item.location,
-              ...item.paragraphs.map((p) => p.text),
-            ].join(" "),
-          ),
+          buildSearchIndex(ownSearchText(item)),
           tokens,
           exact,
         ),
@@ -87,6 +109,11 @@ export default function OwnBrowser({
       .sort((a, b) => b.score - a.score)
       .map((r) => r.item);
   }, [items, tokens, exact]);
+
+  const previews = useMemo(
+    () => new Map(items.map((item) => [item.id, ownPreview(item)])),
+    [items],
+  );
 
   const canReorder = tokens.length === 0 && items.length > 1;
 
@@ -132,13 +159,36 @@ export default function OwnBrowser({
           )}
         </div>
         <ExactSearchToggle exact={exact} onChange={setExact} />
-        <button
-          onClick={onCreate}
-          className="shrink-0 flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded bg-primary text-white transition-colors hover:bg-primary-hover"
-        >
-          <Icon name="Plus" size={12} />
-          {t.own.newItem}
-        </button>
+        <div ref={newRef} className="relative shrink-0">
+          <button
+            onClick={() => setNewOpen((open) => !open)}
+            aria-expanded={newOpen}
+            className="flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded bg-primary text-white transition-colors hover:bg-primary-hover"
+          >
+            <Icon name="Plus" size={12} />
+            {t.own.newItem}
+            <Icon name={newOpen ? "ChevronUp" : "ChevronDown"} size={11} />
+          </button>
+          {newOpen && (
+            <div className="absolute top-full right-0 mt-1 z-40 min-w-full bg-surface border border-border-secondary rounded-md shadow-xl overflow-hidden">
+              {kinds.map(({ kind, icon, label }) => (
+                <button
+                  key={kind}
+                  onClick={() => {
+                    setNewOpen(false);
+                    onCreate(kind);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 text-left whitespace-nowrap transition-colors hover:bg-surface-hover"
+                >
+                  <Icon name={icon} size={13} className="shrink-0 text-primary" />
+                  <span className="text-xs font-semibold text-text-primary">
+                    {label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="shrink-0 flex items-center justify-between gap-2 px-2 pt-1 text-[10px] text-text-muted">
@@ -176,16 +226,19 @@ export default function OwnBrowser({
         )}
         {rows.map((item) => {
           const isSelected = selectedKeys.has(ownEntryKey(item.id));
-          const title = item.title.trim() || t.own.untitled;
-          const caption = [title, item.date.trim()].filter(Boolean).join(" · ");
-          const preview = ownPreview(item);
-          const label = preview.text || title;
-          const date = item.date.trim();
-          const subline = preview.text
-            ? [title, date ? messageDateYear(date) || date : ""]
-                .filter(Boolean)
-                .join(" · ")
-            : "";
+          const isText = item.kind === "text";
+          const preview = previews.get(item.id) ?? ownPreview(item);
+          const title = item.title.trim() || (isText && preview.text) || t.own.untitled;
+          const date = isText ? "" : item.date.trim();
+          const caption = [title, date].filter(Boolean).join(" · ");
+          const label = isText ? title : preview.text || title;
+          const subline = isText
+            ? t.own.slideCount(item.slides.length)
+            : preview.text
+              ? [title, date ? messageDateYear(date) || date : ""]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "";
           return (
             <div
               key={item.id}
@@ -228,6 +281,13 @@ export default function OwnBrowser({
               )}
               <div className="flex flex-col flex-1 min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
+                  {isText && (
+                    <Icon
+                      name="Type"
+                      size={12}
+                      className="shrink-0 text-primary"
+                    />
+                  )}
                   {preview.number !== null && (
                     <span className="text-xs font-semibold text-primary shrink-0">
                       {preview.number}.

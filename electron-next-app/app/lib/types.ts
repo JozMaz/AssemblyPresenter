@@ -293,6 +293,10 @@ export interface OwnMeta {
   id: string;
 }
 
+export interface TextMeta {
+  fontSize: number;
+}
+
 export interface SlideText {
   primary: string[];
   secondary?: string[];
@@ -336,6 +340,8 @@ export interface ApiItem {
   bibleMeta?: BibleMeta;
   isMessage?: boolean;
   messageMeta?: MessageMeta;
+  isText?: boolean;
+  textMeta?: TextMeta;
   ownMeta?: OwnMeta;
 }
 

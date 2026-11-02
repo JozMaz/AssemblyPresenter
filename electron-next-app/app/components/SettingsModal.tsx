@@ -623,6 +623,8 @@ function ContentCard({
 }
 
 function SongbooksTab({
+  songbook,
+  onChangeSongbook,
   outputs,
   outputConfig,
   onChangeOutputConfig,
@@ -635,6 +637,8 @@ function SongbooksTab({
   sequenceMarks,
   onChangeSequenceMarks,
 }: {
+  songbook: SongSource;
+  onChangeSongbook: (songbook: SongSource) => void;
   outputs: OutputsConfig;
   outputConfig: OutputConfig;
   onChangeOutputConfig: (config: OutputConfig) => void;
@@ -650,7 +654,6 @@ function SongbooksTab({
   const { t } = useI18n();
   const FOOTER_FIELDS = footerFields(t);
   const SONGBOOK_LABELS = footerSourceLabels(t);
-  const [songbook, setSongbook] = useState<SongSource>(SONG_SCOPES[0]);
   const [linkPrefs, setLinkPrefs] = usePersistedState<LinkPrefs>(
     LS_KEYS.songbooksLinked,
     { output: null, footer: null, label: null },
@@ -727,7 +730,7 @@ function SongbooksTab({
             {SONG_SCOPES.map((source) => (
               <button
                 key={source}
-                onClick={() => setSongbook(source)}
+                onClick={() => onChangeSongbook(source)}
                 className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
                   songbook === source
                     ? "bg-primary border-primary text-white hover:bg-primary-hover"
@@ -894,6 +897,7 @@ export default function SettingsModal({
   const THEME_OPTIONS = themeOptions(t);
   const TABS = settingsTabs(t);
   const [tab, setTab] = useState<SettingsTab>("outputs");
+  const [songbook, setSongbook] = useState<SongSource>(SONG_SCOPES[0]);
   const [token, setToken] = useState("");
   const [savedToken, setSavedToken] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -1146,6 +1150,8 @@ export default function SettingsModal({
 
           {tab === "songbooks" && (
             <SongbooksTab
+              songbook={songbook}
+              onChangeSongbook={setSongbook}
               outputs={outputs}
               outputConfig={outputConfig}
               onChangeOutputConfig={onChangeOutputConfig}

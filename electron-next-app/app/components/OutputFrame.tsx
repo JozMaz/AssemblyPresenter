@@ -18,6 +18,7 @@ interface OutputFrameProps {
   bibleScale?: number;
   messageScale?: number;
   tightLabels?: boolean;
+  onFit?: (ratio: number) => void;
 }
 
 const CHECKER =
@@ -35,6 +36,7 @@ export default function OutputFrame({
   bibleScale,
   messageScale,
   tightLabels,
+  onFit,
 }: OutputFrameProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -95,13 +97,18 @@ export default function OutputFrame({
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.source !== frameRef.current?.contentWindow) return;
-      if ((e.data as { type?: string } | null)?.type !== "view-ready") return;
+      const data = e.data as { type?: string; ratio?: unknown } | null;
+      if (data?.type === "view-fit") {
+        if (typeof data.ratio === "number") onFit?.(data.ratio);
+        return;
+      }
+      if (data?.type !== "view-ready") return;
       setReady(true);
       pushAll();
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [pushAll]);
+  }, [pushAll, onFit]);
 
   useEffect(() => {
     if (ready) push({ type: "view-config", config });

@@ -176,10 +176,20 @@ export const pl: Dict = {
   own: {
     tab: "Własne",
     newItem: "Nowy",
-    searchPlaceholder: "Szukaj w urywkach",
+    searchPlaceholder: "Szukaj w urywkach i tekstach",
     clearSearch: "Wyczyść wyszukiwanie",
-    empty: "Nic tu jeszcze nie ma. Kliknij Nowy, aby dodać urywek kazania.",
-    count: (n) => `Urywki kazań: ${n}`,
+    empty: "Nic tu jeszcze nie ma. Kliknij Nowy, aby dodać urywek kazania albo tekst.",
+    count: (n) => `Pozycje: ${n}`,
+    kindExcerpt: "Urywek kazania",
+    kindText: "Tekst",
+    slideCount: (n) =>
+      `${n} ${
+        n === 1
+          ? "slajd"
+          : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)
+            ? "slajdy"
+            : "slajdów"
+      }`,
     countOf: (n, total) => `${n} z ${total}`,
     untitled: "Bez tytułu",
     edit: "Edytuj",
@@ -208,13 +218,46 @@ export const pl: Dict = {
         ? `Paragraf ${pnum} kazania — ${parts} części, wybierz jedną albo całość`
         : `Paragraf ${pnum} kazania — kliknij, aby użyć`,
     wholeParagraph: "Cały paragraf",
-    deleteOne: "Usuń ten urywek",
+    deleteOne: "Usuń tę pozycję",
     deleteAll: "Usuń wszystko",
-    deleteAllHint: "Usuń wszystkie urywki",
-    confirmDeleteAllTitle: "Usunąć wszystkie urywki?",
+    deleteAllHint: "Usuń wszystkie urywki i teksty",
+    confirmDeleteAllTitle: "Usunąć wszystko z Własnych?",
     confirmDeleteAllMessage: (count) =>
-      `Wszystkie urywki (${count}) zostaną usunięte z tego urządzenia i z listy wybranych. Nie da się tego cofnąć.`,
+      `Wszystkie pozycje (${count}) zostaną usunięte z tego urządzenia i z listy wybranych. Nie da się tego cofnąć.`,
     storedLocally: "Urywki są zapisane tylko na tym urządzeniu.",
+  },
+
+  ownText: {
+    newTitle: "Nowy tekst",
+    editTitle: "Edycja tekstu",
+    titleLabel: "Nazwa",
+    titlePlaceholder: "Widoczna tylko w bibliotece",
+    fontSize: "Rozmiar czcionki",
+    smaller: "Mniejsza",
+    larger: "Większa",
+    bold: "Pogrubienie (Ctrl+B)",
+    italic: "Kursywa (Ctrl+I)",
+    underline: "Podkreślenie (Ctrl+U)",
+    strike: "Przekreślenie",
+    bullets: "Lista punktowana",
+    numbers: "Lista numerowana",
+    alignLeft: "Do lewej",
+    alignCenter: "Do środka",
+    alignRight: "Do prawej",
+    clearFormat: "Wyczyść formatowanie",
+    split: "Podziel tutaj",
+    splitHint: "Zacznij nowy slajd w miejscu kursora (Ctrl+Enter)",
+    slide: (n) => `Slajd ${n}`,
+    mergeUp: "Połącz ze slajdem powyżej",
+    removeSlide: "Usuń slajd",
+    addSlide: "Dodaj slajd",
+    textPlaceholder: "Wpisz albo wklej tekst…",
+    previewOf: (n, total) => `Slajd ${n} z ${total}`,
+    shrunk: (shown) => `Nie mieści się, zmniejszono do ${shown}`,
+    deleteBold: "Usuń ten tekst.",
+    confirmDeleteTitle: "Usunąć tekst?",
+    confirmDeleteMessage: (title) =>
+      `„${title}” zostanie usunięty z tego urządzenia. Nie da się tego cofnąć.`,
   },
 
   messagesBrowser: {
@@ -351,6 +394,7 @@ export const pl: Dict = {
     section: "zwrotka",
     verse: "werset",
     paragraph: "akapit",
+    slide: "slajd",
     title: "Sterowanie z telefonu",
     hint: "Otwórz ten adres na telefonie w tej samej sieci. Przesuwa wyjścia dokładnie tak samo jak klawiatura.",
     waiting: "Nic nie jest otwarte — wybierz coś w bibliotece na komputerze.",

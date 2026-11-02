@@ -37,6 +37,7 @@ export interface SelectedOwn extends SelectedBase {
   ownId: string;
   title: string;
   sub: string;
+  text?: boolean;
 }
 
 export type SelectedEntry =
@@ -79,6 +80,7 @@ export function entryFor(
       sub: [item.messageMeta?.dateKey, item.messageMeta?.location]
         .filter(Boolean)
         .join(" · "),
+      ...(item.isText ? { text: true } : {}),
     };
   }
   if (item.isMessage) {

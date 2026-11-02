@@ -115,7 +115,7 @@ export const DEFAULT_OUTPUT_CONFIG: OutputConfig = configWith({
 
 export function outputScopeFor(item: ApiItem): OutputScope {
   if (item.isBible) return "bible";
-  if (item.isMessage) return "messages";
+  if (item.isMessage || item.isText) return "messages";
   return item.source;
 }
 

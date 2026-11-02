@@ -167,6 +167,11 @@ function buildBody(
   return html;
 }
 
+export const buildRichTextHtml = (html: string, fontSize: number): string =>
+  html
+    ? `<div class="text-block"><div class="text-rich" style="--rich-size: ${fontSize}">${html}</div></div>`
+    : "";
+
 const isEmpty = (t: SlideText) =>
   t.primary.length === 0 && (t.secondary?.length ?? 0) === 0;
 
@@ -193,6 +198,10 @@ export function buildOutputHtml({
       chrome.swapLabels ? reference : bibleName,
       { bible: true },
     );
+  }
+
+  if (song.isText && song.textMeta) {
+    return buildRichTextHtml(text.primary.join(""), song.textMeta.fontSize);
   }
 
   if (song.isMessage && song.messageMeta) {

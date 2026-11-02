@@ -13,7 +13,7 @@ import {
   newParagraph,
   parseNumberedParagraphs,
   toProse,
-  type OwnItem,
+  type OwnExcerpt,
   type OwnParagraph,
 } from "../lib/ownItems";
 import { clipboardText } from "../lib/pasteText";
@@ -78,9 +78,9 @@ function ChunkPicker({
 }
 
 interface OwnEditorProps {
-  initial: OwnItem;
+  initial: OwnExcerpt;
   isEditing: boolean;
-  onSave: (item: OwnItem) => void;
+  onSave: (item: OwnExcerpt) => void;
   onDelete?: () => void;
   onCancel: () => void;
 }
@@ -93,7 +93,7 @@ export default function OwnEditor({
   onCancel,
 }: OwnEditorProps) {
   const { t } = useI18n();
-  const [item, setItem] = useState<OwnItem>(initial);
+  const [item, setItem] = useState<OwnExcerpt>(initial);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [catalog, setCatalog] = useState<MessageCatalogRow[]>([]);
   const [query, setQuery] = useState("");
@@ -148,7 +148,7 @@ export default function OwnEditor({
 
   const showSuggestions = suggestOpen && suggestions.length > 0;
 
-  const patch = (changes: Partial<OwnItem>) =>
+  const patch = (changes: Partial<OwnExcerpt>) =>
     setItem((prev) => ({ ...prev, ...changes }));
 
   const patchParagraph = (id: string, changes: Partial<OwnParagraph>) =>

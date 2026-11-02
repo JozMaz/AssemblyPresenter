@@ -67,9 +67,10 @@ export function sharedProfileKey(
 export function displayGroupFor(item: {
   isBible?: boolean;
   isMessage?: boolean;
+  isText?: boolean;
 }): DisplayGroup {
   if (item.isBible) return "bible";
-  if (item.isMessage) return "messages";
+  if (item.isMessage || item.isText) return "messages";
   return "songs";
 }
 

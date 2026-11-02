@@ -7,6 +7,7 @@ import type { OutputConfig } from "../lib/outputConfig";
 import { planFor } from "../lib/outputPlan";
 import { displayGroupFor } from "../lib/outputProfiles";
 import { browse, search, type LibrarySource } from "../lib/remoteLibrary";
+import { richTextLines } from "../lib/richText";
 import type {
   RemoteAsk,
   RemoteCommand,
@@ -14,6 +15,8 @@ import type {
 } from "../lib/remoteTypes";
 import type { BibleChapterRef } from "../lib/selection";
 import type { ApiItem } from "../lib/types";
+import type { SongPlan } from "../lib/outputPlan";
+import type { SectionTypeLabels } from "../lib/songSchema";
 import { sectionLabelFor } from "./useSongPlayer";
 
 interface Player {
@@ -47,6 +50,17 @@ interface Options {
   ) => void;
 }
 
+const stepLabel = (
+  item: ApiItem,
+  plan: SongPlan,
+  index: number,
+  slide: string,
+  types: SectionTypeLabels,
+): string =>
+  item.isText
+    ? `${slide} ${(plan.steps[index]?.sectionIndex ?? index) + 1}`
+    : sectionLabelFor(item, plan, index, types);
+
 const coarseMove = (player: Player, dir: "next" | "prev") => {
   if (player.currentSong?.isMessage) player.navigateParagraph(dir);
   else player.navigateSection(dir);
@@ -69,12 +83,14 @@ export function useRemoteControl({
     if (!song) return [];
     const plan = planFor(song, config);
     return plan.steps.map((step, index) => ({
-      label: sectionLabelFor(song, plan, index, t.sectionTypes),
-      lines: step.preview.primary,
+      label: stepLabel(song, plan, index, t.remote.slide, t.sectionTypes),
+      lines: song.isText
+        ? richTextLines(step.preview.primary.join(""))
+        : step.preview.primary,
       sectionIndex: step.sectionIndex,
       sectionStart: plan.sectionStart[step.sectionIndex] === index,
     }));
-  }, [song, config, t.sectionTypes]);
+  }, [song, config, t.remote.slide, t.sectionTypes]);
 
   const state = useMemo<RemoteState>(() => {
     const plan = planFor(song, config);
@@ -84,7 +100,13 @@ export function useRemoteControl({
     const neighbour = (offset: number) => {
       if (!song || current < 0 || count === 0) return "";
       const index = (current + offset + count) % count;
-      return sectionLabelFor(song, plan, plan.sectionStart[index], t.sectionTypes);
+      return stepLabel(
+        song,
+        plan,
+        plan.sectionStart[index],
+        t.remote.slide,
+        t.sectionTypes,
+      );
     };
     return {
       lang,
@@ -95,7 +117,9 @@ export function useRemoteControl({
         ? t.remote.paragraph
         : song?.isBible
           ? t.remote.verse
-          : t.remote.section,
+          : song?.isText
+            ? t.remote.slide
+            : t.remote.section,
       stepIndex,
       position: player.positionText,
       live: player.liveStepIndex >= 0,

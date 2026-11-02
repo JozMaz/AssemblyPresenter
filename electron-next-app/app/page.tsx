@@ -61,7 +61,11 @@ import {
   type OutputId,
   type OutputsConfig,
 } from "./lib/outputs";
-import { displayGroupFor, migrateProfiles } from "./lib/outputProfiles";
+import {
+  displayGroupFor,
+  migrateProfiles,
+  type DisplayGroup,
+} from "./lib/outputProfiles";
 import { buildSongFromEditor, songToEditorSections } from "./lib/songSerialize";
 import { toApiItem, SONGBOOK_NAMES } from "./lib/songAdapter";
 import { splitVerseIntoParts } from "./lib/bibleSlides";
@@ -121,6 +125,7 @@ import ParallelBibleList, {
 import SettingsModal from "./components/SettingsModal";
 import OwnBrowser from "./components/OwnBrowser";
 import OwnEditor from "./components/OwnEditor";
+import OwnTextEditor from "./components/OwnTextEditor";
 import {
   moveOwnItem,
   newOwnItem,
@@ -128,8 +133,10 @@ import {
   ownItemToApiItem,
   readOwnItems,
   type OwnItem,
+  type OwnKind,
 } from "./lib/ownItems";
 import SongChunks from "./components/SongChunks";
+import TextSlides from "./components/TextSlides";
 import SongEditor, {
   type EditorState,
   type TargetBook,
@@ -678,7 +685,7 @@ function HomeContent({
     setOwnEditor({ item, isNew });
   };
 
-  const createOwn = () => openOwnEditor(newOwnItem(), true);
+  const createOwn = (kind: OwnKind) => openOwnEditor(newOwnItem(kind), true);
 
   const saveOwn = (item: OwnItem) => {
     const exists = ownItems.some((own) => own.id === item.id);
@@ -1128,7 +1135,11 @@ function HomeContent({
     void restoreOpenedForTab();
   }, [libraryTab]);
 
-  const liveGroup = displayGroupFor(player.liveSong ?? {});
+  const [heldGroup, setHeldGroup] = useState<DisplayGroup>("songs");
+  const liveGroup = player.liveSong
+    ? displayGroupFor(player.liveSong)
+    : heldGroup;
+  if (liveGroup !== heldGroup) setHeldGroup(liveGroup);
 
   const liveTranslationLabel = player.liveSong
     ? player.liveSong.customTranslationLabel ||
@@ -1159,7 +1170,8 @@ function HomeContent({
         settings.group.kind === "section" &&
         outputs[id].mode !== "lowerThirds" &&
         !song.isBible &&
-        !song.isMessage;
+        !song.isMessage &&
+        !song.isText;
       if (!evenSongSize) return html;
       const peers = new Set(
         planFor(song, outputConfig).steps.map((step) =>
@@ -1494,7 +1506,20 @@ function HomeContent({
             preferredSize={mainSizes ? undefined : "32%"}
           >
             <div className="h-full flex flex-col bg-surface overflow-hidden">
-              {ownEditor ? (
+              {ownEditor?.item.kind === "text" ? (
+                <OwnTextEditor
+                  key={ownEditor.item.id}
+                  initial={ownEditor.item}
+                  isEditing={!ownEditor.isNew}
+                  onSave={saveOwn}
+                  onDelete={
+                    ownEditor.isNew
+                      ? undefined
+                      : () => deleteOwn(ownEditor.item.id)
+                  }
+                  onCancel={() => setOwnEditor(null)}
+                />
+              ) : ownEditor?.item.kind === "excerpt" ? (
                 <OwnEditor
                   key={ownEditor.item.id}
                   initial={ownEditor.item}
@@ -1527,9 +1552,20 @@ function HomeContent({
                     onRestoreSelection={player.restoreSelection}
                     canRestoreSelection={player.canRestore}
                   />
-                  {player.currentSong &&
-                  !player.currentSong.isBible &&
-                  !player.currentSong.isMessage ? (
+                  {player.currentSong?.isText ? (
+                    <TextSlides
+                      currentSong={player.currentSong}
+                      plan={player.plan}
+                      activeStepIndex={player.stepIndex}
+                      liveStepIndex={player.liveStepIndex}
+                      onGoToStep={(idx) => {
+                        player.goToStep(idx);
+                        setBlackoutActive(false);
+                      }}
+                    />
+                  ) : player.currentSong &&
+                    !player.currentSong.isBible &&
+                    !player.currentSong.isMessage ? (
                     <SongChunks
                       currentSong={player.currentSong}
                       plan={player.plan}
@@ -1642,7 +1678,8 @@ function HomeContent({
                   onStartNewSong={
                     editorMode ||
                     player.currentSong?.isBible ||
-                    player.currentSong?.isMessage
+                    player.currentSong?.isMessage ||
+                    player.currentSong?.isText
                       ? undefined
                       : openEditorForNew
                   }
