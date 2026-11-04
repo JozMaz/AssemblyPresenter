@@ -363,4 +363,5 @@ export interface SectionListItem {
   previewPrimary2: string;
   previewSecondary: string;
   fullText: string;
+  copyText: string;
 }

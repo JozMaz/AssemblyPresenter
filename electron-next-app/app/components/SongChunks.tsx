@@ -90,6 +90,13 @@ export default function SongChunks({
                     <button
                       key={stepIdx}
                       ref={isActive ? activeRef : null}
+                      data-copy-text={
+                        isActive
+                          ? [...slide.primary, ...(slide.secondary ?? [])].join(
+                              "\n",
+                            )
+                          : undefined
+                      }
                       onClick={() => onGoToStep(stepIdx)}
                       className={`w-full text-left rounded border px-2 py-1.5 transition-colors ${
                         isLive

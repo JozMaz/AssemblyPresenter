@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { SongPlan } from "../lib/outputPlan";
 import type { ApiItem } from "../lib/types";
 import { revealInList } from "../lib/listReveal";
+import { richTextLines } from "../lib/richText";
 
 interface TextSlidesProps {
   currentSong: ApiItem;
@@ -49,6 +50,11 @@ export default function TextSlides({
             <button
               key={idx}
               ref={isLive || isPreselected ? activeRef : null}
+              data-copy-text={
+                isLive || isPreselected
+                  ? richTextLines(step.preview.primary.join("")).join("\n")
+                  : undefined
+              }
               onClick={() => onGoToStep(idx)}
               className={`w-full flex items-start gap-2 text-left rounded-md border px-2 py-1.5 transition-colors ${
                 isLive

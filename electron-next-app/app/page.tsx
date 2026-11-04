@@ -135,12 +135,19 @@ import {
   type OwnItem,
   type OwnKind,
 } from "./lib/ownItems";
+import { copyActiveRow } from "./lib/copyActiveRow";
 import SongChunks from "./components/SongChunks";
 import TextSlides from "./components/TextSlides";
 import SongEditor, {
   type EditorState,
   type TargetBook,
 } from "./components/SongEditor";
+
+const isCopyKey = (e: KeyboardEvent) =>
+  (e.ctrlKey || e.metaKey) &&
+  !e.altKey &&
+  !e.shiftKey &&
+  e.key.toLowerCase() === "c";
 
 const TRANSPORT_KEYS = new Set([
   " ",
@@ -1346,13 +1353,18 @@ function HomeContent({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       if (target?.isContentEditable) return;
       if (document.querySelector("[data-modal]")) return;
+
+      if (isCopyKey(e)) {
+        if (copyActiveRow(target)) e.preventDefault();
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") return;
 
       e.preventDefault();

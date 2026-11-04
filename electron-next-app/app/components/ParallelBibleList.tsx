@@ -90,6 +90,7 @@ export default function ParallelBibleList({
                 live.sectionIndex === index;
               const isPreselected =
                 isCurrent && index === activeSectionIndex && !isLive;
+              const isActive = isCurrent && (isLive || isPreselected);
               if (!section) {
                 return (
                   <span
@@ -108,7 +109,10 @@ export default function ParallelBibleList({
                   className={c > 0 ? "border-l border-border pl-2" : ""}
                 >
                   <button
-                    ref={isCurrent && (isLive || isPreselected) ? activeRef : null}
+                    ref={isActive ? activeRef : null}
+                    data-copy-text={
+                      isActive ? section.primary.join("\n") : undefined
+                    }
                     onClick={() => onPick(column.key, index!)}
                     className={`w-full text-left px-2 py-1 rounded border text-xs whitespace-pre-wrap transition-colors ${
                       isLive

@@ -299,6 +299,7 @@ export default function SectionsList({
                     )}
                     <button
                       ref={isActive ? activeRef : null}
+                      data-copy-text={isActive ? section.copyText : undefined}
                       onClick={() => onGoToSection(idx)}
                       className={`w-full text-left rounded border transition-colors flex items-start ${
                         currentSong.isBible
