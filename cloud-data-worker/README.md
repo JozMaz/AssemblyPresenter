@@ -158,9 +158,9 @@ song entry, and re-reads the manifest afterwards to confirm the songs are untouc
 Songs are edited in the app; uploading them from here needs `--include-songs`.
 
 Bibles are plain JSON (`Testaments → Books → Chapters → Verses {ID, Text}`).
-`node ../electron-next-app/scripts/convert-bibles.mjs [--kjv eng-kjv2006_vpl.txt]`
-rewrites `api/Bibles/*.json` into that shape and builds the KJV from eBible.org's
-VPL file.
+`node ../electron-next-app/scripts/convert-bibles.mjs [--kjv eng-kjv2006_vpl.txt] [--rohacek SlovakianBible.xml]`
+rewrites `api/Bibles/*.json` into that shape, builds the KJV from eBible.org's
+VPL file and the Slovak Roháček from the Beblia Holy-Bible-XML-Format repo.
 
 The manifest gets a new `version` (timestamp). Electron apps detect it via the manifest poll and offer "Update available".
 

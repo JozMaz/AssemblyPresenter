@@ -483,12 +483,14 @@ const BIBLE_BUNDLE_PATHS = {
   warszawska: path.join(API_BASE, "Bibles", "Biblia Warszawska.json"),
   gdanska: path.join(API_BASE, "Bibles", "Uwspółcześniona Biblia Gdańska.json"),
   kjv: path.join(API_BASE, "Bibles", "King James Version.json"),
+  rohacek: path.join(API_BASE, "Bibles", "Rohackov preklad.json"),
 };
 
 const BIBLE_CACHE_KEYS = {
   warszawska: "data/bibles/Biblia Warszawska.json",
   gdanska: "data/bibles/Uwspółcześniona Biblia Gdańska.json",
   kjv: "data/bibles/King James Version.json",
+  rohacek: "data/bibles/Rohackov preklad.json",
 };
 
 

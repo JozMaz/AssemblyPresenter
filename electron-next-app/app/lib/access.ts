@@ -42,6 +42,7 @@ export const BIBLE_CACHE_KEYS: Record<string, string> = {
   warszawska: "data/bibles/Biblia Warszawska.json",
   gdanska: "data/bibles/Uwspółcześniona Biblia Gdańska.json",
   kjv: "data/bibles/King James Version.json",
+  rohacek: "data/bibles/Rohackov preklad.json",
 };
 
 export const SONGBOOK_CACHE_KEYS: Record<SongBookKey, string> = {

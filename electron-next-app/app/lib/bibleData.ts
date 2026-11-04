@@ -1,9 +1,10 @@
-export type BibleKey = "warszawska" | "gdanska" | "kjv";
+export type BibleKey = "warszawska" | "gdanska" | "kjv" | "rohacek";
 
 export const BIBLE_LABELS: Record<BibleKey, string> = {
   warszawska: "Biblia Warszawska",
   gdanska: "Uwspółcześniona Biblia Gdańska",
   kjv: "King James Version",
+  rohacek: "Roháčkov preklad",
 };
 
 export const BIBLE_KEYS = Object.keys(BIBLE_LABELS) as BibleKey[];
@@ -133,8 +134,24 @@ const ENGLISH_BOOK_NAMES: string[] = [
   "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation",
 ];
 
+const SLOVAK_BOOK_NAMES: string[] = [
+  "Genezis", "Exodus", "Levitikus", "Numeri", "Deuteronómium", "Jozue",
+  "Sudcov", "Rút", "1. Samuelova", "2. Samuelova", "1. Kráľov", "2. Kráľov",
+  "1. Kroník", "2. Kroník", "Ezdráš", "Nehemiáš", "Ester", "Jób",
+  "Žalmy", "Príslovia", "Kazateľ", "Pieseň piesní", "Izaiáš",
+  "Jeremiáš", "Náreky", "Ezechiel", "Daniel", "Ozeáš", "Joel", "Amos",
+  "Abdiáš", "Jonáš", "Micheáš", "Nahum", "Habakuk", "Sofoniáš", "Aggeus",
+  "Zachariáš", "Malachiáš", "Matúš", "Marek", "Lukáš", "Ján",
+  "Skutky apoštolov", "Rimanom", "1. Korinťanom", "2. Korinťanom", "Galaťanom",
+  "Efezanom", "Filipanom", "Kolosanom", "1. Solúnčanom", "2. Solúnčanom",
+  "1. Timotejovi", "2. Timotejovi", "Títovi", "Filemonovi", "Hebrejom",
+  "Jakub", "1. Petrov", "2. Petrov", "1. Jánov", "2. Jánov", "3. Jánov",
+  "Júda", "Zjavenie",
+];
+
 const BOOK_NAMES_BY_BIBLE: Partial<Record<BibleKey, string[]>> = {
   kjv: ENGLISH_BOOK_NAMES,
+  rohacek: SLOVAK_BOOK_NAMES,
 };
 
 export function getBookName(flatIndex: number, bible?: BibleKey | null): string {

@@ -2,16 +2,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as cheerio from "cheerio";
 import { normalizeBible, parseBible } from "../electron/bibleFormat.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BIBLES_DIR = path.join(ROOT, "api", "Bibles");
 
 const args = process.argv.slice(2);
-const kjvIndex = args.indexOf("--kjv");
-const kjvSource = kjvIndex === -1 ? null : args[kjvIndex + 1];
+const argValue = (flag) => {
+  const index = args.indexOf(flag);
+  return index === -1 ? null : args[index + 1];
+};
+const kjvSource = argValue("--kjv");
+const rohacekSource = argValue("--rohacek");
 
 const KJV_NAME = "King James Version";
+const ROHACEK_NAME = "Rohackov preklad";
 const KJV_BOOKS = [
   "GEN", "EXO", "LEV", "NUM", "DEU", "JOS", "JDG", "RUT", "1SA", "2SA",
   "1KI", "2KI", "1CH", "2CH", "EZR", "NEH", "EST", "JOB", "PSA", "PRO",
@@ -75,5 +81,26 @@ function convertKjv(source) {
   console.log(`converted ${KJV_NAME}.json from ${path.basename(source)}`);
 }
 
+function convertRohacek(source) {
+  const $ = cheerio.load(fs.readFileSync(source, "utf8"), { xml: true });
+  const children = (parent, tag) => $(parent).children(tag).toArray();
+  const bible = {
+    Name: ROHACEK_NAME,
+    Testaments: $("bible > testament").toArray().map((testament) => ({
+      Books: children(testament, "book").map((book) => ({
+        Chapters: children(book, "chapter").map((chapter) => ({
+          Verses: children(chapter, "verse").map((verse) => ({
+            ID: Number($(verse).attr("number")),
+            Text: $(verse).text().replace(/\s+/g, " ").trim(),
+          })),
+        })),
+      })),
+    })),
+  };
+  write(path.join(BIBLES_DIR, `${ROHACEK_NAME}.json`), bible);
+  console.log(`converted ${ROHACEK_NAME}.json from ${path.basename(source)}`);
+}
+
 convertExisting();
 if (kjvSource) convertKjv(kjvSource);
+if (rohacekSource) convertRohacek(rohacekSource);

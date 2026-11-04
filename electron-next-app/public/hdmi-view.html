@@ -545,7 +545,7 @@
           block.style.flex = "";
           block.style.height = "";
         });
-        els.forEach(fitFontSize);
+        els.forEach((el) => fitFontSize(el));
         els.forEach((el) => {
           const block = el.parentElement;
           if (!block) return;

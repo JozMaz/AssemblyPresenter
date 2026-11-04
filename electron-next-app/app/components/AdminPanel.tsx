@@ -11,6 +11,7 @@ const BIBLE_OPTIONS = [
   { key: "gdanska", name: "Biblia Gdańska" },
   { key: "warszawska", name: "Biblia Warszawska" },
   { key: "kjv", name: "King James Version" },
+  { key: "rohacek", name: "Roháčkov preklad" },
 ];
 
 const MESSAGE_DEFAULTS = { count: 534, sizeMb: 41 };
