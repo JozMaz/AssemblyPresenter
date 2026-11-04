@@ -1,5 +1,11 @@
 import { TRANSLATION_LABEL_DEFAULT } from "./constants";
-import { richTextLines, sanitizeRichText } from "./richText";
+import {
+  chunkRichText,
+  paragraphsToRichText,
+  prependRichText,
+  richTextLines,
+  sanitizeRichText,
+} from "./richText";
 import { buildSectionsAndSlides } from "./songSchema";
 import { normalizeLineBreaks } from "./textUtils";
 import type { ApiItem, SectionEntry } from "./types";
@@ -8,6 +14,7 @@ export interface OwnParagraph {
   id: string;
   number: number | null;
   text: string;
+  html?: string;
 }
 
 interface OwnBase {
@@ -41,6 +48,7 @@ export type OwnKind = OwnItem["kind"];
 export const MIN_TEXT_SIZE = 24;
 export const MAX_TEXT_SIZE = 200;
 export const DEFAULT_TEXT_SIZE = 72;
+export const TITLE_FROM_TEXT = 60;
 
 export const clampTextSize = (size: number): number =>
   Math.min(MAX_TEXT_SIZE, Math.max(MIN_TEXT_SIZE, Math.round(size)));
@@ -140,6 +148,9 @@ const proseParts = (text: string): string[] =>
     .filter(Boolean);
 
 export const toProse = (text: string): string => proseParts(text).join("\n\n");
+
+export const paragraphHtml = (paragraph: OwnParagraph): string =>
+  paragraph.html ?? paragraphsToRichText(proseParts(paragraph.text));
 
 const CHUNK_TARGET = 450;
 
@@ -250,18 +261,24 @@ function ownTextToApiItem(item: OwnText): ApiItem {
 
 export function ownItemToApiItem(item: OwnItem): ApiItem {
   if (item.kind === "text") return ownTextToApiItem(item);
-  const chunks: { pnum: number; lines: string[] }[] = [];
+  const chunks: { pnum: number; lines: string[]; html: string }[] = [];
   item.paragraphs.forEach((paragraph, index) => {
     const pnum = paragraph.number ?? index + 1;
-    proseParts(paragraph.text).flatMap(chunkProse).forEach((part, partIndex) => {
-      const prefix =
-        paragraph.number === null
-          ? ""
-          : partIndex === 0
-            ? `${pnum}. `
-            : `${pnum}. ... `;
-      chunks.push({ pnum, lines: [prefix + part] });
-    });
+    chunkRichText(paragraphHtml(paragraph), chunkProse).forEach(
+      (part, partIndex) => {
+        const prefix =
+          paragraph.number === null
+            ? ""
+            : partIndex === 0
+              ? `${pnum}. `
+              : `${pnum}. ... `;
+        chunks.push({
+          pnum,
+          lines: [prefix + part.text],
+          html: prependRichText(part.html, prefix),
+        });
+      },
+    );
   });
 
   const entries = chunks.map((chunk, i) => ({
@@ -270,14 +287,16 @@ export function ownItemToApiItem(item: OwnItem): ApiItem {
     number: i + 1,
     lines: chunk.lines,
     slides: [chunk.lines],
+    html: chunk.html,
   }));
   const { sections, slides } = buildSectionsAndSlides(entries);
   const title = item.title.trim();
+  const fallbackTitle = ownPreview(item).text.slice(0, TITLE_FROM_TEXT).trim();
 
   return {
     id: ownEntryKey(item.id),
     number: null,
-    title,
+    title: title || fallbackTitle,
     key: null,
     sequence: "",
     source: "custom",
@@ -341,6 +360,7 @@ export function readOwnItems(raw: string | null): OwnItem[] {
                 id: typeof p?.id === "string" ? p.id : newOwnId(),
                 number: typeof p?.number === "number" ? p.number : null,
                 text: text(p?.text),
+                ...(typeof p?.html === "string" ? { html: p.html } : {}),
               }))
             : [],
         };

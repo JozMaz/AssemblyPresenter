@@ -11,20 +11,23 @@ import { scoreMatch } from "../lib/searchScore";
 import { normalizeSearch } from "../lib/textUtils";
 import {
   newParagraph,
+  paragraphHtml,
   parseNumberedParagraphs,
   toProse,
   type OwnExcerpt,
   type OwnParagraph,
 } from "../lib/ownItems";
-import { clipboardText } from "../lib/pasteText";
-import AutoTextarea from "./AutoTextarea";
+import {
+  isRichTextEmpty,
+  paragraphsToRichText,
+  richTextLines,
+} from "../lib/richText";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon from "./Icon";
+import RichTextBox from "./RichTextBox";
 
 const inputClass =
   "w-full px-2 py-1 text-xs border border-border-secondary rounded hover:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted transition-colors";
-const areaClass =
-  "w-full px-2 py-1.5 text-xs border border-border-secondary rounded bg-surface text-text-primary hover:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary placeholder-text-muted leading-snug transition-colors";
 type HeaderField = "title" | "date" | "location";
 
 const labelClass =
@@ -159,21 +162,19 @@ export default function OwnEditor({
     });
 
   const pasteIntoParagraph = (
-    e: React.ClipboardEvent<HTMLTextAreaElement>,
+    text: string,
+    box: HTMLDivElement,
     paragraph: OwnParagraph,
   ) => {
-    const text = clipboardText(e.clipboardData).text;
-    const el = e.currentTarget;
     const replacesAll =
-      el.value.trim() === "" ||
-      (el.selectionStart === 0 && el.selectionEnd === el.value.length);
+      isRichTextEmpty(box.innerHTML) ||
+      window.getSelection()?.toString().trim() === box.innerText.trim();
     const numbered = replacesAll ? parseNumberedParagraphs(text) : null;
     if (numbered) {
-      e.preventDefault();
       const index = item.paragraphs.findIndex((p) => p.id === paragraph.id);
       const created = numbered.map((p, i) =>
         i === 0
-          ? { ...paragraph, number: p.number, text: p.text }
+          ? { ...paragraph, number: p.number, text: p.text, html: undefined }
           : { ...newParagraph(p.number), text: p.text },
       );
       patch({
@@ -185,10 +186,12 @@ export default function OwnEditor({
       });
       return;
     }
-    const prose = toProse(text);
-    if (!prose) return;
-    e.preventDefault();
-    document.execCommand("insertText", false, prose);
+    const parts = toProse(text).split("\n\n").filter(Boolean);
+    if (parts.length === 1) {
+      document.execCommand("insertText", false, parts[0]);
+    } else if (parts.length > 1) {
+      document.execCommand("insertHTML", false, paragraphsToRichText(parts));
+    }
   };
 
   const addParagraph = () => {
@@ -235,9 +238,7 @@ export default function OwnEditor({
     onBlur: () => setSuggestOpen(false),
   });
 
-  const canSave =
-    item.title.trim() !== "" &&
-    item.paragraphs.some((p) => p.text.trim() !== "");
+  const canSave = item.paragraphs.some((p) => p.text.trim() !== "");
 
   return (
     <div className="flex-1 overflow-y-auto px-3 py-2">
@@ -386,20 +387,23 @@ export default function OwnEditor({
                   pnum={paragraph.number!}
                   chunks={chunksFor(paragraph.number)}
                   onPick={(text) => {
-                    patchParagraph(paragraph.id, { text });
+                    patchParagraph(paragraph.id, { text, html: undefined });
                     setNumberFocus(null);
                   }}
                 />
               )}
-            <AutoTextarea
-              value={paragraph.text}
-              onChange={(e) =>
-                patchParagraph(paragraph.id, { text: e.target.value })
-              }
-              onPaste={(e) => pasteIntoParagraph(e, paragraph)}
+            <RichTextBox
+              value={paragraphHtml(paragraph)}
               placeholder={t.own.textPlaceholder}
-              minRows={3}
-              className={areaClass}
+              onChange={(html) =>
+                patchParagraph(paragraph.id, {
+                  html,
+                  text: richTextLines(html).join("\n\n"),
+                })
+              }
+              onPasteText={(text, box) =>
+                pasteIntoParagraph(text, box, paragraph)
+              }
             />
           </div>
         ))}

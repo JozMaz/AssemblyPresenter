@@ -362,6 +362,7 @@ body {
   content: attr(data-placeholder);
   position: absolute;
   inset-inline: 0;
+  padding-inline: inherit;
   color: var(--text-muted);
   pointer-events: none;
 }

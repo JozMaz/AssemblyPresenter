@@ -250,6 +250,7 @@ export interface SectionEntry {
   number: number;
   lines: string[];
   slides: string[][];
+  html?: string;
   slidesLocked?: true;
   isTranslation?: boolean;
 }
@@ -301,6 +302,7 @@ export interface SlideText {
   primary: string[];
   secondary?: string[];
   isTranslation?: boolean;
+  html?: string;
 }
 
 export interface Slide extends SlideText {
@@ -364,4 +366,5 @@ export interface SectionListItem {
   previewSecondary: string;
   fullText: string;
   copyText: string;
+  html?: string;
 }

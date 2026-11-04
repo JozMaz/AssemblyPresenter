@@ -112,6 +112,7 @@ export function getSongSections(
       s.primary.join("\n"),
       item.messageMeta?.pnums[i],
     ),
+    html: s.html,
   }));
 }
 
@@ -130,7 +131,7 @@ export function getSelectionTitle(
   if (song.isMessage && song.messageMeta) {
     const { title, dateKey, location } = song.messageMeta;
     return {
-      main: title,
+      main: title || song.title,
       sub: [dateKey, location].filter(Boolean).join(" · "),
     };
   }

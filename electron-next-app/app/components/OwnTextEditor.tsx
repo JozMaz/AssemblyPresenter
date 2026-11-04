@@ -8,6 +8,7 @@ import {
   MAX_TEXT_SIZE,
   MIN_TEXT_SIZE,
   newSlide,
+  TITLE_FROM_TEXT,
   type OwnText,
 } from "../lib/ownItems";
 import {
@@ -30,7 +31,6 @@ const stepClass =
   "w-7 h-7 shrink-0 flex items-center justify-center rounded border border-border-secondary text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:opacity-40";
 
 const SIZE_STEP = 4;
-const TITLE_FROM_TEXT = 60;
 
 const inRange = (size: number): boolean =>
   size >= MIN_TEXT_SIZE && size <= MAX_TEXT_SIZE;
@@ -333,14 +333,15 @@ export default function OwnTextEditor({
             <RichTextBox
               value={slide.html}
               placeholder={t.ownText.textPlaceholder}
-              fontSize={item.fontSize}
               focusRequest={focus?.id === slide.id ? focus : null}
               onChange={(html) => patchSlide(slide.id, html)}
               onFocus={() => setActiveId(slide.id)}
-              onSplit={(before, after) => split(slide.id, before, after)}
-              onPasteSlides={(before, pasted, after) =>
-                pasteSlides(slide.id, before, pasted, after)
-              }
+              slides={{
+                fontSize: item.fontSize,
+                onSplit: (before, after) => split(slide.id, before, after),
+                onPaste: (before, pasted, after) =>
+                  pasteSlides(slide.id, before, pasted, after),
+              }}
             />
           </div>
         ))}

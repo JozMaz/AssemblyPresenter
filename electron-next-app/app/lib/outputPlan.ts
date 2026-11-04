@@ -126,6 +126,7 @@ function materialize(
       primary: primary.slice(from, to),
       secondary: alt?.length ? alt : undefined,
       isTranslation,
+      html: section.html,
     });
   }
   return blocks;

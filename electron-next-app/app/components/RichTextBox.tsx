@@ -56,26 +56,30 @@ const isBlank = (html: string): boolean =>
     .replace(/&nbsp;/g, " ")
     .trim() === "";
 
+interface SlideControls {
+  fontSize: number;
+  onSplit: (before: string, after: string) => void;
+  onPaste: (before: string, pasted: string[], after: string) => void;
+}
+
 interface RichTextBoxProps {
   value: string;
   placeholder: string;
-  fontSize: number;
-  focusRequest: FocusRequest | null;
+  focusRequest?: FocusRequest | null;
   onChange: (html: string) => void;
-  onFocus: () => void;
-  onSplit: (before: string, after: string) => void;
-  onPasteSlides: (before: string, pasted: string[], after: string) => void;
+  onFocus?: () => void;
+  slides?: SlideControls;
+  onPasteText?: (text: string, box: HTMLDivElement) => void;
 }
 
 export default function RichTextBox({
   value,
   placeholder,
-  fontSize,
   focusRequest,
   onChange,
   onFocus,
-  onSplit,
-  onPasteSlides,
+  slides,
+  onPasteText,
 }: RichTextBoxProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
@@ -160,7 +164,7 @@ export default function RichTextBox({
     const el = ref.current;
     if (!el) return;
     const parts = splitAtCaret(el, savedRange.current);
-    if (parts) onSplit(parts.before, parts.after);
+    if (parts) slides?.onSplit(parts.before, parts.after);
   };
 
   const emit = () => {
@@ -176,12 +180,16 @@ export default function RichTextBox({
     const el = ref.current;
     if (!el) return;
     const text = clipboardText(e.clipboardData).text;
+    if (!slides) {
+      onPasteText?.(text, el);
+      return;
+    }
     const paragraphs = pastedParagraphs(text);
     if (!paragraphs.some(Boolean)) return;
     const inline =
       paragraphs.length === 1 &&
       !isBlank(el.innerHTML) &&
-      fitsOnSlide(paragraphsToRichText(paragraphs), fontSize);
+      fitsOnSlide(paragraphsToRichText(paragraphs), slides.fontSize);
     if (inline) {
       const line = text.replace(/\s*\n\s*/g, " ");
       const insert = line.trim() === paragraphs[0] ? line : paragraphs[0];
@@ -193,9 +201,9 @@ export default function RichTextBox({
       document.execCommand("delete");
     const parts = splitAtCaret(el, savedRange.current);
     if (parts)
-      onPasteSlides(
+      slides.onPaste(
         parts.before,
-        autoSplitSlides(paragraphs, fontSize),
+        autoSplitSlides(paragraphs, slides.fontSize),
         parts.after,
       );
   };
@@ -231,16 +239,18 @@ export default function RichTextBox({
         {tool("justifyRight", "TextAlignEnd", t.ownText.alignRight)}
         {divider}
         {tool("removeFormat", "RemoveFormatting", t.ownText.clearFormat)}
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={split}
-          title={t.ownText.splitHint}
-          className="ml-auto flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded text-primary transition-colors hover:bg-primary hover:text-white"
-        >
-          <Icon name="Scissors" size={12} />
-          {t.ownText.split}
-        </button>
+        {slides && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={split}
+            title={t.ownText.splitHint}
+            className="ml-auto flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded text-primary transition-colors hover:bg-primary hover:text-white"
+          >
+            <Icon name="Scissors" size={12} />
+            {t.ownText.split}
+          </button>
+        )}
       </div>
       <div
         ref={ref}
@@ -255,7 +265,7 @@ export default function RichTextBox({
         onPaste={paste}
         onFocus={onFocus}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          if (slides && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             split();
           }

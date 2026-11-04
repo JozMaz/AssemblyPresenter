@@ -111,6 +111,7 @@ function buildCenteredHtml(
     bible?: boolean;
     message?: boolean;
     spacerTop?: boolean;
+    html?: string;
   } = {},
 ) {
   const textClass = [
@@ -127,7 +128,7 @@ function buildCenteredHtml(
       : `<div class="title-row spacer"></div>`;
   return (
     top +
-    `<div class="text-block"><div class="${textClass}">${linesToHtml(lines)}</div></div>` +
+    `<div class="text-block"><div class="${textClass}">${options.html ?? linesToHtml(lines)}</div></div>` +
     linedLabelRow(bottomLabel, "bottom")
   );
 }
@@ -211,6 +212,7 @@ export function buildOutputHtml({
       justify: true,
       message: true,
       spacerTop: !lower && !top && bottom !== "",
+      html: text.html,
     });
   }
 

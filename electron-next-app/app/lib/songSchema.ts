@@ -78,6 +78,7 @@ export function buildSectionsAndSlides(
       number: sec.number,
       primary: sec.lines,
       secondary: alt?.lines.length ? alt.lines : undefined,
+      html: sec.html,
       slideStart: slides.length,
       slideCount: sec.slides.length,
       secondaryIsTranslation: alt

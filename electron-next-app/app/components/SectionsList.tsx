@@ -349,6 +349,11 @@ export default function SectionsList({
                                 firstHit={hitOffsets[idx]}
                                 currentHit={currentHit}
                               />
+                            ) : section.html ? (
+                              <div
+                                className="rich-text"
+                                dangerouslySetInnerHTML={{ __html: section.html }}
+                              />
                             ) : (
                               section.fullText
                             )}

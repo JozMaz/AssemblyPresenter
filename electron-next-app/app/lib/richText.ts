@@ -211,6 +211,104 @@ export const paragraphsToRichText = (paragraphs: string[]): string =>
     .map((p) => (p.trim() ? `<div>${escapeText(p.trim())}</div>` : "<div><br></div>"))
     .join("");
 
+export interface RichChunk {
+  text: string;
+  html: string;
+}
+
+const solidLength = (text: string): number => text.replace(/\s/g, "").length;
+
+function afterSolid(text: string, from: number, count: number): number {
+  let at = from;
+  let left = count;
+  while (at < text.length && left > 0) {
+    if (!/\s/.test(text[at])) left--;
+    at++;
+  }
+  return at;
+}
+
+function afterSpace(text: string, from: number): number {
+  let at = from;
+  while (at < text.length && /\s/.test(text[at])) at++;
+  return at;
+}
+
+function boundaryAt(root: Node, offset: number): { node: Node; offset: number } {
+  const walker = root.ownerDocument!.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let left = offset;
+  let last: Text | null = null;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (left <= node.length) return { node, offset: left };
+    left -= node.length;
+    last = node;
+  }
+  return last ? { node: last, offset: last.length } : { node: root, offset: 0 };
+}
+
+function sliceBlock(block: Element, from: number, to: number): Element {
+  const piece = block.cloneNode(true) as Element;
+  const range = piece.ownerDocument.createRange();
+  const end = boundaryAt(piece, to);
+  range.setStart(end.node, end.offset);
+  range.setEnd(piece, piece.childNodes.length);
+  range.deleteContents();
+  const start = boundaryAt(piece, from);
+  range.setStart(piece, 0);
+  range.setEnd(start.node, start.offset);
+  range.deleteContents();
+  dropEmpty(piece);
+  return piece;
+}
+
+function parsedRoot(html: string): HTMLElement {
+  const doc = document.implementation.createHTMLDocument("");
+  const root = doc.createElement("div");
+  root.innerHTML = sanitizeRichText(html);
+  return root;
+}
+
+export function chunkRichText(
+  html: string,
+  chunk: (text: string) => string[],
+): RichChunk[] {
+  if (typeof document === "undefined" || !html) return [];
+  const chunks: RichChunk[] = [];
+  Array.from(parsedRoot(html).children).forEach((block) => {
+    const plain = richTextLines(block.outerHTML).join(" ");
+    if (plain === "") return;
+    const parts = block.tagName === "DIV" ? chunk(plain) : [plain];
+    if (parts.length < 2) {
+      chunks.push({ text: plain, html: block.outerHTML });
+      return;
+    }
+    const text = block.textContent ?? "";
+    let at = afterSpace(text, 0);
+    parts.forEach((part) => {
+      const end = afterSolid(text, at, solidLength(part));
+      chunks.push({ text: part, html: sliceBlock(block, at, end).outerHTML });
+      at = afterSpace(text, end);
+    });
+  });
+  return chunks;
+}
+
+export function prependRichText(html: string, text: string): string {
+  if (!text) return html;
+  const root = parsedRoot(html);
+  const first = root.firstElementChild;
+  if (!first) return html;
+  if (first.tagName === "DIV") {
+    first.prepend(root.ownerDocument.createTextNode(text));
+  } else {
+    const line = root.ownerDocument.createElement("div");
+    line.textContent = text;
+    root.prepend(line);
+  }
+  return root.innerHTML;
+}
+
 export function richTextLines(html: string): string[] {
   if (typeof DOMParser === "undefined" || !html) return [];
   const doc = new DOMParser().parseFromString(html, "text/html");
