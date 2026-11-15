@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "../lib/i18n/context";
 import {
+  findSermonParagraph,
   getMessageCatalog,
   getMessageText,
   type MessageCatalogRow,
@@ -29,6 +30,8 @@ import RichTextBox from "./RichTextBox";
 const inputClass =
   "w-full px-2 py-1 text-xs border border-border-secondary rounded hover:border-primary/60 focus:outline-none focus:ring-1 focus:ring-primary bg-surface text-text-primary placeholder-text-muted transition-colors";
 type HeaderField = "title" | "date" | "location";
+
+const NUMBER_PREFIX = /^\d{1,4}(?:\.|\s)/;
 
 const labelClass =
   "block text-[10px] font-semibold text-text-secondary uppercase tracking-wide mb-0.5";
@@ -161,6 +164,41 @@ export default function OwnEditor({
       ),
     });
 
+  const recognizeSermon = (
+    text: string,
+    pnum: number | null,
+    paragraphId: string | null,
+  ) => {
+    const preferDate = item.date.trim();
+    void (async () => {
+      const found =
+        (pnum !== null
+          ? await findSermonParagraph(text, pnum, preferDate)
+          : null) ?? (await findSermonParagraph(text, null, preferDate));
+      if (!found) return;
+      const row = (await getMessageCatalog()).find(
+        (entry) => entry.date === found.date,
+      );
+      setItem((prev) => {
+        const date = prev.date.trim();
+        if (date && date !== found.date) return prev;
+        return {
+          ...prev,
+          date: date ? prev.date : found.date,
+          title: prev.title.trim() ? prev.title : (row?.title ?? prev.title),
+          location: prev.location.trim()
+            ? prev.location
+            : (row?.location ?? prev.location),
+          paragraphs: prev.paragraphs.map((p) =>
+            p.id === paragraphId && p.number === null
+              ? { ...p, number: found.pnum }
+              : p,
+          ),
+        };
+      });
+    })();
+  };
+
   const pasteIntoParagraph = (
     text: string,
     box: HTMLDivElement,
@@ -184,6 +222,7 @@ export default function OwnEditor({
           ...item.paragraphs.slice(index + 1),
         ],
       });
+      recognizeSermon(numbered[0].text, numbered[0].number, null);
       return;
     }
     const parts = toProse(text).split("\n\n").filter(Boolean);
@@ -192,11 +231,13 @@ export default function OwnEditor({
     } else if (parts.length > 1) {
       document.execCommand("insertHTML", false, paragraphsToRichText(parts));
     }
+    if (replacesAll && parts.length > 0) {
+      recognizeSermon(parts.join(" "), paragraph.number, paragraph.id);
+    }
   };
 
   const addParagraph = () => {
-    const last = item.paragraphs.at(-1)?.number ?? item.paragraphs.length;
-    patch({ paragraphs: [...item.paragraphs, newParagraph(last + 1)] });
+    patch({ paragraphs: [...item.paragraphs, newParagraph(null)] });
   };
 
   const typeField = (field: HeaderField, value: string) => {
@@ -364,6 +405,12 @@ export default function OwnEditor({
                 placeholder="—"
                 className={`${inputClass} w-16`}
               />
+              {paragraph.number !== null &&
+                NUMBER_PREFIX.test(paragraph.text.trimStart()) && (
+                  <span className="text-[10px] font-semibold text-danger">
+                    {t.own.numberTwice}
+                  </span>
+                )}
               <span className="flex-1" />
               {item.paragraphs.length > 1 && (
                 <button

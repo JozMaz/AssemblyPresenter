@@ -137,8 +137,10 @@ export const pl: Dict = {
 
   selectedPanel: {
     confirmClearTitle: "Wyczyścić listę wybranych?",
-    confirmClearMessage: (count) =>
-      `Z listy zniknie wszystkich pozycji: ${count}. Nic nie zostanie usunięte ze śpiewników, Biblii ani kazań.`,
+    confirmClearMessage: (count, folders) =>
+      folders > 0
+        ? `Z listy zniknie wszystkich pozycji: ${count} i folderów: ${folders}. Nic nie zostanie usunięte ze śpiewników, Biblii ani kazań.`
+        : `Z listy zniknie wszystkich pozycji: ${count}. Nic nie zostanie usunięte ze śpiewników, Biblii ani kazań.`,
     clearAll: "Wyczyść",
     clearAllHint: "Wyczyść całą listę wybranych",
     mySongsCount: (count) => `Moje pieśni (${count})`,
@@ -148,6 +150,20 @@ export const pl: Dict = {
       "Kliknij, aby otworzyć; kliknij dwukrotnie, aby wyświetlić na żywo",
     removeFromSelection: "Usuń z listy wybranych",
     empty: "Nic jeszcze nie wybrano",
+    newFolder: "Nowy folder",
+    newFolderHint: "Utwórz folder na liście wybranych",
+    folderHint:
+      "Kliknij, aby otworzyć lub zamknąć. Nowe pozycje trafiają do otwartego folderu",
+    renameFolder: "Zmień nazwę folderu",
+    deleteFolder: "Usuń folder",
+    duplicateFolder: "Duplikuj",
+    copyName: (name) => `${name} (kopia)`,
+    confirmDeleteFolderTitle: "Usunąć folder?",
+    confirmDeleteFolderMessage: (name, count) =>
+      `Folder „${name}” zniknie z listy razem z pozycjami: ${count}. Nic nie zostanie usunięte ze śpiewników, Biblii ani kazań.`,
+    dropOutOfFolder: "Upuść tutaj, aby wyjąć z folderu",
+    liveInFolder: "Coś z tego folderu jest na wyjściu",
+    activeInFolder: "Coś z tego folderu jest otwarte",
   },
 
   songRow: {
@@ -205,6 +221,7 @@ export const pl: Dict = {
       "Każdy paragraf jest wyświetlany ze swoim numerem, a w podpisie jest tytuł i data. Pusta linia w paragrafie zaczyna nowy slajd, który ciągnie się dalej jako „N. ...”.",
     addParagraph: "Dodaj paragraf",
     removeParagraph: "Usuń paragraf",
+    numberTwice: "Numer paragrafu wpisany dwa razy",
     deleteBold: "Usuń ten urywek.",
     deleteRest: "Zniknie z tego urządzenia i z listy wybranych.",
     confirmDeleteTitle: "Usunąć urywek?",
@@ -270,7 +287,7 @@ export const pl: Dict = {
     countOf: (shown, total) => `Kazania: ${shown} z ${total}`,
     count: (total) => `Kazania: ${total}`,
     noTitlesMatch: "Żaden tytuł nie pasuje",
-    paragraphShort: "ak.",
+    paragraphShort: "p.",
     titleMatch: "tytuł",
     loadOrGoLive:
       "Kliknij, aby otworzyć; kliknij dwukrotnie, aby wysłać na wyjścia",

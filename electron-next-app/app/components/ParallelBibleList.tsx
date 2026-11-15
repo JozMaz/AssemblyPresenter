@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { BibleKey } from "../lib/bibleData";
 import type { ApiItem } from "../lib/types";
+import { revealInList } from "../lib/listReveal";
 import { useI18n } from "../lib/i18n/context";
 import Dropdown from "./Dropdown";
 
@@ -33,6 +34,8 @@ export default function ParallelBibleList({
 }: ParallelBibleListProps) {
   const { t } = useI18n();
   const activeRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const lastChapterRef = useRef<string | null>(null);
 
   const indexByNumber = columns.map((column) => {
     const map = new Map<number, number>();
@@ -43,9 +46,37 @@ export default function ParallelBibleList({
     ...new Set(indexByNumber.flatMap((map) => [...map.keys()])),
   ].sort((a, b) => a - b);
 
+  const chapterId =
+    columns.find((column) => column.key === currentKey)?.item?.id ?? null;
+  const focusIndex =
+    activeSectionIndex >= 0
+      ? activeSectionIndex
+      : live?.key === currentKey
+        ? live.sectionIndex
+        : -1;
+
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest" });
-  }, [activeSectionIndex, currentKey]);
+    const chapterChanged = lastChapterRef.current !== chapterId;
+    lastChapterRef.current = chapterId;
+    if (focusIndex < 0) return;
+    if (chapterChanged) {
+      revealInList(activeRef.current, listRef.current, "auto");
+    } else {
+      activeRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [focusIndex, currentKey, chapterId]);
+
+  const copyMenu = (e: React.MouseEvent, text: string) => {
+    const api = window.api;
+    if (!api || !text.trim()) return;
+    e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    void api
+      .popupMenu([{ id: "copy", label: t.common.copy }])
+      .then((choice) => {
+        if (choice === "copy") void api.writeClipboard(text.trim());
+      });
+  };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
@@ -68,7 +99,10 @@ export default function ParallelBibleList({
           />
         ))}
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">
+      <div
+        ref={listRef}
+        className="flex-1 min-h-0 overflow-y-auto px-4 pb-4"
+      >
         {numbers.map((number, row) => (
           <div
             key={number}
@@ -114,6 +148,9 @@ export default function ParallelBibleList({
                       isActive ? section.primary.join("\n") : undefined
                     }
                     onClick={() => onPick(column.key, index!)}
+                    onContextMenu={(e) =>
+                      copyMenu(e, section.primary.join("\n"))
+                    }
                     className={`w-full text-left px-2 py-1 rounded border text-xs whitespace-pre-wrap transition-colors ${
                       isLive
                         ? "bg-primary border-primary text-white"

@@ -131,6 +131,10 @@ declare global {
     api?: {
       ping: () => string;
       setLanguage: (lang: string) => void;
+      popupMenu: (
+        items: { id: string; label: string; enabled?: boolean }[],
+      ) => Promise<string | null>;
+      writeClipboard: (text: string) => Promise<void>;
       getDisplays: () => Promise<DisplayInfo[]>;
       openHdmi: (displayId: number) => Promise<void>;
       updateHdmi: (html: string) => void;
@@ -365,6 +369,5 @@ export interface SectionListItem {
   previewPrimary2: string;
   previewSecondary: string;
   fullText: string;
-  copyText: string;
   html?: string;
 }

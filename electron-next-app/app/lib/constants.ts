@@ -1,5 +1,6 @@
 export const LS_KEYS = {
   selectedItems: "app:selectedItems:v2",
+  selectedFolders: "app:selectedFolders:v1",
   customSongs: "app:customSongs:v2",
   legacyCustomSongs: "app:customSongs:v1",
   out2Bg: "app:out2Bg",

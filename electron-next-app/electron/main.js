@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   safeStorage,
   screen,
@@ -11,7 +12,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { attachEditMenu } from "./editMenu.js";
+import { attachEditMenu, popupMenu } from "./editMenu.js";
 import * as netOutput from "./netOutput.js";
 import { parseBible } from "./bibleFormat.js";
 import * as remoteServer from "./remoteServer.js";
@@ -70,6 +71,14 @@ const L = () => NATIVE_STRINGS[uiLanguage] ?? NATIVE_STRINGS.en;
 
 ipcMain.on("set-language", (_, lang) => {
   if (NATIVE_STRINGS[lang]) uiLanguage = lang;
+});
+
+ipcMain.handle("popup-menu", (event, items) =>
+  popupMenu(BrowserWindow.fromWebContents(event.sender), items),
+);
+
+ipcMain.handle("write-clipboard", (_, text) => {
+  clipboard.writeText(String(text ?? ""));
 });
 
 const API_BASE = path.join(__dirname, "..", "api");

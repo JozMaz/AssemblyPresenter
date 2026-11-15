@@ -127,11 +127,14 @@ export default function SectionsList({
     revealInList(el as HTMLElement | null, listRef.current);
   }, [currentHit, totalHits, tokenKey]);
 
+  const focusIndex =
+    activeSectionIndex >= 0 ? activeSectionIndex : liveSectionIndex;
+
   useEffect(() => {
     const songChanged = lastSongIdRef.current !== (currentSong?.id ?? null);
     lastSongIdRef.current = currentSong?.id ?? null;
 
-    if (activeSectionIndex < 0) {
+    if (focusIndex < 0) {
       if (songChanged) listRef.current?.scrollTo({ top: 0 });
       return;
     }
@@ -140,7 +143,7 @@ export default function SectionsList({
       listRef.current,
       songChanged ? "auto" : "smooth",
     );
-  }, [activeSectionIndex, currentSong?.id]);
+  }, [focusIndex, currentSong?.id]);
 
   const [scrollNav, setScrollNav] = useState({
     canScrollUp: false,
@@ -266,6 +269,8 @@ export default function SectionsList({
                 const gap =
                   prev !== undefined &&
                   pnum !== undefined &&
+                  prev > 0 &&
+                  pnum > 0 &&
                   pnum !== prev &&
                   pnum !== prev + 1;
                 return (
@@ -299,8 +304,20 @@ export default function SectionsList({
                     )}
                     <button
                       ref={isActive ? activeRef : null}
-                      data-copy-text={isActive ? section.copyText : undefined}
+                      data-copy-text={isActive ? section.fullText : undefined}
                       onClick={() => onGoToSection(idx)}
+                      onContextMenu={(e) => {
+                        const api = window.api;
+                        const text = section.fullText.trim();
+                        if (!api || !text) return;
+                        e.preventDefault();
+                        window.getSelection()?.removeAllRanges();
+                        void api
+                          .popupMenu([{ id: "copy", label: t.common.copy }])
+                          .then((choice) => {
+                            if (choice === "copy") void api.writeClipboard(text);
+                          });
+                      }}
                       className={`w-full text-left rounded border transition-colors flex items-start ${
                         currentSong.isBible
                           ? "px-2 py-1 gap-2"

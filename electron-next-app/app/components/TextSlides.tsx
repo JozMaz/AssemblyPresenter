@@ -25,11 +25,13 @@ export default function TextSlides({
   const listRef = useRef<HTMLDivElement>(null);
   const lastSongIdRef = useRef<string | null>(null);
 
+  const focusIndex = activeStepIndex >= 0 ? activeStepIndex : liveStepIndex;
+
   useEffect(() => {
     const songChanged = lastSongIdRef.current !== currentSong.id;
     lastSongIdRef.current = currentSong.id;
 
-    if (activeStepIndex < 0) {
+    if (focusIndex < 0) {
       if (songChanged) listRef.current?.scrollTo({ top: 0 });
       return;
     }
@@ -38,7 +40,7 @@ export default function TextSlides({
       listRef.current,
       songChanged ? "auto" : "smooth",
     );
-  }, [activeStepIndex, currentSong.id]);
+  }, [focusIndex, currentSong.id]);
 
   return (
     <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-2">

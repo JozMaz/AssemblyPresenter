@@ -78,13 +78,22 @@ import {
   type BibleKey,
 } from "./lib/bibleData";
 import {
+  copyFolderEntries,
   entryFor,
   entryKeyFor,
-  moveEntry,
+  entryRowId,
+  insertFolderAfter,
+  isInFolder,
+  newFolder,
+  pickKeyFor,
+  placeEntry,
+  sectionInItem,
   readSelectedEntries,
+  readSelectedFolders,
   songEntryKey,
   type BibleChapterRef,
   type SelectedEntry,
+  type SelectedFolder,
 } from "./lib/selection";
 import { buildSectionsAndSlides } from "./lib/songSchema";
 
@@ -245,9 +254,18 @@ function HomeContent({
     [],
     readSelectedEntries,
   );
+  const [selectedFolders, setSelectedFolders] = usePersistedState<
+    SelectedFolder[]
+  >(LS_KEYS.selectedFolders, [], readSelectedFolders);
+  const targetFolderId = selectedFolders.find((folder) => folder.open)?.id;
   const selectedKeys = useMemo(
-    () => new Set(selectedItems.map((entry) => entry.key)),
-    [selectedItems],
+    () =>
+      new Set(
+        selectedItems
+          .filter((entry) => isInFolder(entry, targetFolderId))
+          .map((entry) => entry.key),
+      ),
+    [selectedItems, targetFolderId],
   );
   const [customSongEntries, setCustomSongEntries] = usePersistedState<
     SongEntry[]
@@ -672,10 +690,13 @@ function HomeContent({
     }
   };
 
-  const selectItem = (item: ApiItem) => {
-    const entry = entryFor(item, player.stepIndex);
+  const selectItem = (item: ApiItem, sectionIndex = -1) => {
+    const entry = entryFor(item, player.stepIndex, sectionIndex);
     if (!entry || selectedKeys.has(entry.key)) return;
-    setSelectedItems([...selectedItems, entry]);
+    setSelectedItems([
+      ...selectedItems,
+      targetFolderId ? { ...entry, folderId: targetFolderId } : entry,
+    ]);
   };
 
   const itemForEntry = async (entry: SelectedEntry): Promise<ApiItem | null> => {
@@ -707,7 +728,11 @@ function HomeContent({
       setSelectedItems(
         selectedItems.map((entry) =>
           entry.key === refreshed.key
-            ? { ...refreshed, stepIndex: entry.stepIndex }
+            ? {
+                ...refreshed,
+                stepIndex: entry.stepIndex,
+                folderId: entry.folderId,
+              }
             : entry,
         ),
       );
@@ -740,12 +765,22 @@ function HomeContent({
   const openEntry = async (entry: SelectedEntry, goLive: boolean) => {
     const item = await itemForEntry(entry);
     if (!item) return;
+    const section = sectionInItem(entry, item);
+    if (section !== undefined && section >= 0 && section < item.sections.length) {
+      player.sendFirstPart(item);
+      player.goToSection(section, goLive);
+      if (goLive) setBlackoutActive(false);
+      return;
+    }
+    const wholeItem =
+      entry.kind === "song" || (entry.kind === "own" && !entry.text);
+    const stepIndex = wholeItem ? -1 : entry.stepIndex;
     if (!goLive) {
-      player.restoreOpened(item, entry.stepIndex);
+      player.restoreOpened(item, stepIndex);
       return;
     }
     player.sendFirstPart(item);
-    player.goToStep(Math.max(0, entry.stepIndex));
+    player.goToStep(Math.max(0, stepIndex));
     setBlackoutActive(false);
   };
 
@@ -1034,6 +1069,14 @@ function HomeContent({
   }, [outputs, hdmiActive, hdmi2Active, netStatus]);
 
   const activeKey = entryKeyFor(player.currentSong);
+  const activePickKey = pickKeyFor(
+    player.currentSong,
+    player.activeSectionIndex,
+  );
+  const livePickKey = pickKeyFor(
+    player.liveSong,
+    player.liveProgress?.sectionIndex ?? -1,
+  );
   const ownSermonDate = player.currentSong?.ownMeta
     ? (player.currentSong.messageMeta?.dateKey ?? "")
     : "";
@@ -1434,22 +1477,48 @@ function HomeContent({
                 <SelectedPanel
                   customSongs={customSongs}
                   entries={selectedItems}
-                  activeKey={activeKey}
-                  liveKey={entryKeyFor(player.liveSong)}
+                  folders={selectedFolders}
+                  activeKey={activePickKey}
+                  liveKey={livePickKey}
                   selectedKeys={selectedKeys}
                   onOpen={(entry, goLive) => void openEntry(entry, goLive)}
                   onShow={player.sendFirstPart}
                   onPlay={playItem}
                   onSelect={selectItem}
-                  onRemove={(key) =>
+                  onRemove={(rowId) =>
                     setSelectedItems(
-                      selectedItems.filter((entry) => entry.key !== key),
+                      selectedItems.filter(
+                        (entry) => entryRowId(entry) !== rowId,
+                      ),
                     )
                   }
-                  onReorder={(fromKey, toKey) =>
-                    setSelectedItems(moveEntry(selectedItems, fromKey, toKey))
+                  onMove={(rowId, folderId, beforeRowId) =>
+                    setSelectedItems(
+                      placeEntry(selectedItems, rowId, folderId, beforeRowId),
+                    )
                   }
-                  onClearAll={() => setSelectedItems([])}
+                  onFoldersChange={setSelectedFolders}
+                  onDuplicateFolder={(id, name) => {
+                    const copy = { ...newFolder(name), open: false };
+                    setSelectedFolders((prev) =>
+                      insertFolderAfter(prev, id, copy),
+                    );
+                    setSelectedItems((prev) =>
+                      copyFolderEntries(prev, id, copy.id),
+                    );
+                  }}
+                  onDeleteFolder={(id) => {
+                    setSelectedFolders(
+                      selectedFolders.filter((folder) => folder.id !== id),
+                    );
+                    setSelectedItems(
+                      selectedItems.filter((entry) => entry.folderId !== id),
+                    );
+                  }}
+                  onClearAll={() => {
+                    setSelectedItems([]);
+                    setSelectedFolders([]);
+                  }}
                 />
               </Allotment.Pane>
 
@@ -1672,21 +1741,28 @@ function HomeContent({
                   saveStatus={saveStatus}
                   saveDetail={saveDetail}
                   onToggleSelected={
-                    !editorMode && player.currentSong && activeKey
+                    !editorMode && player.currentSong && activePickKey
                       ? () => {
-                          if (selectedKeys.has(activeKey)) {
+                          if (selectedKeys.has(activePickKey)) {
                             setSelectedItems(
                               selectedItems.filter(
-                                (entry) => entry.key !== activeKey,
+                                (entry) =>
+                                  entry.key !== activePickKey ||
+                                  !isInFolder(entry, targetFolderId),
                               ),
                             );
                           } else {
-                            selectItem(player.currentSong!);
+                            selectItem(
+                              player.currentSong!,
+                              player.activeSectionIndex,
+                            );
                           }
                         }
                       : undefined
                   }
-                  isInSelected={!!activeKey && selectedKeys.has(activeKey)}
+                  isInSelected={
+                    !!activePickKey && selectedKeys.has(activePickKey)
+                  }
                   onStartNewSong={
                     editorMode ||
                     player.currentSong?.isBible ||

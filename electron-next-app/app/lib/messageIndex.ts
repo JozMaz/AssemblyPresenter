@@ -1,6 +1,6 @@
 "use client";
 
-import { buildSearchIndex } from "./textUtils";
+import { buildSearchIndex, normalizeSearch } from "./textUtils";
 import type { MessageTextEntry, MessageTitlesEntry } from "./types";
 
 export interface ChunkRow {
@@ -145,6 +145,52 @@ export function prebuildMessageChunkIndex(onDone?: () => void): void {
   } else {
     setTimeout(run, 0);
   }
+}
+
+const MIN_RECOGNIZED = 12;
+const MIN_PARTIAL = 40;
+
+const spacedPart = (idx: string): string => {
+  const cut = idx.indexOf("\n");
+  return cut === -1 ? idx : idx.slice(0, cut);
+};
+
+export async function findSermonParagraph(
+  text: string,
+  pnum: number | null,
+  preferDate: string,
+): Promise<{ date: string; pnum: number } | null> {
+  const target = normalizeSearch(text);
+  if (target.length < MIN_RECOGNIZED) return null;
+  const rows = await getMessageChunkIndex();
+  const hits: { date: string; pnum: number }[] = [];
+  let i = 0;
+  while (i < rows.length) {
+    const { date, pnum: rowPnum } = rows[i];
+    let j = i + 1;
+    while (
+      j < rows.length &&
+      rows[j].date === date &&
+      rows[j].pnum === rowPnum
+    ) {
+      j++;
+    }
+    if (pnum === null || rowPnum === pnum) {
+      const parts = rows.slice(i, j).map((row) => spacedPart(row.idx));
+      const whole = parts.join(" ");
+      if (
+        whole === target ||
+        parts.includes(target) ||
+        (target.length >= MIN_PARTIAL && whole.includes(target))
+      ) {
+        hits.push({ date, pnum: rowPnum });
+      }
+    }
+    i = j;
+  }
+  const preferred = hits.find((hit) => hit.date === preferDate);
+  if (preferred) return preferred;
+  return new Set(hits.map((hit) => hit.date)).size === 1 ? hits[0] : null;
 }
 
 export async function getMessageText(

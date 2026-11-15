@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("api", {
     return () => ipcRenderer.off("fullscreen", listener);
   },
   setLanguage: (lang) => ipcRenderer.send("set-language", lang),
+  popupMenu: (items) => ipcRenderer.invoke("popup-menu", items),
+  writeClipboard: (text) => ipcRenderer.invoke("write-clipboard", text),
   getDisplays: () => ipcRenderer.invoke("get-displays"),
   openHdmi: (displayId) => ipcRenderer.invoke("open-hdmi", displayId),
   updateHdmi: (html) => ipcRenderer.send("update-hdmi", html),

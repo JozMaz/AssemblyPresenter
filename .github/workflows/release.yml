@@ -141,8 +141,13 @@ jobs:
         working-directory: electron-next-app
         shell: bash
         run: |
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/*.dmg dist/*.dmg.blockmap
+          for i in 1 2 3; do
+            if gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              dist/*.dmg dist/*.dmg.blockmap; then exit 0; fi
+            echo "Upload failed, retrying in 30s..."
+            sleep 30
+          done
+          exit 1
 
       - name: Upload to release (Windows)
         # Only the gh steps get the token: electron-builder would see it and
@@ -153,8 +158,13 @@ jobs:
         working-directory: electron-next-app
         shell: bash
         run: |
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/*.exe dist/*.exe.blockmap
+          for i in 1 2 3; do
+            if gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              dist/*.exe dist/*.exe.blockmap; then exit 0; fi
+            echo "Upload failed, retrying in 30s..."
+            sleep 30
+          done
+          exit 1
 
       # The app checks the worker's /updates/ for new versions. The manifest
       # goes last, so no app sees a version whose files aren't there yet.

@@ -132,8 +132,10 @@ export const en = {
 
   selectedPanel: {
     confirmClearTitle: "Clear the selected list?",
-    confirmClearMessage: (count: number) =>
-      `All ${count} entries will be removed from the list. Nothing is deleted from the songbooks, the Bible or the sermons.`,
+    confirmClearMessage: (count: number, folders: number) =>
+      folders > 0
+        ? `All entries (${count}) and folders (${folders}) will be removed from the list. Nothing is deleted from the songbooks, the Bible or the sermons.`
+        : `All ${count} entries will be removed from the list. Nothing is deleted from the songbooks, the Bible or the sermons.`,
     clearAll: "Clear all",
     clearAllHint: "Clear all selected",
     mySongsCount: (count: number) => `My Songs (${count})`,
@@ -142,6 +144,19 @@ export const en = {
     openOrGoLive: "Click to open, double-click to show it live",
     removeFromSelection: "Remove from selection",
     empty: "Nothing selected yet",
+    newFolder: "New folder",
+    newFolderHint: "Create a folder in the selected list",
+    folderHint: "Click to open or close. New entries go into the open folder",
+    renameFolder: "Rename folder",
+    deleteFolder: "Delete folder",
+    duplicateFolder: "Duplicate",
+    copyName: (name: string) => `${name} (copy)`,
+    confirmDeleteFolderTitle: "Delete the folder?",
+    confirmDeleteFolderMessage: (name: string, count: number) =>
+      `The folder “${name}” and its entries (${count}) will be removed from the list. Nothing is deleted from the songbooks, the Bible or the sermons.`,
+    dropOutOfFolder: "Drop here to take it out of the folder",
+    liveInFolder: "Something from this folder is on the output",
+    activeInFolder: "Something from this folder is open",
   },
 
   songRow: {
@@ -190,6 +205,7 @@ export const en = {
       "Each paragraph is shown with its number, the caption is the title and date. An empty line inside a paragraph starts a new slide that carries on as “N. ...”.",
     addParagraph: "Add paragraph",
     removeParagraph: "Remove paragraph",
+    numberTwice: "Paragraph number is written twice",
     deleteBold: "Delete this excerpt.",
     deleteRest: "It is removed from this device and from Selected.",
     confirmDeleteTitle: "Delete the excerpt?",
@@ -257,7 +273,7 @@ export const en = {
       `Messages: ${shown} of ${total}`,
     count: (total: number) => `Messages: ${total}`,
     noTitlesMatch: "No titles match",
-    paragraphShort: "par.",
+    paragraphShort: "p.",
     titleMatch: "title",
     loadOrGoLive: "Click to load, double-click to send to the outputs",
   },

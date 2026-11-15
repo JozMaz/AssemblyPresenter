@@ -79,7 +79,7 @@ export function newOwnItem(kind: OwnKind): OwnItem {
     kind,
     date: "",
     location: "",
-    paragraphs: [newParagraph(1)],
+    paragraphs: [newParagraph(null)],
   };
 }
 
@@ -202,7 +202,7 @@ export function chunkProse(text: string): string[] {
   return chunks;
 }
 
-const PARAGRAPH_START = /^(\d{1,4})\s+(\S.*)$/u;
+const PARAGRAPH_START = /^(\d{1,4})\.?\s+(\.\.\.\s*)?(\S.*)$/u;
 
 export function parseNumberedParagraphs(
   text: string,
@@ -217,8 +217,11 @@ export function parseNumberedParagraphs(
   for (const line of lines) {
     const match = PARAGRAPH_START.exec(line);
     const last = paragraphs.at(-1);
-    if (match && (!last || Number(match[1]) === last.number + 1)) {
-      paragraphs.push({ number: Number(match[1]), lines: [match[2]] });
+    const number = match ? Number(match[1]) : NaN;
+    if (match && (!last || number === last.number + 1)) {
+      paragraphs.push({ number, lines: [match[3]] });
+    } else if (match?.[2] && last && number === last.number) {
+      last.lines.push(match[3]);
     } else {
       last?.lines.push(line);
     }
@@ -263,7 +266,7 @@ export function ownItemToApiItem(item: OwnItem): ApiItem {
   if (item.kind === "text") return ownTextToApiItem(item);
   const chunks: { pnum: number; lines: string[]; html: string }[] = [];
   item.paragraphs.forEach((paragraph, index) => {
-    const pnum = paragraph.number ?? index + 1;
+    const pnum = paragraph.number ?? -(index + 1);
     chunkRichText(paragraphHtml(paragraph), chunkProse).forEach(
       (part, partIndex) => {
         const prefix =

@@ -21,6 +21,26 @@ export function editMenuTemplate(params, t) {
   return items;
 }
 
+export function popupMenu(win, items) {
+  return new Promise((resolve) => {
+    if (!win || !Array.isArray(items) || items.length === 0) {
+      resolve(null);
+      return;
+    }
+    const menu = Menu.buildFromTemplate(
+      items.map((item) => ({
+        label: String(item.label),
+        enabled: item.enabled !== false,
+        click: () => resolve(String(item.id)),
+      })),
+    );
+    menu.popup({
+      window: win,
+      callback: () => setTimeout(() => resolve(null), 100),
+    });
+  });
+}
+
 export function attachEditMenu(win, strings) {
   win.webContents.on("context-menu", (_, params) => {
     const template = editMenuTemplate(params, strings());

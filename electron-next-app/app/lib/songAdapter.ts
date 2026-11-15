@@ -87,18 +87,11 @@ export function toApiItem(
   };
 }
 
-function withoutParagraphNumber(text: string, pnum?: number): string {
-  const prefix = `${pnum}. `;
-  if (pnum === undefined || !text.startsWith(prefix)) return text;
-  const rest = text.slice(prefix.length);
-  return rest.startsWith("... ") ? rest.slice(4) : rest;
-}
-
 export function getSongSections(
   item: ApiItem,
   typeLabels: SectionTypeLabels,
 ): SectionListItem[] {
-  return item.sections.map((s, i) => ({
+  return item.sections.map((s) => ({
     label: item.isMessage
       ? ""
       : item.isBible
@@ -108,10 +101,6 @@ export function getSongSections(
     previewPrimary2: s.secondary?.length ? "" : (s.primary[1] ?? ""),
     previewSecondary: s.secondary?.[0] ?? "",
     fullText: s.primary.join("\n"),
-    copyText: withoutParagraphNumber(
-      s.primary.join("\n"),
-      item.messageMeta?.pnums[i],
-    ),
     html: s.html,
   }));
 }
