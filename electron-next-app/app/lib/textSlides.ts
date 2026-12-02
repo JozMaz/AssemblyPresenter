@@ -26,7 +26,7 @@ function measureBox(fontSize: number): HTMLDivElement {
       top: "0",
       visibility: "hidden",
       width: `${TEXT_WIDTH}px`,
-      fontFamily: "var(--font-myriad-pro), Arial, Helvetica, sans-serif",
+      fontFamily: "var(--font-myriad-text), Arial, Helvetica, sans-serif",
       fontWeight: "400",
       lineHeight: "1.3",
       whiteSpace: "normal",

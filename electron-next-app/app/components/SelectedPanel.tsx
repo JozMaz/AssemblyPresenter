@@ -125,7 +125,6 @@ export default function SelectedPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const listRef = useRef<HTMLDivElement>(null);
 
   const folderIds = new Set(folders.map((folder) => folder.id));
   const byFolder = new Map<string, SelectedEntry[]>();
@@ -139,6 +138,11 @@ export default function SelectedPanel({
       loose.push(entry);
     }
   }
+
+  const openFolder = folders.find((folder) => folder.open);
+  const viewFolderId = openFolder?.id;
+  const visible = openFolder ? (byFolder.get(openFolder.id) ?? []) : loose;
+  const showLooseTab = folders.length > 0 && loose.length > 0;
 
   const endDrag = () => {
     setDrag(null);
@@ -158,23 +162,9 @@ export default function SelectedPanel({
     setEditingId(folder.id);
   };
 
-  const toggleFolder = (folder: SelectedFolder, header: HTMLElement) => {
-    const list = listRef.current;
-    if (folder.open && list) {
-      const block = header.parentElement;
-      requestAnimationFrame(() => {
-        if (!block) return;
-        const above =
-          block.getBoundingClientRect().top - list.getBoundingClientRect().top;
-        if (above < 0) list.scrollTop += above;
-      });
-    }
-    onFoldersChange(
-      folders.map((f) => ({
-        ...f,
-        open: f.id === folder.id ? !f.open : false,
-      })),
-    );
+  const showFolder = (id: string | undefined) => {
+    if (id === viewFolderId) return;
+    onFoldersChange(folders.map((f) => ({ ...f, open: f.id === id })));
   };
 
   const finishRename = (id: string, value: string | null) => {
@@ -187,6 +177,40 @@ export default function SelectedPanel({
   const askDeleteFolder = (folder: SelectedFolder) => {
     if ((byFolder.get(folder.id)?.length ?? 0) === 0) onDeleteFolder(folder.id);
     else setConfirmFolder(folder);
+  };
+
+  const openFolderMenu = (folder: SelectedFolder) => {
+    const api = window.api;
+    if (!api) return;
+    void api
+      .popupMenu([
+        { id: "rename", label: t.selectedPanel.renameFolder },
+        { id: "duplicate", label: t.selectedPanel.duplicateFolder },
+        { id: "delete", label: t.selectedPanel.deleteFolder },
+      ])
+      .then((choice) => {
+        if (choice === "rename") setEditingId(folder.id);
+        else if (choice === "delete") askDeleteFolder(folder);
+        else if (choice === "duplicate") {
+          onDuplicateFolder(
+            folder.id,
+            uniqueName(t.selectedPanel.copyName(folder.name), folders),
+          );
+        }
+      });
+  };
+
+  const tabAccepts = (id: string | undefined) => {
+    if (drag?.kind === "entry") return drag.folderId !== id;
+    if (drag?.kind === "folder") return !!id && drag.id !== id;
+    return false;
+  };
+
+  const dropOnTab = (id: string | undefined) => {
+    if (drag?.kind === "entry") onMove(drag.rowId, id);
+    else if (drag?.kind === "folder" && id) {
+      onFoldersChange(moveFolder(folders, drag.id, id));
+    }
   };
 
   const renderEntry = (entry: SelectedEntry, folderId: string | undefined) => {
@@ -290,146 +314,147 @@ export default function SelectedPanel({
     );
   };
 
-  const renderFolder = (folder: SelectedFolder) => {
-    const items = byFolder.get(folder.id) ?? [];
-    const editing = editingId === folder.id;
-    const isDragged = drag?.kind === "folder" && drag.id === folder.id;
-    const isOver =
-      over === `folder:${folder.id}` &&
-      !isDragged &&
-      !(drag?.kind === "entry" && drag.folderId === folder.id);
-    const hasLive = items.some((entry) => keyMatches(entry.key, liveKey));
-    const hasActive = items.some((entry) => keyMatches(entry.key, activeKey));
+  const renderTab = (folder: SelectedFolder | null) => {
+    const id = folder?.id;
+    const overKey = `tab:${id ?? ""}`;
+    const items = folder ? (byFolder.get(folder.id) ?? []) : loose;
+    const active = viewFolderId === id;
+    const editing = !!folder && editingId === folder.id;
+    const isDragged = !!folder && drag?.kind === "folder" && drag.id === folder.id;
+    const isOver = over === overKey;
+    const hasLive =
+      !active && items.some((entry) => keyMatches(entry.key, liveKey));
+    const hasActive =
+      !active && items.some((entry) => keyMatches(entry.key, activeKey));
     return (
       <div
-        key={folder.id}
+        key={id ?? ""}
+        draggable={!!folder && !editing}
+        onDragStart={(e) => {
+          if (!folder) return;
+          setDrag({ kind: "folder", id: folder.id });
+          e.dataTransfer.effectAllowed = "move";
+        }}
+        onDragEnd={endDrag}
         onDragOver={(e) => {
-          if (!drag || isDragged) return;
+          if (!tabAccepts(id)) return;
           e.preventDefault();
-          e.stopPropagation();
           e.dataTransfer.dropEffect = "move";
-          hover(`folder:${folder.id}`);
+          hover(overKey);
+        }}
+        onDragLeave={(e) => {
+          if (
+            over === overKey &&
+            !e.currentTarget.contains(e.relatedTarget as Node | null)
+          ) {
+            setOver(null);
+          }
         }}
         onDrop={(e) => {
           e.preventDefault();
-          e.stopPropagation();
-          if (drag?.kind === "entry") onMove(drag.rowId, folder.id);
-          else if (drag?.kind === "folder") {
-            onFoldersChange(moveFolder(folders, drag.id, folder.id));
-          }
+          dropOnTab(id);
           endDrag();
         }}
+        onClick={() => {
+          if (!editing) showFolder(id);
+        }}
+        onDoubleClick={() => {
+          if (folder) setEditingId(folder.id);
+        }}
+        onContextMenu={(e) => {
+          if (!folder || editing) return;
+          e.preventDefault();
+          openFolderMenu(folder);
+        }}
+        title={
+          folder
+            ? `${folder.name}\n${t.selectedPanel.folderHint}`
+            : t.selectedPanel.looseHint
+        }
+        className={`min-w-0 flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold select-none cursor-pointer transition-colors ${
+          editing ? "w-44" : active ? "max-w-full" : "max-w-44"
+        } ${isDragged ? "opacity-40" : ""} ${
+          isOver
+            ? "border-primary bg-primary/10 text-primary"
+            : active
+              ? "border-primary bg-primary text-white hover:bg-primary-hover"
+              : "border-border bg-surface-secondary text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+        }`}
       >
-        <div
-          draggable={!editing}
-          onDragStart={(e) => {
-            setDrag({ kind: "folder", id: folder.id });
-            e.dataTransfer.effectAllowed = "move";
-          }}
-          onDragEnd={endDrag}
-          onClick={(e) => {
-            if (!editing) toggleFolder(folder, e.currentTarget);
-          }}
-          onContextMenu={(e) => {
-            const api = window.api;
-            if (editing || !api) return;
-            e.preventDefault();
-            void api
-              .popupMenu([
-                { id: "duplicate", label: t.selectedPanel.duplicateFolder },
-              ])
-              .then((choice) => {
-                if (choice !== "duplicate") return;
-                onDuplicateFolder(
-                  folder.id,
-                  uniqueName(t.selectedPanel.copyName(folder.name), folders),
-                );
-              });
-          }}
-          title={t.selectedPanel.folderHint}
-          className={`flex items-center gap-1.5 px-1.5 py-1 rounded border cursor-pointer select-none transition-colors ${
-            folder.open ? "sticky top-0 z-10" : ""
-          } ${isDragged ? "opacity-40" : ""} ${
-            isOver
-              ? "border-primary bg-surface-hover text-primary"
-              : `border-transparent bg-surface hover:bg-surface-hover ${
-                  folder.open ? "text-primary" : "text-text-primary"
-                }`
-          }`}
-        >
-          <Icon
-            name={folder.open ? "ChevronDown" : "ChevronRight"}
-            size={12}
-            className="shrink-0"
+        <Icon
+          name={folder ? (active ? "FolderOpen" : "Folder") : "Inbox"}
+          size={11}
+          className="shrink-0"
+        />
+        {editing ? (
+          <FolderNameInput
+            initial={folder.name}
+            onDone={(name) => finishRename(folder.id, name)}
           />
-          <Icon
-            name={folder.open ? "FolderOpen" : "Folder"}
-            size={13}
-            className="shrink-0"
+        ) : (
+          <>
+            <span className="min-w-0 truncate">
+              {folder ? folder.name : t.selectedPanel.looseTab}
+            </span>
+            <span
+              className={`shrink-0 text-[10px] ${
+                active && !isOver ? "text-white/80" : "text-text-muted"
+              }`}
+            >
+              {items.length}
+            </span>
+          </>
+        )}
+        {(hasLive || hasActive) && (
+          <span
+            title={
+              hasLive
+                ? t.selectedPanel.liveInFolder
+                : t.selectedPanel.activeInFolder
+            }
+            className={`shrink-0 w-1.5 h-1.5 rounded-full ${
+              hasLive ? "bg-primary" : "bg-amber-500"
+            }`}
           />
-          {editing ? (
-            <FolderNameInput
-              initial={folder.name}
-              onDone={(name) => finishRename(folder.id, name)}
-            />
-          ) : (
-            <>
-              <span className="flex-1 min-w-0 flex items-center gap-1.5">
-                <span
-                  title={folder.name}
-                  className="min-w-0 truncate text-xs font-semibold"
-                >
-                  {folder.name}
-                </span>
-                <span className="shrink-0 text-[10px] text-text-muted">
-                  ({items.length})
-                </span>
-                {!folder.open && (hasLive || hasActive) && (
-                  <span
-                    title={
-                      hasLive
-                        ? t.selectedPanel.liveInFolder
-                        : t.selectedPanel.activeInFolder
-                    }
-                    className={`shrink-0 w-1.5 h-1.5 rounded-full ${
-                      hasLive ? "bg-primary" : "bg-amber-500"
-                    }`}
-                  />
-                )}
-              </span>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setEditingId(folder.id);
-                }}
-                title={t.selectedPanel.renameFolder}
-                className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-text-secondary hover:bg-text-secondary hover:text-white transition-colors"
-              >
-                <Icon name="Pencil" size={11} />
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  askDeleteFolder(folder);
-                }}
-                title={t.selectedPanel.deleteFolder}
-                className="shrink-0 w-5 h-5 flex items-center justify-center rounded text-danger hover:bg-danger hover:text-white transition-colors"
-              >
-                <Icon name="Trash2" size={12} />
-              </button>
-            </>
-          )}
-        </div>
-        {folder.open && items.length > 0 && (
-          <div className="ml-3 mt-0.5 mb-1 border-l border-border pl-2 space-y-0.5">
-            {items.map((entry) => renderEntry(entry, folder.id))}
-          </div>
+        )}
+        {folder && active && !editing && (
+          <>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setEditingId(folder.id);
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              title={t.selectedPanel.renameFolder}
+              className="shrink-0 w-4 h-4 flex items-center justify-center rounded text-white/80 hover:bg-white/20 hover:text-white transition-colors"
+            >
+              <Icon name="Pencil" size={10} />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                askDeleteFolder(folder);
+              }}
+              onDoubleClick={(e) => e.stopPropagation()}
+              title={t.selectedPanel.deleteFolder}
+              className="shrink-0 w-4 h-4 flex items-center justify-center rounded text-white/80 hover:bg-danger hover:text-white transition-colors"
+            >
+              <Icon name="Trash2" size={10} />
+            </button>
+          </>
         )}
       </div>
     );
   };
 
   const isEmpty = entries.length === 0 && folders.length === 0;
+  const emptyMessage = isEmpty
+    ? t.selectedPanel.empty
+    : visible.length > 0
+      ? ""
+      : openFolder
+        ? t.selectedPanel.emptyFolder
+        : t.selectedPanel.pickFolder;
 
   return (
     <div className="h-full flex flex-col bg-surface overflow-hidden">
@@ -518,28 +543,46 @@ export default function SelectedPanel({
             </div>
           </div>
 
+          {folders.length > 0 && (
+            <div className="shrink-0 flex flex-wrap gap-1 px-1.5 pb-1.5">
+              {showLooseTab && renderTab(null)}
+              {folders.map(renderTab)}
+            </div>
+          )}
+
           <div
-            ref={listRef}
+            key={viewFolderId ?? ""}
             onDragOver={(e) => {
               if (drag?.kind !== "entry") return;
               e.preventDefault();
               e.dataTransfer.dropEffect = "move";
-              hover("loose");
+              hover("list");
             }}
             onDrop={(e) => {
               e.preventDefault();
-              if (drag?.kind === "entry") onMove(drag.rowId, undefined);
+              if (drag?.kind === "entry") onMove(drag.rowId, viewFolderId);
               endDrag();
             }}
             className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-1.5 pb-1.5"
           >
             <div className="space-y-0.5">
-              {folders.map(renderFolder)}
-              {loose.map((entry) => renderEntry(entry, undefined))}
+              {visible.map((entry) => renderEntry(entry, viewFolderId))}
               {drag?.kind === "entry" && drag.folderId && (
                 <div
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = "move";
+                    hover("out");
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (drag?.kind === "entry") onMove(drag.rowId, undefined);
+                    endDrag();
+                  }}
                   className={`flex items-center justify-center gap-1.5 px-2 py-1.5 rounded border border-dashed text-[10px] transition-colors ${
-                    over === "loose"
+                    over === "out"
                       ? "border-primary bg-primary/10 text-primary"
                       : "border-border-secondary text-text-muted"
                   }`}
@@ -548,9 +591,9 @@ export default function SelectedPanel({
                   {t.selectedPanel.dropOutOfFolder}
                 </div>
               )}
-              {isEmpty && (
+              {emptyMessage && (
                 <p className="text-text-muted text-xs text-center py-2">
-                  {t.selectedPanel.empty}
+                  {emptyMessage}
                 </p>
               )}
               {entries.length > 1 && folders.length === 0 && (

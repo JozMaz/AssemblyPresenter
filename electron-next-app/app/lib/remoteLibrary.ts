@@ -14,7 +14,7 @@ import {
   type RemoteAnswer,
   type RemoteRow,
 } from "./remoteTypes";
-import { scoreMatch } from "./searchScore";
+import { scoreMatch, songNumberBonus } from "./searchScore";
 import { buildSearchIndex, normalizeSearch } from "./textUtils";
 import type { ApiItem, SongBookKey } from "./types";
 
@@ -216,7 +216,13 @@ async function searchSongs(
     exact,
   );
   if (!scored) return [];
-  return scored.slice(0, SEARCH_LIMITS.songs).map(({ item }) => ({
+  const ranked = scored
+    .map(({ item, score }) => ({
+      item,
+      score: score + songNumberBonus(item.song.number, tokens),
+    }))
+    .sort((a, b) => b.score - a.score);
+  return ranked.slice(0, SEARCH_LIMITS.songs).map(({ item }) => ({
     ref: `song:${item.song.id}`,
     primary: item.song.title,
     secondary: snippet(item.song.fullText, tokens),

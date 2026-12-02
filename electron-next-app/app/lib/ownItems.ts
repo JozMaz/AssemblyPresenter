@@ -8,7 +8,7 @@ import {
 } from "./richText";
 import { buildSectionsAndSlides } from "./songSchema";
 import { normalizeLineBreaks } from "./textUtils";
-import type { ApiItem, SectionEntry } from "./types";
+import type { ApiItem, MessageChunk, SectionEntry } from "./types";
 
 export interface OwnParagraph {
   id: string;
@@ -148,6 +148,14 @@ const proseParts = (text: string): string[] =>
     .filter(Boolean);
 
 export const toProse = (text: string): string => proseParts(text).join("\n\n");
+
+export const chunksToExcerptText = (chunks: MessageChunk[]): string =>
+  chunks
+    .map((chunk, i) =>
+      i === 0 ? chunk.text : `${chunk.continues ? " " : "\n"}${chunk.text}`,
+    )
+    .join("")
+    .replace(/\n/g, "\n\n");
 
 export const paragraphHtml = (paragraph: OwnParagraph): string =>
   paragraph.html ?? paragraphsToRichText(proseParts(paragraph.text));

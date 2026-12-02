@@ -153,7 +153,12 @@ export const pl: Dict = {
     newFolder: "Nowy folder",
     newFolderHint: "Utwórz folder na liście wybranych",
     folderHint:
-      "Kliknij, aby otworzyć lub zamknąć. Nowe pozycje trafiają do otwartego folderu",
+      "Kliknij, aby otworzyć. Kliknij dwukrotnie, aby zmienić nazwę, prawym przyciskiem – więcej opcji. Nowe pozycje trafiają do otwartego folderu",
+    looseTab: "Bez folderu",
+    looseHint:
+      "Pozycje poza folderami. Nowe pozycje trafiają tutaj, gdy żaden folder nie jest otwarty",
+    emptyFolder: "Folder jest pusty. Nowe pozycje trafią tutaj",
+    pickFolder: "Wybierz folder powyżej",
     renameFolder: "Zmień nazwę folderu",
     deleteFolder: "Usuń folder",
     duplicateFolder: "Duplikuj",

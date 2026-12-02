@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as cheerio from "cheerio";
+import { rechunk } from "./message-chunks.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -55,7 +56,8 @@ function parseMh(html) {
     if (/^\d+$/.test(pnumText)) currentPnum = Number(pnumText);
     $el.find("div.pnum").remove();
     const text = collapse($el.text());
-    if (text) chunks.push({ pnum: currentPnum, text });
+    const kind = $el.hasClass("wmb") ? "text" : "line";
+    if (text) chunks.push({ pnum: currentPnum, text, kind });
   });
 
   return { title, location, chunks };
@@ -75,8 +77,10 @@ function parseVgr(items) {
       if (/^\d+$/.test(pn)) currentPnum = Number(pn);
       $p.find("span.pn").remove();
       $p.find("span.eagle").remove();
+      $p.find("span.st").after(" ");
       const text = collapse($p.text());
-      if (text) chunks.push({ pnum: currentPnum, text });
+      const kind = /\bnormal(_pn)?\b/.test($p.attr("class") ?? "") ? "text" : "line";
+      if (text) chunks.push({ pnum: currentPnum, text, kind });
     });
   }
   return chunks;
@@ -128,6 +132,12 @@ for (const date of vgrOnly) {
   written[date] = { title, location: vgrLocationByDate[date] || "", chunks };
 }
 
+const blockCount = Object.values(written).reduce(
+  (n, d) => n + d.chunks.length,
+  0,
+);
+for (const data of Object.values(written)) data.chunks = rechunk(data.chunks);
+
 for (const [date, data] of Object.entries(written)) {
   fs.writeFileSync(
     path.join(OUT_DIR, `${date}.json`),
@@ -162,7 +172,7 @@ const totalChunks = Object.values(written).reduce(
 console.log(`MH texts: ${mhDates.length}`);
 console.log(`VGR-only texts: ${vgrOnly.length}`);
 console.log(
-  `Total texts written: ${Object.keys(written).length}, chunks: ${totalChunks}`,
+  `Total texts written: ${Object.keys(written).length}, blocks: ${blockCount}, chunks: ${totalChunks}`,
 );
 console.log(
   `Titles entries: ${titles.length} (added: ${addedTitles.join(", ") || "none"})`,

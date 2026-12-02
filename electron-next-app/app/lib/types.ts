@@ -22,10 +22,16 @@ export interface MessageTitlesEntry {
   date: string;
   titles: MessageTitleTranslator[];
 }
+export interface MessageChunk {
+  pnum: number;
+  text: string;
+  continues?: boolean;
+}
+
 export interface MessageTextEntry {
   title: string;
   location: string;
-  chunks: { pnum: number; text: string }[];
+  chunks: MessageChunk[];
 }
 
 export interface OrgRecord {

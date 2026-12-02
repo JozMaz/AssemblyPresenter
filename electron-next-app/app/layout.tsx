@@ -37,6 +37,23 @@ const myriadPro = localFont({
   display: "swap",
 });
 
+const myriadProText = localFont({
+  src: [
+    {
+      path: "../public/fonts/MyriadPro/MyriadProSemiBold/MyriadProSemiBold.woff",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../public/fonts/MyriadPro/MyriadProBold/MyriadProBold.woff",
+      weight: "700",
+      style: "normal",
+    },
+  ],
+  variable: "--font-myriad-text",
+  display: "swap",
+});
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -48,7 +65,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className={`${geistMono.variable} ${myriadPro.variable} antialiased`}
+        className={`${geistMono.variable} ${myriadPro.variable} ${myriadProText.variable} antialiased`}
       >
         <I18nProvider>{children}</I18nProvider>
       </body>

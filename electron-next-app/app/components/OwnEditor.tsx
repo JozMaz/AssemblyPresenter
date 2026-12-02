@@ -9,8 +9,10 @@ import {
   type MessageCatalogRow,
 } from "../lib/messageIndex";
 import { scoreMatch } from "../lib/searchScore";
+import type { MessageChunk } from "../lib/types";
 import { normalizeSearch } from "../lib/textUtils";
 import {
+  chunksToExcerptText,
   newParagraph,
   paragraphHtml,
   parseNumberedParagraphs,
@@ -42,7 +44,7 @@ function ChunkPicker({
   onPick,
 }: {
   pnum: number;
-  chunks: { text: string }[];
+  chunks: MessageChunk[];
   onPick: (text: string) => void;
 }) {
   const { t } = useI18n();
@@ -56,7 +58,7 @@ function ChunkPicker({
       {chunks.length > 1 && (
         <button
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onPick(chunks.map((c) => c.text).join("\n\n"))}
+          onClick={() => onPick(chunksToExcerptText(chunks))}
           className={rowClass}
         >
           <span className="text-xs font-semibold text-primary shrink-0">
@@ -68,7 +70,7 @@ function ChunkPicker({
         <button
           key={i}
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => onPick(chunk.text)}
+          onClick={() => onPick(chunksToExcerptText([chunk]))}
           className={rowClass}
         >
           <span className="text-xs font-semibold text-primary shrink-0 w-8">
@@ -129,7 +131,7 @@ export default function OwnEditor({
 
   const [sermon, setSermon] = useState<{
     date: string;
-    chunks: { pnum: number; text: string }[];
+    chunks: MessageChunk[];
   } | null>(null);
   const [numberFocus, setNumberFocus] = useState<string | null>(null);
   const sermonDate = item.date.trim();

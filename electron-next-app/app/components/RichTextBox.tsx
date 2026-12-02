@@ -270,7 +270,7 @@ export default function RichTextBox({
             split();
           }
         }}
-        className="rich-text relative min-h-20 px-3 py-2 text-sm leading-snug text-text-primary focus:outline-none"
+        className="rich-text relative min-h-20 px-3 py-2 text-sm font-(family-name:--font-myriad-text) leading-snug text-text-primary focus:outline-none"
       />
     </div>
   );

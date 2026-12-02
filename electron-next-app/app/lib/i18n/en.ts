@@ -146,7 +146,13 @@ export const en = {
     empty: "Nothing selected yet",
     newFolder: "New folder",
     newFolderHint: "Create a folder in the selected list",
-    folderHint: "Click to open or close. New entries go into the open folder",
+    folderHint:
+      "Click to open. Double-click to rename, right-click for more. New entries go into the open folder",
+    looseTab: "No folder",
+    looseHint:
+      "Entries outside folders. New entries go here when no folder is open",
+    emptyFolder: "This folder is empty. New entries will go here",
+    pickFolder: "Pick a folder above",
     renameFolder: "Rename folder",
     deleteFolder: "Delete folder",
     duplicateFolder: "Duplicate",

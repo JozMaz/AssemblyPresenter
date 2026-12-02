@@ -2,6 +2,19 @@ const PHRASE_BONUS = 1_000_000;
 const RUN_BONUS = 10_000;
 const COVERAGE_BONUS = 100;
 const WORD_START_BONUS = 5;
+const NUMBER_EXACT_BONUS = 2_000_000_000_000;
+const NUMBER_PREFIX_BONUS = 1_000_000_000_000;
+const NUMBER_STEP = 1_000_000;
+
+export function songNumberBonus(number: number | null, tokens: string[]): number {
+  if (number === null || tokens.length !== 1 || !/^\d+$/.test(tokens[0]))
+    return 0;
+  const digits = String(number);
+  if (digits === String(Number(tokens[0]))) return NUMBER_EXACT_BONUS;
+  if (digits.startsWith(tokens[0]))
+    return NUMBER_PREFIX_BONUS - number * NUMBER_STEP;
+  return 0;
+}
 
 function hasRun(idx: string, run: string[]): boolean {
   return idx.includes(run.join(" ")) || idx.includes(run.join(""));

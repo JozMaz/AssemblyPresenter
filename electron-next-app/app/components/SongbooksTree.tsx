@@ -11,6 +11,7 @@ import {
 import type { ApiItem, SongBookKey } from "../lib/types";
 import { normalizeSearch } from "../lib/textUtils";
 import { scoreItemsAsync } from "../lib/asyncSearch";
+import { songNumberBonus } from "../lib/searchScore";
 import { SONGBOOK_KEYS } from "../hooks/useSongbooks";
 import Icon from "./Icon";
 import SongListRow from "./SongListRow";
@@ -108,7 +109,11 @@ export default function SongbooksTree({
         );
         if (!scored) return;
         for (const { item, score } of scored) {
-          all.push({ item, bookKey: key, score });
+          all.push({
+            item,
+            bookKey: key,
+            score: score + songNumberBonus(item.number, tokens),
+          });
         }
       }
       all.sort((a, b) => b.score - a.score);
