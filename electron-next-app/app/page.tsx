@@ -5,6 +5,13 @@ import "allotment/dist/style.css";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { getMessageText } from "./lib/messageIndex";
+import {
+  messageChunkText,
+  messageSlideHtml,
+  messageSlides,
+  sectionOfChunk,
+  sectionOfParagraph,
+} from "./lib/messageSlides";
 
 import type {
   ApiItem,
@@ -601,15 +608,17 @@ function HomeContent({
     const entry = await getMessageText(dateKey);
     if (!entry || entry.chunks.length === 0) return null;
 
-    const withOrder = entry.chunks.map((c, i) => {
-      const isFirstOfParagraph = i === 0 || entry.chunks[i - 1].pnum !== c.pnum;
-      const prefix = isFirstOfParagraph ? `${c.pnum}. ` : `${c.pnum}. ... `;
+    const groups = await messageSlides(entry.chunks);
+    const withOrder = groups.map((group, i) => {
+      const parts = group.map((index) => messageChunkText(entry.chunks, index));
+      const text = parts.join("\n");
       return {
         order: i + 1,
         type: "verse" as const,
         number: i + 1,
-        lines: [prefix + c.text],
-        slides: [[prefix + c.text]],
+        lines: [text],
+        slides: [[text]],
+        html: messageSlideHtml(parts),
       };
     });
     const { sections, slides } = buildSectionsAndSlides(withOrder);
@@ -634,7 +643,11 @@ function HomeContent({
         dateKey,
         title: entry.title || title,
         location: entry.location || "",
-        pnums: entry.chunks.map((c) => c.pnum),
+        pnums: groups.map((group) => entry.chunks[group[0]].pnum),
+        lastPnums: groups.map(
+          (group) => entry.chunks[group[group.length - 1]].pnum,
+        ),
+        chunkStarts: groups.map((group) => group[0]),
       },
     };
   };
@@ -646,8 +659,9 @@ function HomeContent({
   ) => {
     const item = await buildMessageItem(dateKey, title);
     if (!item) return;
-    const chunkIdx =
-      item.messageMeta?.pnums.findIndex((p) => p >= pnum) ?? -1;
+    const chunkIdx = item.messageMeta
+      ? sectionOfParagraph(item.messageMeta, pnum)
+      : -1;
     const fromOwn = player.currentSong?.ownMeta;
     setOwnReturn(
       fromOwn
@@ -681,12 +695,12 @@ function HomeContent({
     const item = await buildMessageItem(dateKey, title);
     if (!item) return;
     player.sendFirstPart(item);
-    if (
-      chunkIdx !== undefined &&
-      chunkIdx >= 0 &&
-      chunkIdx < item.sections.length
-    ) {
-      player.goToSection(chunkIdx, goLive);
+    const section =
+      chunkIdx !== undefined && item.messageMeta
+        ? sectionOfChunk(item.messageMeta, chunkIdx)
+        : -1;
+    if (section >= 0 && section < item.sections.length) {
+      player.goToSection(section, goLive);
     }
   };
 

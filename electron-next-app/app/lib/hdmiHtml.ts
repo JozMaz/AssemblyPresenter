@@ -24,9 +24,14 @@ const labelRow = (label: string): string =>
     ? `<div class="title-row"><span class="sequence">${escapeHtml(label)}</span></div>`
     : "";
 
-const linedLabelRow = (label: string, side: "top" | "bottom"): string => {
+const linedLabelRow = (
+  label: string,
+  side: "top" | "bottom",
+  italic = false,
+): string => {
   if (!label) return "";
-  const name = `<span class="sequence">${escapeHtml(label)}</span>`;
+  const style = italic ? ` style="font-style: italic"` : "";
+  const name = `<span class="sequence"${style}>${escapeHtml(label)}</span>`;
   const line = `<div class="divider label-divider"></div>`;
   return `<div class="title-row lined">${
     side === "top" ? name + line : line + name
@@ -112,6 +117,7 @@ function buildCenteredHtml(
     message?: boolean;
     spacerTop?: boolean;
     html?: string;
+    italicLabels?: boolean;
   } = {},
 ) {
   const textClass = [
@@ -124,12 +130,12 @@ function buildCenteredHtml(
     .join(" ");
   const top =
     topLabel || !options.spacerTop
-      ? linedLabelRow(topLabel, "top")
+      ? linedLabelRow(topLabel, "top", options.italicLabels)
       : `<div class="title-row spacer"></div>`;
   return (
     top +
     `<div class="text-block"><div class="${textClass}">${options.html ?? linesToHtml(lines)}</div></div>` +
-    linedLabelRow(bottomLabel, "bottom")
+    linedLabelRow(bottomLabel, "bottom", options.italicLabels)
   );
 }
 
@@ -208,11 +214,14 @@ export function buildOutputHtml({
   if (song.isMessage && song.messageMeta) {
     const top = chrome.header ? sectionLabel : "";
     const bottom = chrome.footer ? sectionLabel : "";
-    return buildCenteredHtml(text.primary, top, bottom, {
+    const flow = lower && !song.ownMeta;
+    const unbreak = (s: string) => (flow ? s.replace(/\n/g, " ") : s);
+    return buildCenteredHtml(text.primary.map(unbreak), top, bottom, {
       justify: true,
       message: true,
       spacerTop: !lower && !top && bottom !== "",
-      html: text.html,
+      html: text.html && unbreak(text.html),
+      italicLabels: true,
     });
   }
 

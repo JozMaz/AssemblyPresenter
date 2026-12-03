@@ -74,18 +74,38 @@ function lineEndCost(token) {
 
 const SHORT_LINE = 120;
 const DIALOGUE = /^[„"«—–-]|^[^„"«.!?]{0,60}:\s*[„"«]/u;
+const SENTENCE_END = /[.!?…]["”»’')\]]*$/u;
+const RESUMED = /^(\.\.\.|…)/u;
 
-const isLineLike = (block) =>
-  block.kind === "line" ||
-  block.text.length <= SHORT_LINE ||
-  DIALOGUE.test(block.text);
+const isShort = (block) => !!block && block.text.length <= SHORT_LINE;
+
+const inShortRun = (blocks, i) =>
+  isShort(blocks[i]) && (isShort(blocks[i - 1]) || isShort(blocks[i + 1]));
+
+const continuesSentence = (block, next) =>
+  /[\p{L}\p{N}]$/u.test(block.text) && /^[\p{Ll}„"«—–-]/u.test(next.text);
+
+function breaksBetween(blocks, i) {
+  const block = blocks[i];
+  const next = blocks[i + 1];
+  if (block.kind === "line" || next.kind === "line") return true;
+  if (inShortRun(blocks, i) || inShortRun(blocks, i + 1)) return true;
+  if (DIALOGUE.test(block.text) || DIALOGUE.test(next.text))
+    return !continuesSentence(block, next);
+  if (isShort(block) || isShort(next))
+    return (
+      RESUMED.test(next.text) ||
+      (!SENTENCE_END.test(block.text) && !continuesSentence(block, next))
+    );
+  return false;
+}
 
 function splitParagraph(blocks) {
   const tokens = [];
   blocks.forEach((block, b) => {
     const words = block.text.split(/\s+/).filter(Boolean);
     const next = blocks[b + 1];
-    const breaksLine = !!next && (isLineLike(block) || isLineLike(next));
+    const breaksLine = !!next && breaksBetween(blocks, b);
     words.forEach((word, w) => {
       const blockEnd = w === words.length - 1;
       tokens.push({ word, blockEnd, sep: blockEnd && breaksLine ? "\n" : " " });

@@ -111,22 +111,51 @@ function collectFiles() {
   return files;
 }
 
+const ATTEMPTS = 4;
+const RETRY_DELAY_MS = 5000;
+
+const pause = (ms) =>
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function putObject(key, localPath) {
+  const cmd = `npx wrangler r2 object put "${BUCKET}/${key}" --file="${localPath}" --content-type="application/json" --remote`;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execSync(cmd, { stdio: ["ignore", "pipe", "pipe"] });
+      return;
+    } catch (err) {
+      if (attempt === ATTEMPTS) throw err;
+      process.stdout.write(`retry ${attempt}/${ATTEMPTS - 1} ... `);
+      pause(RETRY_DELAY_MS * attempt);
+    }
+  }
+}
+
 function uploadOne(file) {
   if (isSongKey(file.key) && !includeSongs) {
     throw new Error(`Refusing to upload a song file: ${file.key}`);
   }
-  const cmd = `npx wrangler r2 object put "${BUCKET}/${file.key}" --file="${file.localPath}" --content-type="application/json" --remote`;
-  execSync(cmd, { stdio: ["ignore", "pipe", "pipe"] });
+  putObject(file.key, file.localPath);
 }
 
 function uploadManifest(manifest) {
   const tmp = path.join(ROOT, ".manifest.tmp.json");
   fs.writeFileSync(tmp, JSON.stringify(manifest, null, 2));
   try {
-    const cmd = `npx wrangler r2 object put "${BUCKET}/manifest.json" --file="${tmp}" --content-type="application/json" --remote`;
-    execSync(cmd, { stdio: ["ignore", "pipe", "pipe"] });
+    putObject("manifest.json", tmp);
   } finally {
     fs.unlinkSync(tmp);
+  }
+}
+
+async function cloudHash(key) {
+  try {
+    const res = await fetch(`${WORKER_URL}/${key}`, { cache: "no-store" });
+    await res.body?.cancel();
+    if (!res.ok) return null;
+    return (res.headers.get("etag") || "").replace(/^W\//, "").replace(/"/g, "");
+  } catch {
+    return null;
   }
 }
 
@@ -180,6 +209,7 @@ console.log(`Found ${files.length} local files. Comparing…`);
 let totalBytes = 0;
 let uploaded = 0;
 let skipped = 0;
+let present = 0;
 let i = 0;
 const uploadedFiles = [];
 for (const f of files) {
@@ -196,6 +226,12 @@ for (const f of files) {
   process.stdout.write(
     `[${i}/${files.length}] ${f.key} (${(f.size / 1024).toFixed(1)} KB) ... `,
   );
+  if (!forceAll && (await cloudHash(f.key)) === f.hash) {
+    console.log("already in cloud");
+    uploadedFiles.push(f);
+    present++;
+    continue;
+  }
   if (dryRun) {
     console.log("would upload");
     uploadedFiles.push(f);
@@ -216,9 +252,11 @@ for (const f of files) {
   }
 }
 console.log("");
-console.log(`Uploaded ${uploaded}, skipped ${skipped} unchanged.`);
+console.log(
+  `Uploaded ${uploaded}, already in cloud ${present}, skipped ${skipped} unchanged.`,
+);
 
-if (uploaded === 0) {
+if (uploadedFiles.length === 0) {
   console.log("Nothing changed. Manifest stays as-is on cloud.");
 } else {
   const mergedFiles = { ...remoteFiles };

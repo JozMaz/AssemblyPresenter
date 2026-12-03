@@ -1,5 +1,6 @@
 import type { BibleKey } from "./bibleData";
 import { formatKey } from "./musicKeys";
+import { sectionOfParagraph } from "./messageSlides";
 import { newOwnId, ownEntryKey } from "./ownItems";
 import type { ApiItem, SongSource } from "./types";
 
@@ -35,6 +36,7 @@ export interface SelectedMessage extends SelectedBase {
   location: string;
   chunkIdx?: number;
   pnum?: number;
+  lastPnum?: number;
   part?: number;
   parts?: number;
 }
@@ -130,11 +132,13 @@ export function entryFor(
     if (pnum === undefined) return whole;
     const parts = pnums.filter((p) => p === pnum).length;
     const part = sectionIndex - pnums.indexOf(pnum) + 1;
+    const lastPnum = meta.lastPnums?.[sectionIndex] ?? pnum;
     return {
       ...whole,
       key: messageChunkKey(meta.dateKey, pnum, part, parts),
       chunkIdx: sectionIndex,
       pnum,
+      ...(lastPnum !== pnum ? { lastPnum } : {}),
       ...(parts > 1 ? { part, parts } : {}),
     };
   }
@@ -164,9 +168,13 @@ export function sectionInItem(
 ): number | undefined {
   if (entry.kind === "bible") return entry.verseIdx;
   if (entry.kind !== "message" || entry.pnum === undefined) return undefined;
-  const pnums = item.messageMeta?.pnums ?? [];
+  const meta = item.messageMeta;
+  const pnums = meta?.pnums ?? [];
   const first = pnums.indexOf(entry.pnum);
-  if (first === -1) return entry.chunkIdx;
+  if (first === -1) {
+    const merged = meta ? sectionOfParagraph(meta, entry.pnum) : -1;
+    return merged >= 0 && pnums[merged] < entry.pnum ? merged : entry.chunkIdx;
+  }
   const index = first + (entry.part ?? 1) - 1;
   return pnums[index] === entry.pnum ? index : first;
 }

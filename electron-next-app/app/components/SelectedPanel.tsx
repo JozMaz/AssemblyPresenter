@@ -219,6 +219,8 @@ export default function SelectedPanel({
     const paragraph =
       entry.kind === "message" && entry.pnum !== undefined
         ? `${t.messagesBrowser.paragraphShort} ${entry.pnum}${
+            entry.lastPnum ? `–${entry.lastPnum}` : ""
+          }${
             entry.part && entry.parts ? ` · ${entry.part}/${entry.parts}` : ""
           }`
         : "";

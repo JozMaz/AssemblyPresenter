@@ -298,6 +298,8 @@ export interface MessageMeta {
   title: string;
   location: string;
   pnums: number[];
+  lastPnums?: number[];
+  chunkStarts?: number[];
 }
 
 export interface OwnMeta {
