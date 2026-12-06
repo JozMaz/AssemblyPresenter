@@ -1,5 +1,10 @@
 import type { BibleKey } from "./bibleData";
 import type {
+  GraphicImage,
+  GraphicsImportPayload,
+  GraphicTransition,
+} from "./graphics";
+import type {
   RemoteAnswer,
   RemoteAsk,
   RemoteCommand,
@@ -196,6 +201,16 @@ declare global {
         book: SongBookKey,
         data: Songbook,
       ) => Promise<WriteResult>;
+      graphicsLoad: () => Promise<{
+        ok: boolean;
+        library?: unknown;
+        error?: string;
+      }>;
+      graphicsSave: (library: unknown) => Promise<boolean>;
+      graphicsImport: (
+        payload: GraphicsImportPayload,
+      ) => Promise<{ file: string; thumb: string } | null>;
+      graphicsCollect: (release: string[]) => Promise<number>;
       getWriteToken: () => Promise<string | null>;
       setWriteToken: (token: string) => Promise<boolean>;
       readBible: (bible: BibleKey) => Promise<string | null>;
@@ -310,6 +325,15 @@ export interface TextMeta {
   fontSize: number;
 }
 
+export interface GraphicMeta {
+  folderId: string;
+  transition: GraphicTransition;
+  transitionMs: number;
+  autoplay: boolean;
+  intervalSec: number;
+  images: GraphicImage[];
+}
+
 export interface SlideText {
   primary: string[];
   secondary?: string[];
@@ -357,6 +381,8 @@ export interface ApiItem {
   isText?: boolean;
   textMeta?: TextMeta;
   ownMeta?: OwnMeta;
+  isGraphic?: boolean;
+  graphicMeta?: GraphicMeta;
 }
 
 export interface EditorSection {

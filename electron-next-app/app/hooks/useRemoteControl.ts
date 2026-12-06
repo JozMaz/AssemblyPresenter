@@ -57,7 +57,7 @@ const stepLabel = (
   slide: string,
   types: SectionTypeLabels,
 ): string =>
-  item.isText
+  item.isText || item.isGraphic
     ? `${slide} ${(plan.steps[index]?.sectionIndex ?? index) + 1}`
     : sectionLabelFor(item, plan, index, types);
 
@@ -117,7 +117,7 @@ export function useRemoteControl({
         ? t.remote.paragraph
         : song?.isBible
           ? t.remote.verse
-          : song?.isText
+          : song?.isText || song?.isGraphic
             ? t.remote.slide
             : t.remote.section,
       stepIndex,

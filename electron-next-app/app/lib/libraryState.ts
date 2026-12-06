@@ -5,7 +5,12 @@ import type { BibleKey } from "./bibleData";
 import type { SelectedEntry } from "./selection";
 import type { SongBookKey } from "./types";
 
-export type LibraryTab = "songbooks" | "bibles" | "messages" | "own";
+export type LibraryTab =
+  | "songbooks"
+  | "bibles"
+  | "messages"
+  | "own"
+  | "graphics";
 
 export type OpenedKind = SelectedEntry["kind"];
 
@@ -14,6 +19,7 @@ export const TAB_KIND: Record<LibraryTab, OpenedKind> = {
   bibles: "bible",
   messages: "message",
   own: "own",
+  graphics: "graphic",
 };
 
 interface ChapterRef {
@@ -48,6 +54,9 @@ interface LibraryState {
 
   ownSearch: string;
   setOwnSearch: (term: string) => void;
+
+  graphicsSearch: string;
+  setGraphicsSearch: (term: string) => void;
 }
 
 export const useLibraryState = create<LibraryState>((set) => ({
@@ -77,6 +86,9 @@ export const useLibraryState = create<LibraryState>((set) => ({
 
   ownSearch: "",
   setOwnSearch: (ownSearch) => set({ ownSearch }),
+
+  graphicsSearch: "",
+  setGraphicsSearch: (graphicsSearch) => set({ graphicsSearch }),
 }));
 
 const scrollTops = new Map<string, number>();

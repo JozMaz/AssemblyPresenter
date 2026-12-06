@@ -119,6 +119,42 @@
       #content.blackout {
         opacity: 0;
       }
+      #graphics {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        opacity: 1;
+        transition: opacity 0.5s ease-in-out;
+      }
+      #graphics.blackout {
+        opacity: 0;
+      }
+      .graphic-layer {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        background: #000000;
+        opacity: 0;
+        will-change: opacity;
+        transition-property: opacity;
+        transition-timing-function: linear;
+      }
+      .graphic-blur {
+        position: absolute;
+        inset: 0;
+        transition-property: backdrop-filter;
+        transition-timing-function: linear;
+      }
+      .graphic-layer img {
+        position: absolute;
+        left: calc(50% - 50% * var(--zoom, 1));
+        top: calc(50% - 50% * var(--zoom, 1));
+        width: calc(100% * var(--zoom, 1));
+        height: calc(100% * var(--zoom, 1));
+        object-fit: contain;
+        -webkit-user-drag: none;
+      }
       .layer {
         position: absolute;
         inset: 0;
@@ -133,6 +169,9 @@
       }
       .layer.active {
         opacity: 1;
+      }
+      .layer.instant {
+        transition: none;
       }
       html.tight-labels .layer.reader {
         justify-content: center;
@@ -335,6 +374,7 @@
       <div class="layer active"></div>
       <div class="layer"></div>
     </div>
+    <div id="graphics"></div>
     <script>
       const isEmbedded = window.top !== window;
       const isServed = location.protocol.startsWith("http") && !isEmbedded;
@@ -694,40 +734,326 @@
       }
 
       const layers = Array.from(document.querySelectorAll(".layer"));
+      const graphicsRoot = document.getElementById("graphics");
+      const MEDIA_BASE = isServed ? "/graphics/" : "apmedia://graphics/";
+      const DECODE_TIMEOUT_MS = 8000;
+      const CLEANUP_SLACK_MS = 60;
+      const HIDDEN_GRAPHIC = '<div class="graphic-hidden"></div>';
       let frontIndex = 0;
       let shownHtml = null;
+      let shownText = "";
+      let graphicToken = 0;
+      let graphicFade = 0;
+      let graphicKind = "dissolve";
+      let preloaded = null;
+      let blackoutOn = false;
+      let blackoutToken = 0;
+      let revealGate = null;
+      let pendingFrame = 0;
+      let pendingTimer = 0;
+      const SEQUENTIAL_KINDS = ["dip", "blur"];
+      const BLUR_SHARE = 0.02;
+      const FRAME_SLACK_MS = 34;
+
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      const blurPx = () =>
+        Math.max(
+          4,
+          Math.round(document.documentElement.clientWidth * BLUR_SHARE),
+        );
 
       const currentLayer = () => layers[frontIndex];
 
-      function applyUpdate(html) {
-        if (html === shownHtml) return;
-        const wasBlank = !shownHtml;
-        shownHtml = html;
+      const mediaUrl = (file) => MEDIA_BASE + encodeURIComponent(file);
+
+      function readGraphic(html) {
+        if (!html || !html.startsWith('<div class="graphic"')) return null;
+        const holder = document.createElement("template");
+        holder.innerHTML = html;
+        const root = holder.content.firstElementChild;
+        const img = root && root.querySelector("img[data-src]");
+        if (!img) return null;
+        const fade = Number(root.dataset.fade);
+        const kind = root.dataset.transition;
+        return {
+          img,
+          fade: Number.isFinite(fade) && fade > 0 ? fade : 0,
+          kind: SEQUENTIAL_KINDS.includes(kind) ? kind : "dissolve",
+          next: root.dataset.next || "",
+        };
+      }
+
+      function whenDecoded(img) {
+        return new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve();
+          };
+          const timer = setTimeout(finish, DECODE_TIMEOUT_MS);
+          if (typeof img.decode === "function") {
+            img.decode().then(finish, finish);
+          } else {
+            img.addEventListener("load", finish, { once: true });
+            img.addEventListener("error", finish, { once: true });
+          }
+        });
+      }
+
+      function preload(file) {
+        if (!file) return;
+        const img = new Image();
+        img.src = mediaUrl(file);
+        preloaded = img;
+        if (typeof img.decode === "function") img.decode().catch(() => {});
+      }
+
+      const visibleGraphics = () =>
+        Array.from(graphicsRoot.children).filter(
+          (layer) =>
+            layer.classList.contains("shown") &&
+            !layer.classList.contains("leaving"),
+        );
+
+      function blurVeil(layer) {
+        let veil = layer.querySelector(".graphic-blur");
+        if (!veil) {
+          veil = document.createElement("div");
+          veil.className = "graphic-blur";
+          layer.appendChild(veil);
+        }
+        return veil;
+      }
+
+      function setBlur(layer, value, ms) {
+        const veil = blurVeil(layer);
+        veil.style.transitionDuration = ms + "ms";
+        veil.style.backdropFilter = value;
+      }
+
+      function fadeLayer(layer, opacity, ms, blur) {
+        layer.style.transitionDuration = ms + "ms";
+        layer.style.opacity = String(opacity);
+        if (blur !== undefined) setBlur(layer, `blur(${blur}px)`, ms);
+      }
+
+      function resetTextLayer(layer) {
+        layer.style.transition = "";
+        layer.style.filter = "";
+      }
+
+      function fadeOutText(ms, blur) {
+        cancelAnimationFrame(pendingFrame);
+        clearTimeout(pendingTimer);
+        layers.forEach((layer) => {
+          if (!layer.classList.contains("active")) return;
+          layer.style.transition = `opacity ${ms}ms linear, filter ${ms}ms linear`;
+          if (blur !== undefined) layer.style.filter = `blur(${blur}px)`;
+          layer.classList.remove("active");
+        });
+      }
+
+      function clearText() {
+        cancelAnimationFrame(pendingFrame);
+        clearTimeout(pendingTimer);
+        layers.forEach((layer) => {
+          resetTextLayer(layer);
+          layer.classList.add("instant");
+          layer.classList.remove("active", "reader");
+          layer.innerHTML = "";
+          layer.style.transform = "";
+        });
+        void graphicsRoot.offsetWidth;
+        layers.forEach((layer) => layer.classList.remove("instant"));
+        shownText = "";
+        document.documentElement.classList.add("empty");
+      }
+
+      function fadeOutGraphics(ms, blur) {
+        const leaving = Array.from(graphicsRoot.children).filter(
+          (layer) => !layer.classList.contains("leaving"),
+        );
+        if (!leaving.length) return;
+        leaving.forEach((layer) => {
+          const current = getComputedStyle(layer);
+          layer.style.transitionDuration = "0ms";
+          layer.style.opacity = current.opacity;
+          if (blur !== undefined) {
+            const veiled = getComputedStyle(blurVeil(layer)).backdropFilter;
+            setBlur(layer, veiled === "none" ? "blur(0px)" : veiled, 0);
+          }
+          layer.classList.add("leaving");
+        });
+        void graphicsRoot.offsetWidth;
+        leaving.forEach((layer) => {
+          fadeLayer(layer, 0, ms, blur);
+          setTimeout(() => layer.remove(), ms + CLEANUP_SLACK_MS);
+        });
+      }
+
+      async function showGraphic(graphic, hidden) {
+        const token = ++graphicToken;
+        let openGate = null;
+        if (hidden) {
+          graphicsRoot.replaceChildren();
+          clearText();
+          const gate = new Promise((resolve) => {
+            openGate = () => {
+              if (revealGate === gate) revealGate = null;
+              resolve();
+            };
+          });
+          revealGate = gate;
+        }
+        const sequential =
+          !hidden &&
+          !blackoutOn &&
+          graphic.fade > 0 &&
+          SEQUENTIAL_KINDS.includes(graphic.kind);
+        const half = Math.round(graphic.fade / 2);
+        const blur = graphic.kind === "blur" ? blurPx() : undefined;
+        let leaving = Promise.resolve();
+        if (sequential) {
+          if (visibleGraphics().length > 0) fadeOutGraphics(half, blur);
+          else fadeOutText(half, blur);
+          leaving = wait(half + FRAME_SLACK_MS);
+        }
+
+        const layer = document.createElement("div");
+        layer.className = "graphic-layer";
+        const img = document.importNode(graphic.img, true);
+        img.alt = "";
+        img.draggable = false;
+        img.src = mediaUrl(img.dataset.src);
+        layer.appendChild(img);
+        if (blur !== undefined) setBlur(layer, `blur(${blur}px)`, 0);
+        graphicsRoot.appendChild(layer);
+
+        try {
+          await Promise.all([whenDecoded(img), leaving]);
+          if (token !== graphicToken) {
+            layer.remove();
+            return;
+          }
+
+          const fade =
+            hidden || blackoutOn ? 0 : sequential ? half : graphic.fade;
+          graphicFade = graphic.fade;
+          graphicKind = graphic.kind;
+          layer.classList.add("shown");
+          void layer.offsetWidth;
+          fadeLayer(layer, 1, fade, blur === undefined ? undefined : 0);
+          const settle = () => {
+            if (!layer.isConnected || layer.classList.contains("leaving")) return;
+            layer.querySelector(".graphic-blur")?.remove();
+            while (layer.previousElementSibling) {
+              layer.previousElementSibling.remove();
+            }
+            if (token === graphicToken) clearText();
+          };
+          if (fade === 0) settle();
+          else setTimeout(settle, fade + CLEANUP_SLACK_MS);
+          preload(graphic.next);
+        } finally {
+          if (openGate) openGate();
+        }
+      }
+
+      function showText(html, instant, delayMs = 0) {
+        if (html === shownText) return;
+        cancelAnimationFrame(pendingFrame);
+        clearTimeout(pendingTimer);
+        const wasBlank = !shownText;
+        shownText = html;
         document.documentElement.classList.toggle("empty", !html);
 
         const front = layers[frontIndex];
         const back = layers[1 - frontIndex];
         frontIndex = 1 - frontIndex;
 
+        resetTextLayer(back);
         back.innerHTML = html;
         glueShortWords(back);
         back.classList.toggle("reader", html.includes("text-flow"));
         fitContent(back);
         reportFit(back);
-        if (wasBlank) withoutBoxMorph(() => updateBoxBounds(back));
+        if (wasBlank || instant) withoutBoxMorph(() => updateBoxBounds(back));
         else updateBoxBounds(back);
 
-        requestAnimationFrame(() => {
+        if (instant || delayMs > 0) {
+          layers.forEach((layer) => {
+            resetTextLayer(layer);
+            layer.classList.add("instant");
+          });
+          if (instant) back.classList.add("active");
+          front.classList.remove("active");
+          void back.offsetWidth;
+          layers.forEach((layer) => layer.classList.remove("instant"));
+          if (delayMs > 0) {
+            pendingTimer = setTimeout(
+              () => back.classList.add("active"),
+              delayMs,
+            );
+          }
+          return;
+        }
+
+        pendingFrame = requestAnimationFrame(() => {
           back.classList.add("active");
           front.classList.remove("active");
         });
       }
 
-      function applyBlackout(active) {
-        const el = document.getElementById("content");
-        if (active) el.classList.add("blackout");
-        else el.classList.remove("blackout");
+      function applyUpdate(html) {
+        if (html === shownHtml) return;
+        shownHtml = html;
+        const graphic = readGraphic(html);
+        if (graphic) {
+          void showGraphic(graphic, blackoutOn);
+          return;
+        }
+        graphicToken++;
+        const text = html === HIDDEN_GRAPHIC ? "" : html;
+        if (blackoutOn) {
+          graphicsRoot.replaceChildren();
+          showText(text, true);
+          return;
+        }
+        const coveredByGraphic = visibleGraphics().length > 0;
+        if (
+          coveredByGraphic &&
+          graphicFade > 0 &&
+          SEQUENTIAL_KINDS.includes(graphicKind)
+        ) {
+          const half = Math.round(graphicFade / 2);
+          fadeOutGraphics(half, graphicKind === "blur" ? blurPx() : undefined);
+          showText(text, false, half + FRAME_SLACK_MS);
+          return;
+        }
+        showText(text, coveredByGraphic);
+        if (coveredByGraphic) fadeOutGraphics(graphicFade);
+        else fadeOutGraphics(0);
       }
+
+      function applyBlackout(active) {
+        blackoutOn = active;
+        const token = ++blackoutToken;
+        const apply = () => {
+          if (token !== blackoutToken) return;
+          document
+            .getElementById("content")
+            .classList.toggle("blackout", active);
+          graphicsRoot.classList.toggle("blackout", active);
+        };
+        if (!active && revealGate) revealGate.then(apply);
+        else apply();
+      }
+
+      window.addEventListener("dragover", (e) => e.preventDefault());
+      window.addEventListener("drop", (e) => e.preventDefault());
 
       const setVar = (prop, value) =>
         document.documentElement.style.setProperty(prop, value);

@@ -25,6 +25,7 @@ export interface OutputDef {
   mode: OutputMode;
   delayMs: number;
   delayPreview: boolean;
+  graphics: boolean;
 }
 
 export type OutputsConfig = Record<OutputId, OutputDef>;
@@ -37,6 +38,7 @@ export const DEFAULT_OUTPUTS: OutputsConfig = {
     mode: "fullscreen",
     delayMs: 0,
     delayPreview: false,
+    graphics: true,
   },
   out2: {
     name: DEFAULT_OUTPUT_NAMES.out2,
@@ -45,6 +47,7 @@ export const DEFAULT_OUTPUTS: OutputsConfig = {
     mode: "lowerThirds",
     delayMs: 0,
     delayPreview: false,
+    graphics: false,
   },
 };
 
@@ -58,14 +61,15 @@ export function supportsTransparency(def: OutputDef): boolean {
 
 function normalizeDef(value: unknown, fallback: OutputDef): OutputDef {
   const raw = (value ?? {}) as Partial<Record<keyof OutputDef, unknown>>;
+  const mode =
+    raw.mode === "fullscreen" || raw.mode === "lowerThirds"
+      ? raw.mode
+      : fallback.mode;
   return {
     name: typeof raw.name === "string" ? raw.name : fallback.name,
     enabled: typeof raw.enabled === "boolean" ? raw.enabled : fallback.enabled,
     type: raw.type === "hdmi" || raw.type === "ip" ? raw.type : fallback.type,
-    mode:
-      raw.mode === "fullscreen" || raw.mode === "lowerThirds"
-        ? raw.mode
-        : fallback.mode,
+    mode,
     delayMs:
       typeof raw.delayMs === "number" && Number.isFinite(raw.delayMs)
         ? Math.min(MAX_OUTPUT_DELAY_MS, Math.max(0, Math.round(raw.delayMs)))
@@ -74,6 +78,8 @@ function normalizeDef(value: unknown, fallback: OutputDef): OutputDef {
       typeof raw.delayPreview === "boolean"
         ? raw.delayPreview
         : fallback.delayPreview,
+    graphics:
+      typeof raw.graphics === "boolean" ? raw.graphics : mode === "fullscreen",
   };
 }
 
@@ -125,6 +131,7 @@ function migratedOutputs(): OutputsConfig | null {
       mode: "fullscreen",
       delayMs: 0,
       delayPreview: false,
+      graphics: true,
     },
     out2: {
       name: DEFAULT_OUTPUT_NAMES.out2,
@@ -133,6 +140,7 @@ function migratedOutputs(): OutputsConfig | null {
       mode: "lowerThirds",
       delayMs: 0,
       delayPreview: false,
+      graphics: false,
     },
   };
 }

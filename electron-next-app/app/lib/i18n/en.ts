@@ -114,6 +114,7 @@ export const en = {
     removeFromSelected: "Remove from the selected list",
     addToSelected: "Add to the selected list",
     editCurrentSong: "Edit current song",
+    editCurrentGraphics: "Edit the open graphics folder",
     addNewSong: "Add new song",
     previousPart: "Previous part (↑)",
     nextPart: "Next part (↓/Space)",
@@ -266,6 +267,109 @@ export const en = {
     confirmDeleteTitle: "Delete the text?",
     confirmDeleteMessage: (title: string) =>
       `“${title}” is removed from this device. This cannot be undone.`,
+  },
+
+  graphics: {
+    tab: "Graphics",
+    searchPlaceholder: "Search folders",
+    clearSearch: "Clear search",
+    empty:
+      "No graphics yet. Click + to add a folder of photos, or drop photos on it.",
+    loading: "Loading graphics…",
+    loadFailed:
+      "The graphics library could not be read. Nothing was changed on disk — restart the app, and if it happens again, ask for help.",
+    count: (n: number) => `Folders: ${n}`,
+    countOf: (n: number, total: number) => `${n} of ${total}`,
+    imageCount: (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`,
+    newFolder: "New folder",
+    newFolderHint: "Add a folder of photos — you can also drop photos here",
+    defaultName: "Photos",
+    untitled: "Untitled",
+    openHint:
+      "Click to open, double-click to show the first photo on the outputs",
+    dropToAdd: "Drop to add the photos to this folder",
+    edit: "Edit folder",
+    deleteFolder: "Delete folder",
+    confirmDeleteTitle: "Delete the folder?",
+    confirmDeleteMessage: (name: string, count: number) =>
+      `“${name}” and its photos (${count}) are removed from this computer. This cannot be undone.`,
+    slideshowEvery: (seconds: string) => `Changes every ${seconds} s`,
+    saveFailed: "The graphics could not be saved on this computer",
+    reorderHint: "Drag a folder to change the order",
+    live: "On the outputs now",
+  },
+
+  graphicsEditor: {
+    newTitle: "New graphics folder",
+    editTitle: "Edit graphics folder",
+    saveNew: "Save",
+    saveChanges: "Save changes",
+    nameLabel: "Folder name",
+    transition: "Transition",
+    dissolve: "Dissolve",
+    dip: "Through black",
+    blur: "Blur",
+    cut: "None",
+    dissolveHint: "The new photo appears smoothly over the old one.",
+    dipHint:
+      "The old photo fades to black, then the new one fades up from black — never on top of each other.",
+    blurHint:
+      "The old photo blurs and fades out, the new one appears blurred and comes into focus — never on top of each other.",
+    cutHint: "Photos change at once, with no transition.",
+    transitionHint: "The same for clicks, arrows and the slideshow.",
+    seconds: "s",
+    autoplay: "Change the photos by themselves every",
+    autoplayHint:
+      "While this folder is on the outputs, the photos change one after another in a loop. Clicks and arrows still work.",
+    dropHere: "Drop photos here",
+    or: "or",
+    browse: "Find on disk",
+    formats:
+      "JPG, PNG, WebP, GIF, AVIF. Photos over 4096 px are scaled down, smaller ones are kept exactly as they are.",
+    dropAnywhere: "Drop to add the photos",
+    importing: (left: number) => `Adding photos… ${left} left`,
+    photos: (n: number) => `Photos (${n})`,
+    noPhotos: "No photos yet.",
+    framing: "Framing",
+    zoom: "Zoom",
+    wholePhoto: "Whole photo",
+    fillScreen: "Fill the screen",
+    framingHint:
+      "The photo always stays centred. Zoom in to let its edges spill past the screen.",
+    pickToFrame: "Click a photo to set its framing.",
+    removePhoto: "Remove photo",
+    dragHint: "Click to set the framing, drag to change the order",
+    photoSize: (width: number, height: number) => `${width} × ${height} px`,
+    failedUnsupported: (name: string) =>
+      `“${name}” is not a photo the app can show.`,
+    failedHeic: (name: string) =>
+      `“${name}” is HEIC (iPhone). Save it as JPG first, then add it again.`,
+    failedTooLarge: (name: string) =>
+      `“${name}” is too large (over 80 megapixels).`,
+    failedSave: (name: string) =>
+      `“${name}” could not be saved on this computer.`,
+    failedUnavailable: "Photos can only be added in the desktop app.",
+    dismiss: "Dismiss",
+    deleteBold: "Delete this folder and its photos.",
+    confirmDiscardTitle: "Discard the changes?",
+    confirmDiscardMessage:
+      "The photos you added and the changes you made in this folder will be lost.",
+    discard: "Discard",
+    storedLocally: "Photos are kept on this computer only.",
+  },
+
+  graphicSlides: {
+    empty: "This folder has no photos yet.",
+    addPhotos: "Add photos",
+    slideshow: (seconds: string) => `Slideshow every ${seconds} s`,
+    pause: "Pause",
+    resume: "Resume",
+    paused: "paused",
+    startsWhenLive: "starts when the folder is on the outputs",
+    transition: (name: string, seconds: string) => `${name} ${seconds} s`,
+    noTransition: "No transition",
+    photo: (n: number) => `Photo ${n}`,
+    clickHint: "Click to show on the outputs",
   },
 
   messagesBrowser: {
@@ -537,6 +641,9 @@ export const en = {
     delayPreview: "Delay the preview too",
     delayPreviewHint:
       "Off, the panel stays live so you can see a click land straight away while the output catches up. On, the panel matches the output exactly.",
+    graphicsOutput: "Show graphics",
+    graphicsOutputHint:
+      "Photos from the Graphics tab, always on a black background. On lower thirds a photo would cover the whole frame, so it is off there by default.",
     delayHint:
       "Holds this output behind by the set time — every change reaches it that much later, in the order you made it. Useful when a stream or a projector runs behind the room. Leave at 0 for no delay. Set per output, so the other one is unaffected.",
 

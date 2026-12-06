@@ -28,6 +28,13 @@ it, with an exact-phrase toggle and ranked results.
 the whole section, the split saved with the song, or an even split into parts
 of at most N lines.
 
+**Graphics.** Folders of photos, added by drag and drop or a file picker. A
+photo always shows whole and centred on black; per photo it can be zoomed in
+so its edges spill past the frame. Photos change on click, on the arrow keys,
+and in an optional per-folder slideshow, with a transition of a set length:
+a dissolve, a dip through black, a blur out and back into focus, or a cut. Each output can turn graphics off (lower thirds have them off by
+default).
+
 **Phone remote.** Settings switches on a small web remote the operator opens on
 a phone on the same network — it browses, searches and advances the same
 player the keyboard drives.
@@ -91,6 +98,10 @@ api/                 local data fallback for dev — not in git
   is kept there; a manifest poll offers updates when the cloud copy changes.
 - **Settings:** small values in `localStorage`, machine-level config in
   `userData/config.json`.
+- **Graphics:** local only, in `userData/graphics/` — `library.json` (with a
+  `.bak`) and `images/`, files named by the SHA-256 of their content. Photos
+  are never synced to the cloud. Unreferenced files are removed after each
+  save and at start-up.
 - **Song edits:** saved locally always; pushed to the cloud when the token in
   Settings is an admin token.
 - **Source JSONs** (Bibles, sermons, songbooks) are not in the repo — the

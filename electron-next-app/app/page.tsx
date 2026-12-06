@@ -154,6 +154,24 @@ import {
 import { copyActiveRow } from "./lib/copyActiveRow";
 import SongChunks from "./components/SongChunks";
 import TextSlides from "./components/TextSlides";
+import GraphicsBrowser from "./components/GraphicsBrowser";
+import GraphicsEditor, {
+  type IncomingFiles,
+} from "./components/GraphicsEditor";
+import GraphicSlides from "./components/GraphicSlides";
+import { useGraphicsLibrary } from "./hooks/useGraphicsLibrary";
+import { useSlideshow } from "./hooks/useSlideshow";
+import {
+  followImage,
+  GRAPHIC_HIDDEN_HTML,
+  graphicEntryKey,
+  graphicFolderToApiItem,
+  moveGraphicFolder,
+  newGraphicFolder,
+  uniqueFolderName,
+  type GraphicFolder,
+} from "./lib/graphics";
+import { hasDraggedFiles } from "./lib/graphicsImport";
 import SongEditor, {
   type EditorState,
   type TargetBook,
@@ -295,6 +313,13 @@ function HomeContent({
     item: OwnItem;
     isNew: boolean;
   } | null>(null);
+  const graphics = useGraphicsLibrary();
+  const [graphicsEditor, setGraphicsEditor] = useState<{
+    folder: GraphicFolder;
+    isNew: boolean;
+    incoming: IncomingFiles | null;
+  } | null>(null);
+  const incomingSeq = useRef(0);
   const {
     dataByBook,
     bookNames,
@@ -383,7 +408,8 @@ function HomeContent({
   const [editorContext, setEditorContext] = useState<EditorContext | null>(
     null,
   );
-  const editorMode = editorContext !== null || ownEditor !== null;
+  const editorMode =
+    editorContext !== null || ownEditor !== null || graphicsEditor !== null;
 
   const [displays, setDisplays] = useState<DisplayInfo[]>([]);
   const [displaysRead, setDisplaysRead] = useState(false);
@@ -462,6 +488,22 @@ function HomeContent({
   const canEditCloud = identity?.role === "admin";
 
   const toggleBlackout = () => setBlackoutActive((b) => !b);
+
+  const liveGraphicId = player.liveSong?.isGraphic ? player.liveSong.id : null;
+  const [pausedGraphicId, setPausedGraphicId] = useState<string | null>(null);
+  if (pausedGraphicId !== null && pausedGraphicId !== liveGraphicId) {
+    setPausedGraphicId(null);
+  }
+  const slideshowPaused =
+    pausedGraphicId !== null && pausedGraphicId === liveGraphicId;
+
+  useSlideshow({
+    live: player.liveSong,
+    stepAt: player.liveStepAt,
+    blackout: blackoutActive,
+    paused: slideshowPaused,
+    onAdvance: player.advanceLive,
+  });
 
   const remoteLibrary = useMemo<LibrarySource>(() => {
     const bibleKey = (player.currentSong?.bibleMeta?.bibleKey ??
@@ -718,12 +760,19 @@ function HomeContent({
     if (entry.kind === "bible") return buildBibleItem(entry);
     if (entry.kind === "message")
       return await buildMessageItem(entry.dateKey, entry.title);
+    if (entry.kind === "graphic") {
+      const folder = graphics.folders.find(
+        (candidate) => candidate.id === entry.graphicFolderId,
+      );
+      return folder ? graphicFolderToApiItem(folder) : null;
+    }
     const own = ownItems.find((item) => item.id === entry.ownId);
     return own ? ownItemToApiItem(own) : null;
   };
 
   const openOwnEditor = (item: OwnItem, isNew: boolean) => {
     setEditorContext(null);
+    setGraphicsEditor(null);
     setOwnEditor({ item, isNew });
   };
 
@@ -776,6 +825,92 @@ function HomeContent({
     setOwnEditor(null);
   };
 
+  const openGraphicsEditor = (
+    folder: GraphicFolder,
+    isNew: boolean,
+    files?: File[],
+  ) => {
+    const incoming =
+      files && files.length > 0 ? { id: ++incomingSeq.current, files } : null;
+    setEditorContext(null);
+    setOwnEditor(null);
+    setGraphicsEditor((prev) =>
+      prev && prev.folder.id === folder.id
+        ? { ...prev, incoming: incoming ?? prev.incoming }
+        : { folder, isNew, incoming },
+    );
+  };
+
+  const createGraphicFolder = (files?: File[]) => {
+    if (graphicsEditor?.isNew) {
+      openGraphicsEditor(graphicsEditor.folder, true, files);
+      return;
+    }
+    const name = uniqueFolderName(
+      t.graphics.defaultName,
+      graphics.folders.map((folder) => folder.name),
+    );
+    openGraphicsEditor(newGraphicFolder(name), true, files);
+  };
+
+  const refreshGraphicRefs = (folder: GraphicFolder): ApiItem => {
+    const item = graphicFolderToApiItem(folder);
+    const refreshed = entryFor(item, -1);
+    if (refreshed?.kind === "graphic") {
+      setSelectedItems((prev) =>
+        prev.map((entry) =>
+          entry.key === refreshed.key
+            ? {
+                ...refreshed,
+                stepIndex: entry.stepIndex,
+                folderId: entry.folderId,
+              }
+            : entry,
+        ),
+      );
+    }
+    player.refreshItem(item, followImage(folder));
+    return item;
+  };
+
+  const saveGraphicFolder = async (folder: GraphicFolder): Promise<boolean> => {
+    const exists = graphics.folders.some((other) => other.id === folder.id);
+    const saved = await graphics.update((prev) =>
+      prev.some((other) => other.id === folder.id)
+        ? prev.map((other) => (other.id === folder.id ? folder : other))
+        : [...prev, folder],
+    );
+    if (!saved) {
+      showSaveStatus("error", t.graphics.saveFailed);
+      return false;
+    }
+    const item = refreshGraphicRefs(folder);
+    if (!exists) player.restoreOpened(item, -1);
+    setGraphicsEditor((prev) => (prev?.folder.id === folder.id ? null : prev));
+    return true;
+  };
+
+  const deleteGraphicFolder = async (folder: GraphicFolder) => {
+    const removed = await graphics.update((prev) =>
+      prev.filter((other) => other.id !== folder.id),
+    );
+    if (!removed) {
+      showSaveStatus("error", t.graphics.saveFailed);
+      return;
+    }
+    const key = graphicEntryKey(folder.id);
+    setSelectedItems((prev) => prev.filter((entry) => entry.key !== key));
+    player.dropItem(key);
+    setGraphicsEditor((prev) => (prev?.folder.id === folder.id ? null : prev));
+  };
+
+  const reorderGraphicFolders = async (fromId: string, toId: string) => {
+    const saved = await graphics.update((prev) =>
+      moveGraphicFolder(prev, fromId, toId),
+    );
+    if (!saved) showSaveStatus("error", t.graphics.saveFailed);
+  };
+
   const openEntry = async (entry: SelectedEntry, goLive: boolean) => {
     const item = await itemForEntry(entry);
     if (!item) return;
@@ -787,7 +922,9 @@ function HomeContent({
       return;
     }
     const wholeItem =
-      entry.kind === "song" || (entry.kind === "own" && !entry.text);
+      entry.kind === "song" ||
+      entry.kind === "graphic" ||
+      (entry.kind === "own" && !entry.text);
     const stepIndex = wholeItem ? -1 : entry.stepIndex;
     if (!goLive) {
       player.restoreOpened(item, stepIndex);
@@ -800,6 +937,7 @@ function HomeContent({
 
   const openEditorForNew = () => {
     setOwnEditor(null);
+    setGraphicsEditor(null);
     setEditorContext({});
   };
 
@@ -814,6 +952,7 @@ function HomeContent({
     if (!song) return;
 
     setOwnEditor(null);
+    setGraphicsEditor(null);
     setEditorContext({
       initial: {
         songName: song.title,
@@ -1175,6 +1314,11 @@ function HomeContent({
     ? (ownItems.find((item) => item.id === player.currentSong?.ownMeta?.id) ??
       null)
     : null;
+  const currentGraphicFolder = player.currentSong?.graphicMeta
+    ? (graphics.folders.find(
+        (folder) => folder.id === player.currentSong?.graphicMeta?.folderId,
+      ) ?? null)
+    : null;
 
   const libraryTab = useLibraryState((s) => s.tab);
   const currentSong = player.currentSong;
@@ -1199,10 +1343,31 @@ function HomeContent({
     void restoreOpenedForTab();
   }, [libraryTab]);
 
+  useEffect(() => {
+    if (graphics.status !== "ready") return;
+    if (useLibraryState.getState().tab !== "graphics") return;
+    void restoreOpenedForTab();
+  }, [graphics.status]);
+
+  useEffect(() => {
+    const guard = (e: DragEvent) => {
+      if (e.defaultPrevented || !hasDraggedFiles(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", guard);
+    window.addEventListener("drop", guard);
+    return () => {
+      window.removeEventListener("dragover", guard);
+      window.removeEventListener("drop", guard);
+    };
+  }, []);
+
   const [heldGroup, setHeldGroup] = useState<DisplayGroup>("songs");
-  const liveGroup = player.liveSong
-    ? displayGroupFor(player.liveSong)
-    : heldGroup;
+  const liveGroup =
+    player.liveSong && !player.liveSong.isGraphic
+      ? displayGroupFor(player.liveSong)
+      : heldGroup;
   if (liveGroup !== heldGroup) setHeldGroup(liveGroup);
 
   const liveTranslationLabel = player.liveSong
@@ -1215,6 +1380,12 @@ function HomeContent({
     const song = player.liveSong;
     const build = (id: OutputId) => {
       if (!song) return "";
+      if (song.isGraphic) {
+        const html =
+          (id === "out1" ? player.out1Text : player.out2Text).html ?? "";
+        if (!html) return "";
+        return outputs[id].graphics ? html : GRAPHIC_HIDDEN_HTML;
+      }
       const settings = outputSettingsFor(song, id, outputConfig);
       const base = {
         song,
@@ -1560,7 +1731,35 @@ function HomeContent({
                     bibles: selection.bibles.length > 0,
                     messages: selection.messages,
                     own: true,
+                    graphics: true,
                   }}
+                  graphicsContent={
+                    <GraphicsBrowser
+                      folders={graphics.folders}
+                      status={graphics.status}
+                      activeId={player.currentSong?.graphicMeta?.folderId ?? null}
+                      liveId={player.liveSong?.graphicMeta?.folderId ?? null}
+                      selectedKeys={selectedKeys}
+                      onShow={(folder) =>
+                        player.sendFirstPart(graphicFolderToApiItem(folder))
+                      }
+                      onPlay={(folder) =>
+                        playItem(graphicFolderToApiItem(folder))
+                      }
+                      onSelect={(folder) =>
+                        selectItem(graphicFolderToApiItem(folder))
+                      }
+                      onEdit={(folder) => openGraphicsEditor(folder, false)}
+                      onCreate={createGraphicFolder}
+                      onAddFiles={(folder, files) =>
+                        openGraphicsEditor(folder, false, files)
+                      }
+                      onDelete={(folder) => void deleteGraphicFolder(folder)}
+                      onReorder={(fromId, toId) =>
+                        void reorderGraphicFolders(fromId, toId)
+                      }
+                    />
+                  }
                   ownContent={
                     <OwnBrowser
                       items={ownItems}
@@ -1601,7 +1800,22 @@ function HomeContent({
             preferredSize={mainSizes ? undefined : "32%"}
           >
             <div className="h-full flex flex-col bg-surface overflow-hidden">
-              {ownEditor?.item.kind === "text" ? (
+              {graphicsEditor ? (
+                <GraphicsEditor
+                  key={graphicsEditor.folder.id}
+                  initial={graphicsEditor.folder}
+                  isEditing={!graphicsEditor.isNew}
+                  incoming={graphicsEditor.incoming}
+                  defaultName={t.graphics.defaultName}
+                  onSave={saveGraphicFolder}
+                  onDelete={
+                    graphicsEditor.isNew
+                      ? undefined
+                      : () => void deleteGraphicFolder(graphicsEditor.folder)
+                  }
+                  onCancel={() => setGraphicsEditor(null)}
+                />
+              ) : ownEditor?.item.kind === "text" ? (
                 <OwnTextEditor
                   key={ownEditor.item.id}
                   initial={ownEditor.item}
@@ -1647,7 +1861,31 @@ function HomeContent({
                     onRestoreSelection={player.restoreSelection}
                     canRestoreSelection={player.canRestore}
                   />
-                  {player.currentSong?.isText ? (
+                  {player.currentSong?.isGraphic ? (
+                    <GraphicSlides
+                      currentSong={player.currentSong}
+                      activeStepIndex={player.stepIndex}
+                      liveStepIndex={player.liveStepIndex}
+                      isLive={player.liveSong?.id === player.currentSong.id}
+                      blackout={blackoutActive}
+                      paused={slideshowPaused}
+                      onTogglePause={() =>
+                        setPausedGraphicId(
+                          slideshowPaused ? null : liveGraphicId,
+                        )
+                      }
+                      onGoToStep={(idx) => {
+                        player.goToStep(idx);
+                        setBlackoutActive(false);
+                      }}
+                      onEdit={
+                        currentGraphicFolder
+                          ? () =>
+                              openGraphicsEditor(currentGraphicFolder, false)
+                          : undefined
+                      }
+                    />
+                  ) : player.currentSong?.isText ? (
                     <TextSlides
                       currentSong={player.currentSong}
                       plan={player.plan}
@@ -1781,17 +2019,26 @@ function HomeContent({
                     editorMode ||
                     player.currentSong?.isBible ||
                     player.currentSong?.isMessage ||
-                    player.currentSong?.isText
+                    player.currentSong?.isText ||
+                    player.currentSong?.isGraphic
                       ? undefined
                       : openEditorForNew
                   }
+                  editTitle={
+                    player.currentSong?.isGraphic
+                      ? t.actionBar.editCurrentGraphics
+                      : undefined
+                  }
                   onEditCurrentSong={
-                    !editorMode && currentOwn
+                    !editorMode && currentGraphicFolder
+                      ? () => openGraphicsEditor(currentGraphicFolder, false)
+                      : !editorMode && currentOwn
                       ? () => openOwnEditor(currentOwn, false)
                       : !editorMode &&
                           player.currentSong &&
                           !player.currentSong.isBible &&
                           !player.currentSong.isMessage &&
+                          !player.currentSong.isGraphic &&
                           (canEditCloud ||
                             player.currentSong.source === "custom")
                         ? () => openEditorForExisting(player.currentSong!)

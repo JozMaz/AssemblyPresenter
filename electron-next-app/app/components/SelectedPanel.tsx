@@ -49,6 +49,64 @@ const KIND_ICON: Record<SelectedEntry["kind"], IconName> = {
   bible: "BookOpen",
   message: "Mic",
   own: "NotebookPen",
+  graphic: "Images",
+};
+
+const STRIP_EDGE_PX = 28;
+const STRIP_EDGE_STEP = 12;
+const STRIP_REVEAL_PX = 12;
+
+interface MountainTone {
+  shape: string;
+  body: string;
+}
+
+function Mountain({ tone }: { tone: MountainTone }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+      <svg
+        viewBox="0 0 16 24"
+        preserveAspectRatio="none"
+        className={`absolute left-0 top-0 h-full w-4 ${tone.shape}`}
+      >
+        <path d="M0 24C8 24 8 0.5 16 0.5V24Z" stroke="none" />
+        <path
+          d="M0 24C8 24 8 0.5 16 0.5"
+          fill="none"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <span
+        className={`absolute inset-y-0 left-[15px] right-[15px] border-t ${tone.body}`}
+      />
+      <svg
+        viewBox="0 0 16 24"
+        preserveAspectRatio="none"
+        className={`absolute right-0 top-0 h-full w-4 ${tone.shape}`}
+      >
+        <path d="M16 24C8 24 8 0.5 0 0.5V24Z" stroke="none" />
+        <path
+          d="M16 24C8 24 8 0.5 0 0.5"
+          fill="none"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </span>
+  );
+}
+
+const MOUNTAIN_ACTIVE: MountainTone = {
+  shape: "fill-primary stroke-primary",
+  body: "bg-primary border-primary",
+};
+const MOUNTAIN_OVER: MountainTone = {
+  shape: "fill-surface-hover stroke-primary",
+  body: "bg-surface-hover border-primary",
+};
+const MOUNTAIN_IDLE: MountainTone = {
+  shape:
+    "fill-surface-secondary stroke-border-secondary group-hover:fill-surface-hover",
+  body: "bg-surface-secondary border-border-secondary group-hover:bg-surface-hover",
 };
 
 function uniqueName(base: string, folders: SelectedFolder[]): string {
@@ -125,6 +183,7 @@ export default function SelectedPanel({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
 
   const folderIds = new Set(folders.map((folder) => folder.id));
   const byFolder = new Map<string, SelectedEntry[]>();
@@ -143,6 +202,23 @@ export default function SelectedPanel({
   const viewFolderId = openFolder?.id;
   const visible = openFolder ? (byFolder.get(openFolder.id) ?? []) : loose;
   const showLooseTab = folders.length > 0 && loose.length > 0;
+  const tabs: (SelectedFolder | null)[] = showLooseTab
+    ? [null, ...folders]
+    : folders;
+  const activeTab = tabs.findIndex((folder) => folder?.id === viewFolderId);
+  const peak = activeTab >= 0 ? activeTab : 0;
+
+  useEffect(() => {
+    const strip = stripRef.current;
+    const tab = strip?.querySelector<HTMLElement>("[data-active]");
+    if (!strip || !tab) return;
+    const start = tab.offsetLeft - STRIP_REVEAL_PX;
+    const end = tab.offsetLeft + tab.offsetWidth + STRIP_REVEAL_PX;
+    if (start < strip.scrollLeft) strip.scrollLeft = start;
+    else if (end > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = end - strip.clientWidth;
+    }
+  }, [viewFolderId, folders]);
 
   const endDrag = () => {
     setDrag(null);
@@ -215,7 +291,10 @@ export default function SelectedPanel({
 
   const renderEntry = (entry: SelectedEntry, folderId: string | undefined) => {
     const rowId = entryRowId(entry);
-    const { main, sub, musicKey } = entryTitle(entry);
+    const title = entryTitle(entry);
+    const { main, musicKey } = title;
+    const sub =
+      entry.kind === "graphic" ? t.graphics.imageCount(entry.count) : title.sub;
     const paragraph =
       entry.kind === "message" && entry.pnum !== undefined
         ? `${t.messagesBrowser.paragraphShort} ${entry.pnum}${
@@ -316,7 +395,7 @@ export default function SelectedPanel({
     );
   };
 
-  const renderTab = (folder: SelectedFolder | null) => {
+  const renderTab = (folder: SelectedFolder | null, idx: number) => {
     const id = folder?.id;
     const overKey = `tab:${id ?? ""}`;
     const items = folder ? (byFolder.get(folder.id) ?? []) : loose;
@@ -331,6 +410,8 @@ export default function SelectedPanel({
     return (
       <div
         key={id ?? ""}
+        data-active={active || undefined}
+        style={{ zIndex: active ? 50 : 40 - Math.abs(idx - peak) }}
         draggable={!!folder && !editing}
         onDragStart={(e) => {
           if (!folder) return;
@@ -373,21 +454,26 @@ export default function SelectedPanel({
             ? `${folder.name}\n${t.selectedPanel.folderHint}`
             : t.selectedPanel.looseHint
         }
-        className={`min-w-0 flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold select-none cursor-pointer transition-colors ${
-          editing ? "w-44" : active ? "max-w-full" : "max-w-44"
+        className={`group relative h-6 flex items-center gap-1 px-3.5 text-[11px] font-semibold select-none cursor-pointer ${
+          idx > 0 ? "-ml-2.5" : ""
+        } ${
+          editing
+            ? "w-44 shrink-0"
+            : active
+              ? "shrink-0 max-w-56"
+              : "min-w-[5.5rem] max-w-44"
         } ${isDragged ? "opacity-40" : ""} ${
           isOver
-            ? "border-primary bg-primary/10 text-primary"
+            ? "text-primary"
             : active
-              ? "border-primary bg-primary text-white hover:bg-primary-hover"
-              : "border-border bg-surface-secondary text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+              ? "text-white"
+              : "text-text-secondary hover:text-text-primary"
         }`}
       >
-        <Icon
-          name={folder ? (active ? "FolderOpen" : "Folder") : "Inbox"}
-          size={11}
-          className="shrink-0"
+        <Mountain
+          tone={isOver ? MOUNTAIN_OVER : active ? MOUNTAIN_ACTIVE : MOUNTAIN_IDLE}
         />
+        {!folder && <Icon name="Inbox" size={11} className="shrink-0" />}
         {editing ? (
           <FolderNameInput
             initial={folder.name}
@@ -546,9 +632,28 @@ export default function SelectedPanel({
           </div>
 
           {folders.length > 0 && (
-            <div className="shrink-0 flex flex-wrap gap-1 px-1.5 pb-1.5">
-              {showLooseTab && renderTab(null)}
-              {folders.map(renderTab)}
+            <div
+              ref={stripRef}
+              onWheel={(e) => {
+                const strip = e.currentTarget;
+                if (strip.scrollWidth <= strip.clientWidth || e.deltaX !== 0) {
+                  return;
+                }
+                strip.scrollLeft += e.deltaY;
+              }}
+              onDragOver={(e) => {
+                if (!drag) return;
+                const strip = e.currentTarget;
+                const box = strip.getBoundingClientRect();
+                if (e.clientX < box.left + STRIP_EDGE_PX) {
+                  strip.scrollLeft -= STRIP_EDGE_STEP;
+                } else if (e.clientX > box.right - STRIP_EDGE_PX) {
+                  strip.scrollLeft += STRIP_EDGE_STEP;
+                }
+              }}
+              className="relative isolate shrink-0 flex items-end mb-1.5 px-1.5 pt-0.5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b-2 border-primary"
+            >
+              {tabs.map(renderTab)}
             </div>
           )}
 

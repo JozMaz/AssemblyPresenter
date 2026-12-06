@@ -1,7 +1,10 @@
 import http from "http";
 import os from "os";
 
-import { serveFile } from "./httpStatic.js";
+import { graphicsFilePath, graphicsMime } from "./graphics.js";
+import { serveFile, serveImmutable } from "./httpStatic.js";
+
+const GRAPHICS_PREFIX = "/graphics/";
 
 const HEARTBEAT_MS = 15000;
 
@@ -133,6 +136,16 @@ function listen(inst, port, root) {
       }
       if (url.pathname === "/" || url.pathname === "/index.html") {
         serveFile(res, root, "hdmi-view.html");
+        return;
+      }
+      if (url.pathname.startsWith(GRAPHICS_PREFIX)) {
+        let name = "";
+        try {
+          name = decodeURIComponent(url.pathname.slice(GRAPHICS_PREFIX.length));
+        } catch {
+          name = "";
+        }
+        serveImmutable(res, graphicsFilePath(name), graphicsMime(name));
         return;
       }
       serveFile(res, root, decodeURIComponent(url.pathname).replace(/^\/+/, ""));

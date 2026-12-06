@@ -93,6 +93,11 @@ contextBridge.exposeInMainWorld("api", {
   exportData: (categories, customSongsJson) =>
     ipcRenderer.invoke("export-data", categories, customSongsJson),
 
+  graphicsLoad: () => ipcRenderer.invoke("graphics-load"),
+  graphicsSave: (library) => ipcRenderer.invoke("graphics-save", library),
+  graphicsImport: (payload) => ipcRenderer.invoke("graphics-import", payload),
+  graphicsCollect: (release) => ipcRenderer.invoke("graphics-collect", release),
+
   getWriteToken: () => ipcRenderer.invoke("get-write-token"),
   setWriteToken: (token) => ipcRenderer.invoke("set-write-token", token),
 });

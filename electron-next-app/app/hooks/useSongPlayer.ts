@@ -66,7 +66,7 @@ export function sectionLabelFor(
     return dateKey ? `${title} - ${dateKey}` : title;
   }
 
-  if (song.isText) return song.title;
+  if (song.isText || song.isGraphic) return song.title;
 
   const section = song.sections[step.sectionIndex];
   return section ? sectionLabel(section.type, section.number, typeLabels) : "";
@@ -263,6 +263,83 @@ export function useSongPlayer(config: OutputConfig) {
     });
   };
 
+  const advanceLive = (itemId: string) => {
+    setState((prev) => {
+      const live = prev.live;
+      if (!live || live.song.id !== itemId) return prev;
+      const plan = planFor(live.song, config);
+      if (plan.steps.length < 2) return prev;
+      const at = Math.min(Math.max(live.stepIndex, 0), plan.steps.length - 1);
+      const next = (at + 1) % plan.steps.length;
+      const following =
+        prev.currentSong?.id === live.song.id &&
+        prev.stepIndex === live.stepIndex;
+      return {
+        ...prev,
+        stepIndex: following ? next : prev.stepIndex,
+        live: moveLive(live, live.song, plan, next),
+      };
+    });
+  };
+
+  const refreshItem = (
+    item: ApiItem,
+    mapStep?: (index: number, previous: ApiItem) => number,
+  ) => {
+    setState((prev) => {
+      const steps = planFor(item, config).steps.length;
+      const remap = (index: number, previous: ApiItem) =>
+        index < 0
+          ? index
+          : Math.max(
+              0,
+              Math.min(mapStep ? mapStep(index, previous) : index, steps - 1),
+            );
+      const current = prev.currentSong;
+      const live = prev.live;
+      const isCurrent = current?.id === item.id;
+      const isLive = live?.song.id === item.id;
+      if (!isCurrent && !isLive) return prev;
+      return {
+        ...prev,
+        currentSong: isCurrent ? item : current,
+        stepIndex:
+          isCurrent && current
+            ? steps > 0
+              ? remap(prev.stepIndex, current)
+              : -1
+            : prev.stepIndex,
+        live:
+          isLive && live
+            ? steps > 0
+              ? {
+                  song: item,
+                  stepIndex: remap(live.stepIndex, live.song),
+                  visitedSections: [],
+                }
+              : null
+            : live,
+      };
+    });
+  };
+
+  const dropItem = (itemId: string) => {
+    setState((prev) => {
+      const isCurrent = prev.currentSong?.id === itemId;
+      const isLive = prev.live?.song.id === itemId;
+      const inRestore =
+        prev.restorePoint?.currentSong?.id === itemId ||
+        prev.restorePoint?.live?.song.id === itemId;
+      if (!isCurrent && !isLive && !inRestore) return prev;
+      return {
+        currentSong: isCurrent ? null : prev.currentSong,
+        stepIndex: isCurrent ? -1 : prev.stepIndex,
+        live: isLive ? null : prev.live,
+        restorePoint: inRestore ? null : prev.restorePoint,
+      };
+    });
+  };
+
   const goToStep = (stepIndex: number) => {
     setState((prev) => {
       const song = prev.currentSong;
@@ -319,6 +396,7 @@ export function useSongPlayer(config: OutputConfig) {
     positionText: live ? `${liveStepIndex + 1} / ${livePlan.steps.length}` : "",
     activeSectionIndex: currentStep ? currentStep.sectionIndex : -1,
     liveStepIndex: showingLive ? liveStepIndex : -1,
+    liveStepAt: liveStepIndex,
     liveSectionIndex: showingLive && step ? step.sectionIndex : -1,
     liveProgress,
     sendFirstPart: loadSong,
@@ -328,6 +406,9 @@ export function useSongPlayer(config: OutputConfig) {
     navigateParagraph,
     goToSection,
     goToStep,
+    advanceLive,
+    refreshItem,
+    dropItem,
     clearSelection,
     restoreSelection,
     canRestore: state.restorePoint !== null,

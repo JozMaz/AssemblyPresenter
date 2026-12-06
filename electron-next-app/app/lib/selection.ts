@@ -1,4 +1,5 @@
 import type { BibleKey } from "./bibleData";
+import { graphicEntryKey } from "./graphics";
 import { formatKey } from "./musicKeys";
 import { sectionOfParagraph } from "./messageSlides";
 import { newOwnId, ownEntryKey } from "./ownItems";
@@ -49,11 +50,19 @@ export interface SelectedOwn extends SelectedBase {
   text?: boolean;
 }
 
+export interface SelectedGraphic extends SelectedBase {
+  kind: "graphic";
+  graphicFolderId: string;
+  title: string;
+  count: number;
+}
+
 export type SelectedEntry =
   | SelectedSong
   | SelectedBible
   | SelectedMessage
-  | SelectedOwn;
+  | SelectedOwn
+  | SelectedGraphic;
 
 export const songEntryKey = (source: SongSource, id: string): string =>
   `song:${source}:${id}`;
@@ -101,6 +110,16 @@ export function entryFor(
       key: `${chapter.key}:v${sectionIndex}`,
       verseIdx: sectionIndex,
       verseNumber: verse.number,
+    };
+  }
+  if (item.isGraphic && item.graphicMeta) {
+    return {
+      kind: "graphic",
+      key: graphicEntryKey(item.graphicMeta.folderId),
+      stepIndex,
+      graphicFolderId: item.graphicMeta.folderId,
+      title: item.title,
+      count: item.graphicMeta.images.length,
     };
   }
   if (item.ownMeta) {
@@ -197,6 +216,9 @@ export function entryTitle(entry: SelectedEntry): {
   }
   if (entry.kind === "own") {
     return { main: entry.title, sub: entry.sub, musicKey: "" };
+  }
+  if (entry.kind === "graphic") {
+    return { main: entry.title, sub: "", musicKey: "" };
   }
   if (entry.kind === "message") {
     return {

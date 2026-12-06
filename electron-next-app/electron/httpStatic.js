@@ -18,6 +18,25 @@ const MIME = {
 
 export const CORS = { "Access-Control-Allow-Origin": "*" };
 
+export function serveImmutable(res, full, contentType) {
+  if (!full) {
+    res.writeHead(404).end();
+    return;
+  }
+  fs.readFile(full, (err, buf) => {
+    if (err) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=31536000, immutable",
+      ...CORS,
+    });
+    res.end(buf);
+  });
+}
+
 export function serveFile(res, root, relPath) {
   const base = path.normalize(root);
   const full = path.normalize(path.join(base, relPath));

@@ -13,6 +13,7 @@ interface ActionBarProps {
   isInSelected?: boolean;
   onStartNewSong?: () => void;
   onEditCurrentSong?: () => void;
+  editTitle?: string;
   saveStatus?: "idle" | "saving" | "saved" | "local" | "error";
   saveDetail?: string | null;
 }
@@ -27,6 +28,7 @@ export default function ActionBar({
   isInSelected,
   onStartNewSong,
   onEditCurrentSong,
+  editTitle,
   saveStatus = "idle",
   saveDetail = null,
 }: ActionBarProps) {
@@ -99,7 +101,7 @@ export default function ActionBar({
           <button
             onClick={onEditCurrentSong}
             className="w-8 h-8 flex items-center justify-center bg-surface-secondary border border-border text-text-secondary rounded-full hover:bg-primary hover:text-white hover:border-primary transition-colors"
-            title={t.actionBar.editCurrentSong}
+            title={editTitle ?? t.actionBar.editCurrentSong}
           >
             <Icon name="Pencil" size={14} />
           </button>

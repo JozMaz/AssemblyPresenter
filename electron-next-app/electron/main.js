@@ -13,6 +13,11 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { attachEditMenu, popupMenu } from "./editMenu.js";
+import {
+  handleGraphicsProtocol,
+  initGraphics,
+  registerGraphicsScheme,
+} from "./graphics.js";
 import * as netOutput from "./netOutput.js";
 import { parseBible } from "./bibleFormat.js";
 import * as remoteServer from "./remoteServer.js";
@@ -122,6 +127,7 @@ const outputStyle = {};
 
 app.setName("Assembly Presenter");
 app.setPath("userData", path.join(app.getPath("appData"), "ChoirPresenter"));
+registerGraphicsScheme();
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -1206,6 +1212,8 @@ async function migrateDataEpoch() {
 
 app.whenReady().then(async () => {
   await migrateDataEpoch();
+  handleGraphicsProtocol();
+  initGraphics(path.join(app.getPath("userData"), "graphics"));
   createWindow();
   initUpdater(() => mainWindow);
 });

@@ -1,5 +1,12 @@
 import type { Dict } from "./en";
 
+const plural = (n: number, one: string, few: string, many: string) =>
+  n === 1
+    ? one
+    : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)
+      ? few
+      : many;
+
 export const pl: Dict = {
   common: {
     cancel: "Anuluj",
@@ -119,6 +126,7 @@ export const pl: Dict = {
     removeFromSelected: "Usuń z listy wybranych",
     addToSelected: "Dodaj do listy wybranych",
     editCurrentSong: "Edytuj otwartą pieśń",
+    editCurrentGraphics: "Edytuj otwarty folder grafik",
     addNewSong: "Dodaj nową pieśń",
     previousPart: "Poprzednia część (↑)",
     nextPart: "Następna część (↓/spacja)",
@@ -280,6 +288,107 @@ export const pl: Dict = {
     confirmDeleteTitle: "Usunąć tekst?",
     confirmDeleteMessage: (title) =>
       `„${title}” zostanie usunięty z tego urządzenia. Nie da się tego cofnąć.`,
+  },
+
+  graphics: {
+    tab: "Grafika",
+    searchPlaceholder: "Szukaj folderów",
+    clearSearch: "Wyczyść wyszukiwanie",
+    empty:
+      "Nie ma jeszcze grafik. Kliknij +, aby dodać folder ze zdjęciami, albo upuść na nim zdjęcia.",
+    loading: "Wczytywanie grafik…",
+    loadFailed:
+      "Nie udało się odczytać biblioteki grafik. Na dysku nic nie zostało zmienione — uruchom aplikację ponownie, a jeśli to się powtórzy, poproś o pomoc.",
+    count: (n) => `Foldery: ${n}`,
+    countOf: (n, total) => `${n} z ${total}`,
+    imageCount: (n) => `${n} ${plural(n, "zdjęcie", "zdjęcia", "zdjęć")}`,
+    newFolder: "Nowy folder",
+    newFolderHint: "Dodaj folder ze zdjęciami — możesz też upuścić tu zdjęcia",
+    defaultName: "Zdjęcia",
+    untitled: "Bez nazwy",
+    openHint:
+      "Kliknij, aby otworzyć; kliknij dwukrotnie, aby pokazać pierwsze zdjęcie na wyjściach",
+    dropToAdd: "Upuść, aby dodać zdjęcia do tego folderu",
+    edit: "Edytuj folder",
+    deleteFolder: "Usuń folder",
+    confirmDeleteTitle: "Usunąć folder?",
+    confirmDeleteMessage: (name, count) =>
+      `Folder „${name}” razem ze zdjęciami (${count}) zostanie usunięty z tego komputera. Nie da się tego cofnąć.`,
+    slideshowEvery: (seconds) => `Zmienia się co ${seconds} s`,
+    saveFailed: "Nie udało się zapisać grafik na tym komputerze",
+    reorderHint: "Przeciągnij folder, aby zmienić kolejność",
+    live: "Teraz na wyjściach",
+  },
+
+  graphicsEditor: {
+    newTitle: "Nowy folder grafik",
+    editTitle: "Edycja folderu grafik",
+    saveNew: "Zapisz",
+    saveChanges: "Zapisz zmiany",
+    nameLabel: "Nazwa folderu",
+    transition: "Przejście",
+    dissolve: "Przenikanie",
+    dip: "Przez czerń",
+    blur: "Rozmycie",
+    cut: "Brak",
+    dissolveHint: "Nowe zdjęcie płynnie wyłania się na starym.",
+    dipHint:
+      "Stare zdjęcie gaśnie do czerni, potem z czerni rozjaśnia się nowe — nigdy nie są na sobie.",
+    blurHint:
+      "Stare zdjęcie rozmywa się i gaśnie, nowe pojawia się rozmyte i się wyostrza — nigdy nie są na sobie.",
+    cutHint: "Zdjęcia zmieniają się od razu, bez przejścia.",
+    transitionHint: "Tak samo po kliknięciu, strzałkami i w pokazie.",
+    seconds: "s",
+    autoplay: "Zmieniaj zdjęcia samoczynnie co",
+    autoplayHint:
+      "Kiedy ten folder jest na wyjściach, zdjęcia zmieniają się po kolei, w pętli. Kliknięcia i strzałki dalej działają.",
+    dropHere: "Upuść zdjęcia tutaj",
+    or: "albo",
+    browse: "Znajdź na dysku",
+    formats:
+      "JPG, PNG, WebP, GIF, AVIF. Zdjęcia większe niż 4096 px są zmniejszane, mniejsze zostają dokładnie takie, jakie są.",
+    dropAnywhere: "Upuść, aby dodać zdjęcia",
+    importing: (left) => `Dodawanie zdjęć… zostało ${left}`,
+    photos: (n) => `Zdjęcia (${n})`,
+    noPhotos: "Nie ma jeszcze zdjęć.",
+    framing: "Kadrowanie",
+    zoom: "Powiększenie",
+    wholePhoto: "Całe zdjęcie",
+    fillScreen: "Wypełnij ekran",
+    framingHint:
+      "Zdjęcie jest zawsze na środku. Powiększ je, aby jego brzegi wyszły poza ekran.",
+    pickToFrame: "Kliknij zdjęcie, aby ustawić jego kadrowanie.",
+    removePhoto: "Usuń zdjęcie",
+    dragHint: "Kliknij, aby ustawić kadrowanie; przeciągnij, aby zmienić kolejność",
+    photoSize: (width, height) => `${width} × ${height} px`,
+    failedUnsupported: (name) =>
+      `„${name}” nie jest zdjęciem, które aplikacja potrafi pokazać.`,
+    failedHeic: (name) =>
+      `„${name}” jest w formacie HEIC (iPhone). Zapisz je najpierw jako JPG i dodaj ponownie.`,
+    failedTooLarge: (name) => `„${name}” jest za duże (ponad 80 megapikseli).`,
+    failedSave: (name) => `Nie udało się zapisać „${name}” na tym komputerze.`,
+    failedUnavailable: "Zdjęcia można dodawać tylko w aplikacji na komputerze.",
+    dismiss: "Zamknij",
+    deleteBold: "Usuń ten folder razem ze zdjęciami.",
+    confirmDiscardTitle: "Odrzucić zmiany?",
+    confirmDiscardMessage:
+      "Dodane zdjęcia i zmiany w tym folderze zostaną utracone.",
+    discard: "Odrzuć",
+    storedLocally: "Zdjęcia są zapisane tylko na tym komputerze.",
+  },
+
+  graphicSlides: {
+    empty: "Ten folder nie ma jeszcze zdjęć.",
+    addPhotos: "Dodaj zdjęcia",
+    slideshow: (seconds) => `Pokaz co ${seconds} s`,
+    pause: "Wstrzymaj",
+    resume: "Wznów",
+    paused: "wstrzymany",
+    startsWhenLive: "ruszy, gdy folder będzie na wyjściach",
+    transition: (name, seconds) => `${name} ${seconds} s`,
+    noTransition: "Bez przejścia",
+    photo: (n) => `Zdjęcie ${n}`,
+    clickHint: "Kliknij, aby pokazać na wyjściach",
   },
 
   messagesBrowser: {
@@ -555,6 +664,9 @@ export const pl: Dict = {
     delayPreview: "Opóźnij też podgląd",
     delayPreviewHint:
       "Wyłączone — podgląd pokazuje wszystko od razu, więc widzisz, że kliknięcie zadziałało, zanim dojdzie na wyjście. Włączone — podgląd wygląda dokładnie tak jak wyjście.",
+    graphicsOutput: "Pokazuj grafikę",
+    graphicsOutputHint:
+      "Zdjęcia z zakładki Grafika, zawsze na czarnym tle. Przy pasku z tekstem zdjęcie zakryłoby cały kadr, dlatego tam jest domyślnie wyłączone.",
     delayHint:
       "Przytrzymuje to wyjście o zadany czas — każda zmiana dociera na nie później, w tej samej kolejności, w jakiej ją zrobiłeś. Przydatne, gdy stream albo projektor jest opóźniony względem sali. Zostaw 0, żeby nic nie opóźniać. Ustawiane osobno dla każdego wyjścia, drugie zostaje bez zmian.",
 

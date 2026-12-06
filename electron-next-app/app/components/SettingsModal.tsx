@@ -505,6 +505,13 @@ function OutputsSection({
                   />
                 </div>
               )}
+
+              <Checkbox
+                checked={def.graphics}
+                onChange={(checked) => patch(id, { graphics: checked })}
+                label={t.settings.graphicsOutput}
+                hint={t.settings.graphicsOutputHint}
+              />
             </div>
 
             <p className="mt-2 text-[10px] text-text-muted leading-snug">

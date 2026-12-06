@@ -167,7 +167,20 @@ export function sectionSlideCounts(
     : { out1: inner, out2: outer };
 }
 
+function graphicPlan(song: ApiItem): SongPlan {
+  const steps = song.sections.map((section, sectionIndex) => {
+    const text: SlideText = { primary: section.primary, html: section.html };
+    return { sectionIndex, out1: text, out2: text, preview: text };
+  });
+  return {
+    steps,
+    sectionStart: steps.map((_, index) => index),
+    sectionCount: steps.map(() => 1),
+  };
+}
+
 export function buildPlan(song: ApiItem, config: OutputConfig): SongPlan {
+  if (song.isGraphic) return graphicPlan(song);
   const scope = outputScopeFor(song);
   const pair = config[scope] ?? DEFAULT_OUTPUT_CONFIG[scope];
 
