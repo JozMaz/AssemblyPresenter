@@ -70,6 +70,43 @@ export const en = {
       `Show or hide the ${name} preview`,
   },
 
+  live: {
+    panel: "Suggestions",
+    panelHint: "Show or hide suggestions from what the speaker says",
+    listen: "Listen",
+    stop: "Stop",
+    input: "Audio input",
+    defaultInput: "Default input",
+    clear: "Clear suggestions",
+    states: {
+      idle: "Not listening",
+      starting: "Starting…",
+      connecting: "Connecting…",
+      listening: "Listening",
+      reconnecting: "Reconnecting…",
+      stopped: "Stopped",
+      error: "Something went wrong",
+    },
+    micDenied: "No access to the audio input",
+    loadingSermons: "Loading sermons…",
+    empty:
+      "Verses and sermon quotes the speaker mentions appear here. Click one to open it in the middle panel.",
+    via: {
+      reference: "Reference",
+      context: "In this chapter",
+      quote: "Quote",
+      meaning: "Similar meaning",
+    },
+    fromFile: "Analyse a recording instead of the audio input",
+    removeFile: "Back to the audio input",
+    startAt: "Start at",
+    monitor: "Listen",
+    monitorHint: "Play the recording aloud while it is analysed (off by default)",
+    openHint: "Open in the middle panel to see the matching part",
+    heard: "Heard",
+    paragraph: (pnum: number) => `¶ ${pnum}`,
+  },
+
   saveStatus: {
     savingToCloud: "Saving to cloud...",
     savingShort: "Saving…",

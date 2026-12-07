@@ -22,6 +22,7 @@ import * as netOutput from "./netOutput.js";
 import { parseBible } from "./bibleFormat.js";
 import * as remoteServer from "./remoteServer.js";
 import { initUpdater } from "./updater.js";
+import { initLive, shutdownLive } from "./liveMain.js";
 
 const CLOUD_DATA_URL =
   process.env.CHOIRPRESENTER_DATA_URL ||
@@ -1153,7 +1154,64 @@ function closeOutputWindows() {
   remoteServer.stop();
 }
 
-app.on("before-quit", closeOutputWindows);
+app.on("before-quit", () => {
+  closeOutputWindows();
+  shutdownLive();
+});
+
+function existingPath(...candidates) {
+  return candidates.find((candidate) => candidate && fs.existsSync(candidate)) ?? null;
+}
+
+function resolveLiveSources() {
+  const bibles = {};
+  for (const key of ["gdanska", "warszawska"]) {
+    bibles[key] = existingPath(
+      LOCAL_DATA_MODE ? null : dataCachePath(BIBLE_CACHE_KEYS[key]),
+      BIBLE_BUNDLE_PATHS[key],
+    );
+  }
+  return {
+    bibles,
+    messagesDir: existingPath(
+      LOCAL_DATA_MODE ? null : dataCachePath("data/messages/texts"),
+      path.join(API_BASE, "Messages", "pl-texts"),
+    ),
+  };
+}
+
+async function liveSpeechKey() {
+  if (!app.isPackaged && process.env.SONIOX_API_KEY) {
+    return process.env.SONIOX_API_KEY;
+  }
+  const token = await readWriteTokenFromDisk();
+  if (!token) throw new Error("no access token");
+  const res = await fetch(`${CLOUD_DATA_URL}/live/stt-key`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`speech key ${res.status}`);
+  const body = await res.json();
+  if (!body?.apiKey) throw new Error("speech key missing");
+  return body.apiKey;
+}
+
+async function liveConfirm(payload) {
+  const token = await readWriteTokenFromDisk();
+  if (!token) return { disabled: true };
+  const res = await fetch(`${CLOUD_DATA_URL}/live/confirm`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (res.status === 503 || res.status === 404) return { disabled: true };
+  if (!res.ok) throw new Error(`confirm ${res.status}`);
+  return await res.json();
+}
 
 app.on("window-all-closed", () => {
   app.quit();
@@ -1216,4 +1274,10 @@ app.whenReady().then(async () => {
   initGraphics(path.join(app.getPath("userData"), "graphics"));
   createWindow();
   initUpdater(() => mainWindow);
+  initLive({
+    getWindow: () => mainWindow,
+    resolveSources: resolveLiveSources,
+    getKey: liveSpeechKey,
+    confirm: liveConfirm,
+  });
 });

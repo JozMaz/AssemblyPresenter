@@ -138,6 +138,16 @@ POST  /admin/orgs             create one, returns the token once (admin)
 PATCH /admin/orgs/{orgId}     rename or revoke (admin)
 POST  /admin/orgs/{orgId}/token  issue a new token, the old one dies (admin)
 PATCH /admin/catalog          set what is offered for download (admin)
+POST  /live/stt-key           a 5-minute Soniox key for live listening (token)
+POST  /live/confirm           Claude checks heard speech against candidate passages (token)
+```
+
+The live routes need two secrets. Without `SONIOX_API_KEY` the app cannot listen; without
+`ANTHROPIC_API_KEY` it still offers references and exact quotes, but no retellings:
+
+```bash
+npx wrangler secret put SONIOX_API_KEY
+npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
 Reads stay unauthenticated and CDN-cached — everything in the bucket is content the admin chose

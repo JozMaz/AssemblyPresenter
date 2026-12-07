@@ -100,4 +100,16 @@ contextBridge.exposeInMainWorld("api", {
 
   getWriteToken: () => ipcRenderer.invoke("get-write-token"),
   setWriteToken: (token) => ipcRenderer.invoke("set-write-token", token),
+
+  livePrepare: () => ipcRenderer.invoke("live-prepare"),
+  liveStart: (settings) => ipcRenderer.invoke("live-start", settings),
+  liveStop: () => ipcRenderer.invoke("live-stop"),
+  liveAudio: (chunk) => ipcRenderer.send("live-audio", chunk),
+  liveBible: (key) => ipcRenderer.send("live-bible", key),
+  liveClear: () => ipcRenderer.send("live-clear"),
+  onLiveEvent: (cb) => {
+    const listener = (_, message) => cb(message);
+    ipcRenderer.on("live-event", listener);
+    return () => ipcRenderer.off("live-event", listener);
+  },
 });

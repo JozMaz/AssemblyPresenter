@@ -1,9 +1,18 @@
+import Anthropic from "@anthropic-ai/sdk";
+import {
+  confirmRequest,
+  parseConfirmPayload,
+  readConfirmText,
+} from "./liveConfirm";
+
 export interface Env {
   DATA_BUCKET: R2Bucket;
   TOKENS: KVNamespace;
   WRITE_TOKENS?: string;
   API_VERSION: string;
   AUTH_LIMITER?: RateLimit;
+  SONIOX_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
 }
 
 export type Role = "admin" | "org";
@@ -110,6 +119,73 @@ async function rateLimited(req: Request, env: Env): Promise<boolean> {
   const ip = req.headers.get("CF-Connecting-IP") ?? "unknown";
   const { success } = await env.AUTH_LIMITER.limit({ key: ip });
   return !success;
+}
+
+const SONIOX_TEMP_KEY_URL = "https://api.soniox.com/v1/auth/temporary-api-key";
+const SPEECH_KEY_TTL_SECONDS = 300;
+const SPEECH_SESSION_MAX_SECONDS = 5 * 60 * 60;
+
+async function handleSpeechKey(
+  env: Env,
+  caller: TokenRecord,
+): Promise<Response> {
+  if (!env.SONIOX_API_KEY) {
+    return corsJson({ error: "speech recognition is not configured" }, 503);
+  }
+  const res = await fetch(SONIOX_TEMP_KEY_URL, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.SONIOX_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      usage_type: "transcribe_websocket",
+      expires_in_seconds: SPEECH_KEY_TTL_SECONDS,
+      max_session_duration_seconds: SPEECH_SESSION_MAX_SECONDS,
+      client_reference_id: caller.orgId,
+    }),
+  });
+  if (!res.ok) {
+    return corsJson({ error: "speech key request failed", status: res.status }, 502);
+  }
+  const body = (await res.json()) as { api_key?: string; expires_at?: string };
+  if (!body.api_key) return corsJson({ error: "speech key missing" }, 502);
+  return corsJson({ apiKey: body.api_key, expiresAt: body.expires_at ?? null });
+}
+
+async function handleLiveConfirm(env: Env, req: Request): Promise<Response> {
+  if (!env.ANTHROPIC_API_KEY) {
+    return corsJson({ error: "confirmation is not configured" }, 503);
+  }
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return corsJson({ error: "invalid json" }, 400);
+  }
+  const payload = parseConfirmPayload(raw);
+  if (!payload) return corsJson({ matches: [] });
+  const client = new Anthropic({
+    apiKey: env.ANTHROPIC_API_KEY,
+    maxRetries: 1,
+    timeout: 8000,
+  });
+  try {
+    const message = await client.messages.create(confirmRequest(payload));
+    if (message.stop_reason === "refusal") return corsJson({ matches: [] });
+    const text = message.content
+      .flatMap((block) => (block.type === "text" ? [block.text] : []))
+      .join("");
+    return corsJson({ matches: readConfirmText(text, payload) });
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError) {
+      return corsJson({ error: "rate limited" }, 429);
+    }
+    if (error instanceof Anthropic.APIError) {
+      return corsJson({ error: "model error", status: error.status }, 502);
+    }
+    return corsJson({ error: "model unavailable" }, 502);
+  }
 }
 
 async function handleGetManifest(env: Env): Promise<Response> {
@@ -436,6 +512,18 @@ export default {
         orgId: caller.orgId,
         name: caller.name,
       });
+    }
+
+    if (url.pathname === "/live/stt-key" && method === "POST") {
+      const caller = await identify(req, env);
+      if (!caller) return corsJson({ error: "unauthorized" }, 401);
+      return handleSpeechKey(env, caller);
+    }
+
+    if (url.pathname === "/live/confirm" && method === "POST") {
+      const caller = await identify(req, env);
+      if (!caller) return corsJson({ error: "unauthorized" }, 401);
+      return handleLiveConfirm(env, req);
     }
 
     if (url.pathname.startsWith("/admin/")) {

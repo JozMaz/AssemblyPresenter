@@ -2,7 +2,14 @@
 
 import { Allotment } from "allotment";
 import "allotment/dist/style.css";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { getMessageText } from "./lib/messageIndex";
 import {
@@ -115,6 +122,9 @@ import {
 import { watchSystemTheme } from "./lib/theme";
 import { useSongPlayer } from "./hooks/useSongPlayer";
 import { useRemoteControl } from "./hooks/useRemoteControl";
+import { useLiveListening } from "./hooks/useLiveListening";
+import LivePanel from "./components/LivePanel";
+import type { LiveSuggestion } from "./lib/live";
 import type { LibrarySource } from "./lib/remoteLibrary";
 import { useHdmiSync } from "./hooks/useHdmiSync";
 import { useDelayedOutput, type OutputFrame } from "./hooks/useDelayedOutput";
@@ -473,6 +483,7 @@ function HomeContent({
   };
   const [mainSizes] = useState(() => readPaneSizes(LS_KEYS.layoutMain, 3));
   const [leftSizes] = useState(() => readPaneSizes(LS_KEYS.layoutLeft, 2));
+  const [rightSizes] = useState(() => readPaneSizes(LS_KEYS.layoutRight, 2));
 
   useEffect(() => watchSystemTheme(), []);
 
@@ -554,6 +565,59 @@ function HomeContent({
     },
   });
 
+  const [livePanelOpen, setLivePanelOpen] = usePersistedState<boolean>(
+    LS_KEYS.livePanel,
+    false,
+    (raw) => raw === "true",
+  );
+  const liveBibleKey = (selection.bibles.find(
+    (key) => key === "gdanska" || key === "warszawska",
+  ) ?? "gdanska") as BibleKey;
+  const live = useLiveListening(liveBibleKey);
+  const prepareLive = live.prepare;
+
+  useEffect(() => {
+    if (livePanelOpen) prepareLive();
+  }, [livePanelOpen, prepareLive]);
+
+  const liveBookName = useCallback(
+    (book: number) => stripBookAlias(getBookName(book, liveBibleKey)),
+    [liveBibleKey],
+  );
+
+  const [aiMark, setAiMark] = useState<{ item: ApiItem; sectionIndex: number } | null>(null);
+  const aiSectionIndex =
+    aiMark && aiMark.item === player.currentSong ? aiMark.sectionIndex : -1;
+
+  const openLiveSuggestion = (item: LiveSuggestion) => {
+    const ai = item.via === "meaning";
+    if (item.kind === "sermon") {
+      void showMessage(item.date, item.title, item.chunkIdx).then((opened) => {
+        const section = opened?.messageMeta
+          ? sectionOfChunk(opened.messageMeta, item.chunkIdx)
+          : -1;
+        setAiMark(ai && opened && section >= 0 ? { item: opened, sectionIndex: section } : null);
+      });
+      return;
+    }
+    const current = player.currentSong?.bibleMeta?.bibleKey as BibleKey | undefined;
+    const bibleKey = [current, liveBibleKey, ...(selection.bibles as BibleKey[])].find(
+      (key): key is BibleKey => !!key && !!bibles[key],
+    );
+    if (!bibleKey) return;
+    const opened = showBibleChapter(
+      {
+        bibleKey,
+        bookFlatIdx: item.book,
+        chapterIdx: item.chapter,
+        bookName: stripBookAlias(getBookName(item.book, bibleKey)),
+        bibleName: BIBLE_LABELS[bibleKey] ?? "",
+      },
+      item.verseIdx,
+    );
+    setAiMark(ai && opened ? { item: opened, sectionIndex: item.verseIdx } : null);
+  };
+
   useEffect(() => {
     let dropped = false;
     void (async () => {
@@ -632,7 +696,7 @@ function HomeContent({
     goLive = false,
   ) => {
     const item = buildBibleItem(ref);
-    if (!item) return;
+    if (!item) return null;
     player.sendFirstPart(item);
     if (
       autoSelectVerseIdx !== undefined &&
@@ -641,6 +705,7 @@ function HomeContent({
     ) {
       player.goToSection(autoSelectVerseIdx, goLive);
     }
+    return item;
   };
 
   const buildMessageItem = async (
@@ -735,7 +800,7 @@ function HomeContent({
     goLive = false,
   ) => {
     const item = await buildMessageItem(dateKey, title);
-    if (!item) return;
+    if (!item) return null;
     player.sendFirstPart(item);
     const section =
       chunkIdx !== undefined && item.messageMeta
@@ -744,6 +809,7 @@ function HomeContent({
     if (section >= 0 && section < item.sections.length) {
       player.goToSection(section, goLive);
     }
+    return item;
   };
 
   const selectItem = (item: ApiItem, sectionIndex = -1) => {
@@ -1945,6 +2011,7 @@ function HomeContent({
                           columns={parallelColumns}
                           currentKey={currentBible.bibleKey}
                           activeSectionIndex={activeSectionIndex}
+                          aiSectionIndex={aiSectionIndex}
                           live={parallelLive}
                           onPick={pickParallelVerse}
                           options={BIBLE_KEYS.map((key) => ({
@@ -1963,6 +2030,7 @@ function HomeContent({
                           currentSong={player.currentSong}
                           activeSectionIndex={activeSectionIndex}
                           liveSectionIndex={player.liveSectionIndex}
+                          aiSectionIndex={aiSectionIndex}
                           onGoToSection={(idx) => {
                             player.goToSection(idx);
                             setBlackoutActive(false);
@@ -2050,8 +2118,27 @@ function HomeContent({
           </Allotment.Pane>
 
           <Allotment.Pane className="workspace-pane">
+            <Allotment
+              vertical
+              separator={false}
+              defaultSizes={rightSizes}
+              onDragEnd={savePaneSizes(LS_KEYS.layoutRight)}
+            >
+            <Allotment.Pane>
             <div className="h-full flex flex-col bg-surface overflow-hidden">
-              <div className="shrink-0 flex items-center justify-end px-3 pt-2">
+              <div className="shrink-0 flex items-center justify-between gap-2 px-3 pt-2">
+                <button
+                  onClick={() => setLivePanelOpen((open) => !open)}
+                  title={t.live.panelHint}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 text-[10px] font-semibold rounded-md border transition-colors ${
+                    livePanelOpen
+                      ? "border-primary text-primary"
+                      : "border-border text-text-muted hover:bg-surface-hover hover:text-text-primary"
+                  }`}
+                >
+                  <Icon name={live.listening ? "AudioLines" : "Sparkles"} size={12} />
+                  {t.live.panel}
+                </button>
                 <div className="inline-flex items-center gap-0.5 p-0.5 rounded-md border border-border bg-surface-secondary">
                   {OUTPUT_IDS.filter((id) => outputs[id].enabled).map((id) => (
                     <button
@@ -2114,6 +2201,19 @@ function HomeContent({
                 </div>
               </div>
             </div>
+            </Allotment.Pane>
+            <Allotment.Pane
+              visible={livePanelOpen}
+              preferredSize={rightSizes ? undefined : "45%"}
+              minSize={160}
+            >
+              <LivePanel
+                live={live}
+                bookName={liveBookName}
+                onOpen={openLiveSuggestion}
+              />
+            </Allotment.Pane>
+            </Allotment>
           </Allotment.Pane>
         </Allotment>
       </div>

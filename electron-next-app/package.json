@@ -1,6 +1,6 @@
 {
   "name": "choirpresenter",
-  "version": "0.7.11",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
@@ -76,7 +76,13 @@
       "icon": "resources/icon.icns",
       "darkModeSupport": true,
       "gatekeeperAssess": false,
-      "artifactName": "AssemblyPresenter-${version}-${arch}-mac.${ext}"
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Assembly Presenter listens to the speaker to suggest Bible verses and sermon passages."
+      },
+      "artifactName": "AssemblyPresenter-${version}-${arch}-mac.${ext}",
+      "hardenedRuntime": true,
+      "entitlements": "resources/entitlements.mac.plist",
+      "entitlementsInherit": "resources/entitlements.mac.plist"
     },
     "dmg": {
       "title": "${productName} ${version}",

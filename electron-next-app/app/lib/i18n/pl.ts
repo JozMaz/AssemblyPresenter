@@ -78,6 +78,43 @@ export const pl: Dict = {
     toggleVisibility: (name) => `Pokaż lub ukryj podgląd wyjścia „${name}”`,
   },
 
+  live: {
+    panel: "Podpowiedzi",
+    panelHint: "Pokaż lub ukryj podpowiedzi na podstawie tego, co mówi mówca",
+    listen: "Słuchaj",
+    stop: "Zatrzymaj",
+    input: "Wejście audio",
+    defaultInput: "Domyślne wejście",
+    clear: "Wyczyść podpowiedzi",
+    states: {
+      idle: "Nie słucham",
+      starting: "Uruchamianie…",
+      connecting: "Łączenie…",
+      listening: "Słucham",
+      reconnecting: "Ponowne łączenie…",
+      stopped: "Zatrzymano",
+      error: "Coś poszło nie tak",
+    },
+    micDenied: "Brak dostępu do wejścia audio",
+    loadingSermons: "Wczytywanie kazań…",
+    empty:
+      "Tutaj pojawią się wersety i cytaty z kazań, o których mówi mówca. Kliknij, aby otworzyć w środkowym panelu.",
+    via: {
+      reference: "Odnośnik",
+      context: "W tym rozdziale",
+      quote: "Cytat",
+      meaning: "Podobny sens",
+    },
+    fromFile: "Analizuj nagranie zamiast wejścia audio",
+    removeFile: "Wróć do wejścia audio",
+    startAt: "Od",
+    monitor: "Odsłuch",
+    monitorHint: "Odtwarzaj nagranie na głos podczas analizy (domyślnie wyłączone)",
+    openHint: "Otwórz w środkowym panelu, aby zobaczyć pasujący fragment",
+    heard: "Usłyszano",
+    paragraph: (pnum) => `¶ ${pnum}`,
+  },
+
   saveStatus: {
     savingToCloud: "Zapisywanie w chmurze...",
     savingShort: "Zapisywanie…",

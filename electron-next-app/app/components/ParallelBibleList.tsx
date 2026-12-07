@@ -17,6 +17,7 @@ interface ParallelBibleListProps {
   columns: ParallelColumn[];
   currentKey: BibleKey;
   activeSectionIndex: number;
+  aiSectionIndex?: number;
   live: { key: BibleKey; sectionIndex: number } | null;
   onPick: (key: BibleKey, sectionIndex: number) => void;
   options: { value: BibleKey; label: string; disabled?: boolean }[];
@@ -27,6 +28,7 @@ export default function ParallelBibleList({
   columns,
   currentKey,
   activeSectionIndex,
+  aiSectionIndex = -1,
   live,
   onPick,
   options,
@@ -125,6 +127,7 @@ export default function ParallelBibleList({
               const isPreselected =
                 isCurrent && index === activeSectionIndex && !isLive;
               const isActive = isCurrent && (isLive || isPreselected);
+              const isAi = isCurrent && index === aiSectionIndex && !isLive;
               if (!section) {
                 return (
                   <span
@@ -155,8 +158,12 @@ export default function ParallelBibleList({
                       isLive
                         ? "bg-primary border-primary text-white"
                         : isPreselected
-                          ? "bg-amber-500/20 border-amber-500 text-text-primary"
-                          : "border-transparent text-text-secondary hover:bg-surface-hover"
+                          ? isAi
+                            ? "bg-fuchsia-500/20 border-fuchsia-500 text-text-primary"
+                            : "bg-amber-500/20 border-amber-500 text-text-primary"
+                          : isAi
+                            ? "border-fuchsia-500/50 text-text-primary"
+                            : "border-transparent text-text-secondary hover:bg-surface-hover"
                     }`}
                   >
                     {section.primary.join("\n")}

@@ -35,6 +35,13 @@ and in an optional per-folder slideshow, with a transition of a set length:
 a dissolve, a dip through black, a blur out and back into focus, or a cut. Each output can turn graphics off (lower thirds have them off by
 default).
 
+**Live suggestions.** The Suggestions panel listens to the speaker (a
+microphone, an audio input, or a recording from a chosen time) and offers the
+Bible verses and sermon passages being read, quoted or retold. Speech goes to
+Soniox for transcription; references and exact quotes are matched locally,
+retellings are checked by Claude and shown in fuchsia. A suggestion only opens
+in the middle panel with its part marked; the operator still sends it live.
+
 **Phone remote.** Settings switches on a small web remote the operator opens on
 a phone on the same network — it browses, searches and advances the same
 player the keyboard drives.

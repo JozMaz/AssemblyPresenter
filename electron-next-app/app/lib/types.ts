@@ -4,6 +4,7 @@ import type {
   GraphicsImportPayload,
   GraphicTransition,
 } from "./graphics";
+import type { LiveEvent, LiveStartSettings } from "./live";
 import type {
   RemoteAnswer,
   RemoteAsk,
@@ -168,6 +169,13 @@ declare global {
       remoteStatus: () => Promise<RemoteStatus>;
       remoteState: (state: RemoteState) => void;
       onRemoteCmd: (cb: (cmd: RemoteCommand) => void) => () => void;
+      livePrepare: () => Promise<boolean>;
+      liveStart: (settings: LiveStartSettings) => Promise<boolean>;
+      liveStop: () => Promise<boolean>;
+      liveAudio: (chunk: ArrayBuffer) => void;
+      liveBible: (key: string) => void;
+      liveClear: () => void;
+      onLiveEvent: (cb: (event: LiveEvent) => void) => () => void;
       onRemoteAsk: (cb: (ask: RemoteAsk) => void) => () => void;
       remoteAnswer: (id: number, payload: RemoteAnswer | null) => void;
       setHdmiConfig: (

@@ -7,6 +7,9 @@
     "deploy": "wrangler deploy",
     "logs": "wrangler tail"
   },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260101.0",
     "typescript": "^5.6.0",

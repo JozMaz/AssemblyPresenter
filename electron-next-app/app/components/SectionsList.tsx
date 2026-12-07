@@ -24,6 +24,7 @@ interface SectionsListProps {
   currentSong: ApiItem | null;
   activeSectionIndex: number;
   liveSectionIndex: number;
+  aiSectionIndex?: number;
   onGoToSection: (idx: number) => void;
   onOpenSermonParagraph?: (pnum: number) => void;
 }
@@ -66,6 +67,7 @@ export default function SectionsList({
   currentSong,
   activeSectionIndex,
   liveSectionIndex,
+  aiSectionIndex = -1,
   onGoToSection,
   onOpenSermonParagraph,
 }: SectionsListProps) {
@@ -259,6 +261,7 @@ export default function SectionsList({
                 const isLive = idx === liveSectionIndex;
                 const isPreselected = idx === activeSectionIndex && !isLive;
                 const isActive = isLive || isPreselected;
+                const isAi = idx === aiSectionIndex && !isLive;
                 const isBible = currentSong.isBible || currentSong.isMessage;
                 const hl = highlights?.[idx];
                 const pnums = currentSong.ownMeta
@@ -328,8 +331,12 @@ export default function SectionsList({
                         isLive
                           ? "bg-primary border-primary text-white"
                           : isPreselected
-                            ? "bg-amber-500/20 border-amber-500 text-text-primary"
-                            : isBible
+                            ? isAi
+                              ? "bg-fuchsia-500/20 border-fuchsia-500 text-text-primary"
+                              : "bg-amber-500/20 border-amber-500 text-text-primary"
+                            : isAi
+                              ? "border-fuchsia-500/50 text-text-primary"
+                              : isBible
                               ? "border-transparent text-text-secondary hover:bg-surface-hover"
                               : "bg-surface-secondary border-border text-text-secondary hover:bg-surface-hover"
                       }`}
