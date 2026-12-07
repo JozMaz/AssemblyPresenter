@@ -317,7 +317,13 @@ export const en = {
       "The graphics library could not be read. Nothing was changed on disk — restart the app, and if it happens again, ask for help.",
     count: (n: number) => `Folders: ${n}`,
     countOf: (n: number, total: number) => `${n} of ${total}`,
-    imageCount: (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`,
+    imageCount: (n: number, videos = 0) => {
+      const photos = n - videos;
+      const photoText = `${photos} ${photos === 1 ? "photo" : "photos"}`;
+      const videoText = `${videos} ${videos === 1 ? "video" : "videos"}`;
+      if (videos === 0) return photoText;
+      return photos === 0 ? videoText : `${photoText}, ${videoText}`;
+    },
     newFolder: "New folder",
     newFolderHint: "Add a folder of photos — you can also drop photos here",
     defaultName: "Photos",
@@ -357,16 +363,18 @@ export const en = {
     seconds: "s",
     autoplay: "Change the photos by themselves every",
     autoplayHint:
-      "While this folder is on the outputs, the photos change one after another in a loop. Clicks and arrows still work.",
-    dropHere: "Drop photos here",
+      "While this folder is on the outputs, the photos change one after another in a loop. A video plays to its end, then the slideshow goes on. Clicks and arrows still work.",
+    dropHere: "Drop photos or videos here",
     or: "or",
     browse: "Find on disk",
     formats:
-      "JPG, PNG, WebP, GIF, AVIF. Photos over 4096 px are scaled down, smaller ones are kept exactly as they are.",
-    dropAnywhere: "Drop to add the photos",
+      "Photos: JPG, PNG, WebP, GIF, AVIF — over 4096 px they are scaled down, smaller ones are kept exactly as they are. Videos: MP4 (H.264), MOV, WebM — kept as they are.",
+    dropAnywhere: "Drop to add photos or videos",
     importing: (left: number) => `Adding photos… ${left} left`,
-    photos: (n: number) => `Photos (${n})`,
-    noPhotos: "No photos yet.",
+    photos: (n: number) => `Photos and videos (${n})`,
+    noPhotos: "No photos or videos yet.",
+    copyingVideo: (name: string, percent: number) =>
+      `Copying “${name}”… ${percent}%`,
     framing: "Framing",
     zoom: "Zoom",
     wholePhoto: "Whole photo",
@@ -385,6 +393,10 @@ export const en = {
       `“${name}” is too large (over 80 megapixels).`,
     failedSave: (name: string) =>
       `“${name}” could not be saved on this computer.`,
+    failedVideo: (name: string) =>
+      `“${name}” cannot be played. Save it as MP4 (H.264) and add it again.`,
+    failedNoSpace: (name: string) =>
+      `There is not enough disk space for “${name}”.`,
     failedUnavailable: "Photos can only be added in the desktop app.",
     dismiss: "Dismiss",
     deleteBold: "Delete this folder and its photos.",
@@ -392,7 +404,7 @@ export const en = {
     confirmDiscardMessage:
       "The photos you added and the changes you made in this folder will be lost.",
     discard: "Discard",
-    storedLocally: "Photos are kept on this computer only.",
+    storedLocally: "Photos and videos are kept on this computer only.",
   },
 
   graphicSlides: {
@@ -407,6 +419,15 @@ export const en = {
     noTransition: "No transition",
     photo: (n: number) => `Photo ${n}`,
     clickHint: "Click to show on the outputs",
+    video: "Video",
+    videoHint: "On the outputs, Space plays and pauses the video",
+  },
+
+  videoTransport: {
+    play: "Play",
+    pause: "Pause",
+    space: "Space",
+    seek: "Seek in the video",
   },
 
   messagesBrowser: {

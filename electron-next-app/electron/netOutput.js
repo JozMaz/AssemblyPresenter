@@ -26,7 +26,12 @@ function instanceFor(id) {
       activePort: null,
       heartbeat: null,
       clients: new Set(),
-      state: { html: "", blackout: true, config: { edgeFade: 0 } },
+      state: {
+        html: "",
+        blackout: true,
+        media: null,
+        config: { edgeFade: 0 },
+      },
     };
     instances.set(id, inst);
   }
@@ -98,6 +103,14 @@ export function pushBlackout(id, active) {
   broadcast(inst, "blackout", active);
 }
 
+export function pushMedia(id, media) {
+  const inst = instanceFor(id);
+  const next = media && typeof media === "object" ? media : null;
+  if (JSON.stringify(next) === JSON.stringify(inst.state.media)) return;
+  inst.state.media = next;
+  broadcast(inst, "media", { media: next, now: Date.now() });
+}
+
 export function pushConfig(id, config) {
   const inst = instanceFor(id);
   const next = { ...inst.state.config, ...config };
@@ -122,6 +135,7 @@ function openStream(inst, req, res) {
   res.write(frame("config", inst.state.config));
   res.write(frame("html", inst.state.html));
   res.write(frame("blackout", inst.state.blackout));
+  res.write(frame("media", { media: inst.state.media, now: Date.now() }));
   inst.clients.add(res);
   req.on("close", () => inst.clients.delete(res));
 }
@@ -145,7 +159,7 @@ function listen(inst, port, root) {
         } catch {
           name = "";
         }
-        serveImmutable(res, graphicsFilePath(name), graphicsMime(name));
+        serveImmutable(req, res, graphicsFilePath(name), graphicsMime(name));
         return;
       }
       serveFile(res, root, decodeURIComponent(url.pathname).replace(/^\/+/, ""));

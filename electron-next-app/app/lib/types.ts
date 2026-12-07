@@ -3,8 +3,11 @@ import type {
   GraphicImage,
   GraphicsImportPayload,
   GraphicTransition,
+  VideoExt,
+  VideoImportStart,
 } from "./graphics";
 import type { LiveEvent, LiveStartSettings } from "./live";
+import type { VideoTransport } from "./videoTransport";
 import type {
   RemoteAnswer,
   RemoteAsk,
@@ -157,12 +160,14 @@ declare global {
       closeHdmi2: () => void;
       setHdmi2Blackout: (active: boolean) => void;
       setHdmi2Config: (config: { bg: string }) => void;
+      setHdmiMedia: (variant: 1 | 2, media: VideoTransport | null) => void;
       netStart: (id: string) => Promise<NetStatus>;
       netStop: (id: string) => Promise<NetStatus>;
       netStatus: (id: string) => Promise<NetStatus>;
       netUpdate: (id: string, html: string) => void;
       netBlackout: (id: string, active: boolean) => void;
       netConfig: (id: string, config: Partial<OverlayConfig>) => void;
+      netMedia: (id: string, media: VideoTransport | null) => void;
       setOutputStyle: (style: Partial<OutputStyle>) => void;
       remoteStart: () => Promise<RemoteStatus>;
       remoteStop: () => Promise<RemoteStatus>;
@@ -219,6 +224,16 @@ declare global {
         payload: GraphicsImportPayload,
       ) => Promise<{ file: string; thumb: string } | null>;
       graphicsCollect: (release: string[]) => Promise<number>;
+      graphicsVideoBegin: (payload: {
+        ext: VideoExt;
+        size: number;
+      }) => Promise<VideoImportStart>;
+      graphicsVideoChunk: (token: string, data: Uint8Array) => Promise<boolean>;
+      graphicsVideoFinish: (
+        token: string,
+        thumb: Uint8Array,
+      ) => Promise<{ file: string; thumb: string } | null>;
+      graphicsVideoAbort: (token: string) => Promise<boolean>;
       getWriteToken: () => Promise<string | null>;
       setWriteToken: (token: string) => Promise<boolean>;
       readBible: (bible: BibleKey) => Promise<string | null>;

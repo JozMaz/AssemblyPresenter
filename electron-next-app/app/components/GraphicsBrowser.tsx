@@ -9,6 +9,7 @@ import { useRememberedScroll } from "../hooks/useRememberedScroll";
 import {
   formatSeconds,
   graphicEntryKey,
+  isVideoImage,
   type GraphicFolder,
 } from "../lib/graphics";
 import { hasDraggedFiles } from "../lib/graphicsImport";
@@ -318,7 +319,10 @@ export default function GraphicsBrowser({
                     </div>
                     <div className="flex items-center gap-1.5 text-[10px] text-text-muted min-w-0">
                       <span className="truncate">
-                        {t.graphics.imageCount(folder.images.length)}
+                        {t.graphics.imageCount(
+                          folder.images.length,
+                          folder.images.filter(isVideoImage).length,
+                        )}
                       </span>
                       {folder.autoplay && folder.images.length > 1 && (
                         <span

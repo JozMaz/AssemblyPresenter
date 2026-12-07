@@ -18,22 +18,63 @@ const MIME = {
 
 export const CORS = { "Access-Control-Allow-Origin": "*" };
 
-export function serveImmutable(res, full, contentType) {
+export function parseRange(header, size) {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
+  if (!match || (!match[1] && !match[2])) return { invalid: true };
+  let start;
+  let end;
+  if (!match[1]) {
+    const suffix = Number(match[2]);
+    if (suffix === 0) return { invalid: true };
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  }
+  if (start >= size || end < start) return { invalid: true };
+  return { start, end };
+}
+
+export function serveImmutable(req, res, full, contentType) {
   if (!full) {
     res.writeHead(404).end();
     return;
   }
-  fs.readFile(full, (err, buf) => {
-    if (err) {
+  fs.stat(full, (err, stat) => {
+    if (err || !stat.isFile()) {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, {
+    const base = {
       "Content-Type": contentType,
       "Cache-Control": "public, max-age=31536000, immutable",
+      "Accept-Ranges": "bytes",
       ...CORS,
+    };
+    const range = parseRange(req.headers.range, stat.size);
+    if (range?.invalid) {
+      res
+        .writeHead(416, { ...base, "Content-Range": `bytes */${stat.size}` })
+        .end();
+      return;
+    }
+    const start = range ? range.start : 0;
+    const end = range ? range.end : stat.size - 1;
+    res.writeHead(range ? 206 : 200, {
+      ...base,
+      "Content-Length": String(stat.size === 0 ? 0 : end - start + 1),
+      ...(range ? { "Content-Range": `bytes ${start}-${end}/${stat.size}` } : {}),
     });
-    res.end(buf);
+    if (req.method === "HEAD" || stat.size === 0) {
+      res.end();
+      return;
+    }
+    const stream = fs.createReadStream(full, { start, end });
+    stream.on("error", () => res.destroy());
+    res.on("close", () => stream.destroy());
+    stream.pipe(res);
   });
 }
 

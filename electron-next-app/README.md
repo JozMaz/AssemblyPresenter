@@ -35,6 +35,16 @@ and in an optional per-folder slideshow, with a transition of a set length:
 a dissolve, a dip through black, a blur out and back into focus, or a cut. Each output can turn graphics off (lower thirds have them off by
 default).
 
+**Videos.** A graphics folder can hold videos (MP4, MOV, WebM) next to its
+photos. A video goes live paused on its first frame; Space plays and pauses it,
+and a bar under the slides seeks. Every output follows one shared timeline, so
+HDMI, the IP outputs and the previews stay on the same frame, delayed outputs
+included. Sound plays only from the main window to the computer's default
+audio output. At the end the video holds its last frame. A blackout pauses it
+and resumes on reveal; a running slideshow plays each video to the end before
+moving on. HEVC files may not play on every Windows machine — H.264 is the safe
+choice.
+
 **Live suggestions.** The Suggestions panel listens to the speaker (a
 microphone, an audio input, or a recording from a chosen time) and offers the
 Bible verses and sermon passages being read, quoted or retold. Speech goes to
@@ -106,8 +116,10 @@ api/                 local data fallback for dev — not in git
 - **Settings:** small values in `localStorage`, machine-level config in
   `userData/config.json`.
 - **Graphics:** local only, in `userData/graphics/` — `library.json` (with a
-  `.bak`) and `images/`, files named by the SHA-256 of their content. Photos
-  are never synced to the cloud. Unreferenced files are removed after each
+  `.bak`) and `images/`, files named by the SHA-256 of their content. Videos
+  are copied in chunks to a `.part` file and renamed once hashed; leftover
+  `.part` files are removed at start-up. Photos and videos are never synced to
+  the cloud. Unreferenced files are removed after each
   save and at start-up.
 - **Song edits:** saved locally always; pushed to the cloud when the token in
   Settings is an admin token.

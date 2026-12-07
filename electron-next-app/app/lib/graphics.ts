@@ -5,6 +5,16 @@ import type { ApiItem, GraphicMeta, SectionEntry } from "./types";
 
 export type GraphicExt = "jpg" | "png" | "webp" | "gif" | "avif";
 
+export type VideoExt = "mp4" | "mov" | "webm" | "mkv" | "ogv";
+
+export const VIDEO_MIME: Record<VideoExt, string> = {
+  mp4: "video/mp4",
+  mov: "video/mp4",
+  webm: "video/webm",
+  mkv: "video/webm",
+  ogv: "video/ogg",
+};
+
 export type GraphicTransition = "dissolve" | "dip" | "blur" | "cut";
 
 export const GRAPHIC_TRANSITIONS: GraphicTransition[] = [
@@ -25,6 +35,7 @@ export interface GraphicImage {
   height: number;
   zoom: number;
   name: string;
+  duration?: number;
 }
 
 export interface GraphicFolder {
@@ -44,6 +55,10 @@ export interface GraphicsImportPayload {
   thumb: Uint8Array;
 }
 
+export type VideoImportStart =
+  | { ok: true; token: string }
+  | { ok: false; reason: "noSpace" | "failed" };
+
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 3;
 export const DEFAULT_TRANSITION_MS = 1000;
@@ -54,9 +69,24 @@ export const MIN_INTERVAL_SEC = 2;
 export const MAX_INTERVAL_SEC = 3600;
 export const OUTPUT_ASPECT = 16 / 9;
 
-const SLIDESHOW_REST_MS = 500;
+export const SLIDESHOW_REST_MS = 500;
 const MEDIA_BASE = "apmedia://graphics/";
-const FILE_NAME = /^[a-f0-9]{64}(?:-thumb)?\.(?:jpg|png|webp|gif|avif)$/;
+const FILE_NAME =
+  /^[a-f0-9]{64}(?:-thumb)?\.(?:jpg|png|webp|gif|avif|mp4|mov|webm|mkv|ogv)$/;
+const VIDEO_FILE = /\.(?:mp4|mov|webm|mkv|ogv)$/;
+
+export const isVideoFile = (file: string): boolean => VIDEO_FILE.test(file);
+
+export const isVideoImage = (image: Pick<GraphicImage, "file">): boolean =>
+  isVideoFile(image.file);
+
+export function formatClock(seconds: number): string {
+  const total = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
@@ -125,14 +155,17 @@ export function graphicHtml(
   next?: GraphicImage,
 ): string {
   const nextAttr =
-    next && next.file !== image.file
+    next && next.file !== image.file && !isVideoImage(next)
       ? ` data-next="${escapeAttr(next.file)}"`
       : "";
   const kindAttr =
     kind === "dip" || kind === "blur" ? ` data-transition="${kind}"` : "";
-  return `<div class="graphic" data-fade="${Math.max(0, Math.round(fadeMs))}"${kindAttr}${nextAttr}><img data-src="${escapeAttr(
-    image.file,
-  )}" alt="" style="--zoom: ${clampZoom(image.zoom)}"></div>`;
+  const src = escapeAttr(image.file);
+  const style = `--zoom: ${clampZoom(image.zoom)}`;
+  const media = isVideoImage(image)
+    ? `<video data-src="${src}" muted playsinline preload="auto" style="${style}"></video>`
+    : `<img data-src="${src}" alt="" style="${style}">`;
+  return `<div class="graphic" data-fade="${Math.max(0, Math.round(fadeMs))}"${kindAttr}${nextAttr}>${media}</div>`;
 }
 
 export function graphicFolderToApiItem(folder: GraphicFolder): ApiItem {
@@ -251,6 +284,7 @@ function readImage(value: unknown): GraphicImage | null {
     height: positive(value.height),
     zoom: clampZoom(typeof value.zoom === "number" ? value.zoom : MIN_ZOOM),
     name: typeof value.name === "string" ? value.name : "",
+    ...(isVideoFile(file) ? { duration: positive(value.duration) } : {}),
   };
 }
 

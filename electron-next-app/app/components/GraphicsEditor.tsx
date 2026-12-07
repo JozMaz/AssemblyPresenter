@@ -7,8 +7,10 @@ import {
   clampTransitionMs,
   clampZoom,
   coverZoom,
+  formatClock,
   formatSeconds,
   GRAPHIC_TRANSITIONS,
+  isVideoImage,
   MAX_ZOOM,
   MIN_ZOOM,
   moveImage,
@@ -19,8 +21,8 @@ import {
 } from "../lib/graphics";
 import {
   ACCEPT_IMAGES,
+  importGraphicFile,
   hasDraggedFiles,
-  importImageFile,
   type ImportFailure,
 } from "../lib/graphicsImport";
 import { releaseGraphicFiles } from "../hooks/useGraphicsLibrary";
@@ -100,6 +102,10 @@ export default function GraphicsEditor({
     initial.images[0]?.id ?? null,
   );
   const [pending, setPending] = useState(0);
+  const [copying, setCopying] = useState<{
+    name: string;
+    percent: number;
+  } | null>(null);
   const [errors, setErrors] = useState<ImportError[]>([]);
   const [drafts, setDrafts] = useState<Drafts>(NO_DRAFTS);
   const [fileOver, setFileOver] = useState(false);
@@ -122,6 +128,8 @@ export default function GraphicsEditor({
     if (reason === "unsupported")
       return t.graphicsEditor.failedUnsupported(name);
     if (reason === "unavailable") return t.graphicsEditor.failedUnavailable;
+    if (reason === "video") return t.graphicsEditor.failedVideo(name);
+    if (reason === "noSpace") return t.graphicsEditor.failedNoSpace(name);
     return t.graphicsEditor.failedSave(name);
   };
 
@@ -133,7 +141,14 @@ export default function GraphicsEditor({
     );
 
   const importOne = async (file: File) => {
-    const result = await importImageFile(file);
+    let shown = -1;
+    const result = await importGraphicFile(file, (share) => {
+      const percent = Math.floor(share * 100);
+      if (percent === shown || !alive.current) return;
+      shown = percent;
+      setCopying({ name: file.name, percent });
+    });
+    if (alive.current && shown >= 0) setCopying(null);
     if (!result.ok) {
       if (alive.current) addError(failureText(result.reason, file.name));
       return;
@@ -353,7 +368,9 @@ export default function GraphicsEditor({
                   <>
                     <GraphicFrame
                       key={selected.file}
-                      file={selected.file}
+                      file={
+                        isVideoImage(selected) ? selected.thumb : selected.file
+                      }
                       zoom={zoom}
                       sizes="320px"
                       eager
@@ -370,6 +387,9 @@ export default function GraphicsEditor({
                               selected.width,
                               selected.height,
                             )}
+                            {isVideoImage(selected) && selected.duration
+                              ? ` · ${formatClock(selected.duration)}`
+                              : ""}
                           </span>
                         )}
                       </div>
@@ -555,9 +575,16 @@ export default function GraphicsEditor({
                 {t.graphicsEditor.photos(folder.images.length)}
               </span>
               {pending > 0 && (
-                <span className="flex items-center gap-1 text-[10px] font-semibold text-text-secondary">
-                  <Icon name="Loader" size={11} className="animate-spin" />
-                  {t.graphicsEditor.importing(pending)}
+                <span className="flex items-center gap-1 min-w-0 text-[10px] font-semibold text-text-secondary">
+                  <Icon name="Loader" size={11} className="shrink-0 animate-spin" />
+                  <span className="truncate">
+                    {copying
+                      ? t.graphicsEditor.copyingVideo(
+                          copying.name,
+                          copying.percent,
+                        )
+                      : t.graphicsEditor.importing(pending)}
+                  </span>
                 </span>
               )}
             </div>
@@ -676,6 +703,14 @@ export default function GraphicsEditor({
                           <span className="absolute left-1 top-1 min-w-5 px-1 rounded bg-black/60 text-white text-[10px] font-semibold text-center tabular-nums">
                             {index + 1}
                           </span>
+                          {isVideoImage(image) && (
+                            <span className="absolute right-1 bottom-1 flex items-center gap-0.5 px-1 rounded bg-black/60 text-white text-[9px] font-semibold tabular-nums">
+                              <Icon name="Film" size={9} />
+                              {image.duration
+                                ? formatClock(image.duration)
+                                : t.graphicSlides.video}
+                            </span>
+                          )}
                           {clampZoom(image.zoom) > MIN_ZOOM && (
                             <span className="absolute left-1 bottom-1 px-1 rounded bg-black/60 text-white text-[9px] font-semibold tabular-nums">
                               {Math.round(clampZoom(image.zoom) * 100)}%

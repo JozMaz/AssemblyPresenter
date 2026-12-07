@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useEffectEvent } from "react";
-import { slideshowDelayMs } from "../lib/graphics";
+import {
+  isVideoImage,
+  SLIDESHOW_REST_MS,
+  slideshowDelayMs,
+} from "../lib/graphics";
 import type { ApiItem } from "../lib/types";
 
 interface SlideshowArgs {
@@ -9,6 +13,7 @@ interface SlideshowArgs {
   stepAt: number;
   blackout: boolean;
   paused: boolean;
+  videoEnded: boolean;
   onAdvance: (itemId: string) => void;
 }
 
@@ -17,14 +22,22 @@ export function useSlideshow({
   stepAt,
   blackout,
   paused,
+  videoEnded,
   onAdvance,
 }: SlideshowArgs) {
   const meta = live?.isGraphic ? live.graphicMeta : undefined;
   const itemId = live?.id ?? null;
-  const delay =
-    meta && meta.autoplay && meta.images.length > 1 && !blackout && !paused
-      ? slideshowDelayMs(meta)
-      : null;
+  const step = meta?.images[stepAt];
+  const onVideo = !!step && isVideoImage(step);
+  const running =
+    !!meta && meta.autoplay && meta.images.length > 1 && !blackout && !paused;
+  const delay = !running
+    ? null
+    : onVideo
+      ? videoEnded
+        ? SLIDESHOW_REST_MS
+        : null
+      : slideshowDelayMs(meta);
 
   const advance = useEffectEvent((id: string) => onAdvance(id));
 

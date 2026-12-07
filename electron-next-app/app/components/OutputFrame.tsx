@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { OverlayConfig } from "../lib/types";
+import { IDLE_TRANSPORT, type VideoTransport } from "../lib/videoTransport";
 
 const VIEW_WIDTH = 1920;
 const VIEW_HEIGHT = 1080;
@@ -9,6 +10,7 @@ const VIEW_HEIGHT = 1080;
 interface OutputFrameProps {
   html: string;
   blackout: boolean;
+  media?: VideoTransport;
   bg?: string;
   overlay?: boolean;
   boxed?: boolean;
@@ -27,6 +29,7 @@ const CHECKER =
 export default function OutputFrame({
   html,
   blackout,
+  media = IDLE_TRANSPORT,
   bg,
   overlay,
   boxed,
@@ -67,11 +70,11 @@ export default function OutputFrame({
     ],
   );
 
-  const latest = useRef({ html, blackout, config });
+  const latest = useRef({ html, blackout, media, config });
 
   useEffect(() => {
-    latest.current = { html, blackout, config };
-  }, [html, blackout, config]);
+    latest.current = { html, blackout, media, config };
+  }, [html, blackout, media, config]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -88,8 +91,9 @@ export default function OutputFrame({
   }, []);
 
   const pushAll = useCallback(() => {
-    const { html, blackout, config } = latest.current;
+    const { html, blackout, media, config } = latest.current;
     push({ type: "view-config", config });
+    push({ type: "view-media", media });
     push({ type: "view-update", html });
     push({ type: "view-blackout", active: blackout });
   }, [push]);
@@ -121,6 +125,10 @@ export default function OutputFrame({
   useEffect(() => {
     if (ready) push({ type: "view-blackout", active: blackout });
   }, [blackout, ready, push]);
+
+  useEffect(() => {
+    if (ready) push({ type: "view-media", media });
+  }, [media, ready, push]);
 
   return (
     <div

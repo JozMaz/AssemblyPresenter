@@ -120,8 +120,8 @@ let hdmiWindow = null;
 let hdmiWindow2 = null;
 
 const hdmiState = {
-  1: { html: null, blackout: true, config: {} },
-  2: { html: null, blackout: true, bg: null, config: {} },
+  1: { html: null, blackout: true, media: null, config: {} },
+  2: { html: null, blackout: true, media: null, bg: null, config: {} },
 };
 
 const outputStyle = {};
@@ -320,6 +320,7 @@ function syncHdmiWindow(variant) {
     win.webContents.send("hdmi-config", state.config);
   }
   if (state.bg) win.webContents.send("hdmi-config", { bg: state.bg });
+  if (state.media) win.webContents.send("hdmi-media", state.media);
   if (state.html !== null) win.webContents.send("hdmi-update", state.html);
   win.webContents.send("hdmi-blackout", state.blackout);
 }
@@ -371,6 +372,13 @@ function blackoutHdmi(variant, active) {
   getHdmiWindow(variant)?.webContents.send("hdmi-blackout", active);
 }
 
+function mediaHdmi(variant, media) {
+  const state = hdmiState[variant];
+  if (!state) return;
+  state.media = media && typeof media === "object" ? media : null;
+  getHdmiWindow(variant)?.webContents.send("hdmi-media", state.media);
+}
+
 function closeHdmi(variant) {
   getHdmiWindow(variant)?.close();
   setHdmiWindow(variant, null);
@@ -385,6 +393,9 @@ ipcMain.handle("open-hdmi2", (_, displayId) => openHdmi(2, displayId));
 ipcMain.on("update-hdmi2", (_, html) => updateHdmi(2, html));
 ipcMain.on("close-hdmi2", () => closeHdmi(2));
 ipcMain.on("hdmi2-blackout", (_, active) => blackoutHdmi(2, active));
+ipcMain.on("hdmi-media", (_, variant, media) =>
+  mediaHdmi(variant === 2 ? 2 : 1, media),
+);
 
 ipcMain.handle("net-start", (_, id) =>
   netOutput.start(id, NET_BASE_PORT, NET_ROOT()),
@@ -396,6 +407,7 @@ ipcMain.on("net-blackout", (_, id, active) =>
   netOutput.pushBlackout(id, active),
 );
 ipcMain.on("net-config", (_, id, config) => netOutput.pushConfig(id, config));
+ipcMain.on("net-media", (_, id, media) => netOutput.pushMedia(id, media));
 
 async function remoteAccessKey() {
   const cfg = await readConfig();

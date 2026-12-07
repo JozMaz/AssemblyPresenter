@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { shiftTransport, type VideoTransport } from "../lib/videoTransport";
 
 export interface OutputFrame {
   html: string;
   blackout: boolean;
+  media: VideoTransport;
 }
 
 interface Pending {
@@ -15,11 +17,12 @@ interface Pending {
 export function useDelayedOutput(
   html: string,
   blackout: boolean,
+  media: VideoTransport,
   delayMs: number,
 ): OutputFrame {
   const live = useMemo<OutputFrame>(
-    () => ({ html, blackout }),
-    [html, blackout],
+    () => ({ html, blackout, media }),
+    [html, blackout, media],
   );
 
   const [emitted, setEmitted] = useState<OutputFrame | null>(null);
@@ -77,5 +80,13 @@ export function useDelayedOutput(
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  return delayMs > 0 && emitted ? emitted : live;
+  const delayed = delayMs > 0 && emitted ? emitted : null;
+  const shifted = useMemo<OutputFrame | null>(
+    () =>
+      delayed
+        ? { ...delayed, media: shiftTransport(delayed.media, delayMs) }
+        : null,
+    [delayed, delayMs],
+  );
+  return shifted ?? live;
 }

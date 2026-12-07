@@ -37,12 +37,14 @@ import Checkbox from "./Checkbox";
 import Icon from "./Icon";
 import MonitorPicker from "./MonitorPicker";
 import OutputFrame from "./OutputFrame";
+import type { VideoTransport } from "../lib/videoTransport";
 
 interface OutputPreviewProps {
   id: OutputId;
   def: OutputDef;
   html: string;
   blackoutActive: boolean;
+  media: VideoTransport;
   group: DisplayGroup;
   dividerWidth?: number;
   positionText?: string;
@@ -269,6 +271,7 @@ export default function OutputPreview({
   def,
   html,
   blackoutActive,
+  media,
   group,
   dividerWidth,
   positionText,
@@ -655,6 +658,7 @@ export default function OutputPreview({
         <OutputFrame
           html={html}
           blackout={blackoutActive}
+          media={media}
           bg={showOverlay ? undefined : frameBg}
           overlay={showOverlay}
           boxed={lower && !zoomFit}
@@ -991,6 +995,7 @@ export default function OutputPreview({
                 <OutputFrame
                   html={html}
                   blackout={blackoutActive}
+                  media={media}
                   bg={transparent ? undefined : frameBg}
                   overlay={transparent}
                   boxed={lower}

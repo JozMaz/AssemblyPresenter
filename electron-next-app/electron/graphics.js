@@ -2,6 +2,8 @@ import { ipcMain, protocol, session } from "electron";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
+import { Readable } from "stream";
+import { parseRange } from "./httpStatic.js";
 
 export const GRAPHICS_SCHEME = "apmedia";
 const GRAPHICS_HOST = "graphics";
@@ -14,13 +16,27 @@ const IMAGE_TYPES = {
   avif: "image/avif",
 };
 
-const FILE_NAME = /^[a-f0-9]{64}(?:-thumb)?\.(?:jpg|png|webp|gif|avif)$/;
+const VIDEO_TYPES = {
+  mp4: "video/mp4",
+  mov: "video/mp4",
+  webm: "video/webm",
+  mkv: "video/webm",
+  ogv: "video/ogg",
+};
+
+const FILE_NAME =
+  /^[a-f0-9]{64}(?:-thumb)?\.(?:jpg|png|webp|gif|avif|mp4|mov|webm|mkv|ogv)$/;
+const PART_FILE = /^[a-f0-9]{16}\.part$/;
 const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
+const MAX_CHUNK_BYTES = 64 * 1024 * 1024;
+const SPACE_RESERVE_BYTES = 512 * 1024 * 1024;
+const VIDEO_IDLE_MS = 120000;
 const LIBRARY_VERSION = 1;
 
 let root = null;
 let queue = Promise.resolve();
 const pinned = new Set();
+const videoImports = new Map();
 
 const imagesDir = () => path.join(root, "images");
 const libraryPath = () => path.join(root, "library.json");
@@ -40,7 +56,8 @@ export function graphicsFilePath(name) {
 }
 
 export function graphicsMime(name) {
-  return IMAGE_TYPES[path.extname(name).slice(1)] ?? "application/octet-stream";
+  const ext = path.extname(name).slice(1);
+  return IMAGE_TYPES[ext] ?? VIDEO_TYPES[ext] ?? "application/octet-stream";
 }
 
 export function registerGraphicsScheme() {
@@ -175,6 +192,140 @@ async function importImage(payload) {
   }
 }
 
+async function freeBytes(dir) {
+  try {
+    const stat = await fs.promises.statfs(dir);
+    return stat.bavail * stat.bsize;
+  } catch {
+    return Infinity;
+  }
+}
+
+function touchVideoImport(token) {
+  const job = videoImports.get(token);
+  if (!job) return null;
+  clearTimeout(job.idle);
+  job.idle = setTimeout(() => void abortVideoImport(token), VIDEO_IDLE_MS);
+  return job;
+}
+
+async function beginVideoImport(payload) {
+  const ext = String(payload?.ext ?? "");
+  const size = Number(payload?.size);
+  if (!VIDEO_TYPES[ext] || !Number.isSafeInteger(size) || size <= 0) {
+    return { ok: false, reason: "failed" };
+  }
+  try {
+    await fs.promises.mkdir(imagesDir(), { recursive: true });
+    if ((await freeBytes(imagesDir())) < size + SPACE_RESERVE_BYTES) {
+      return { ok: false, reason: "noSpace" };
+    }
+    const token = crypto.randomBytes(8).toString("hex");
+    const temp = path.join(imagesDir(), `${token}.part`);
+    const handle = await fs.promises.open(temp, "w");
+    videoImports.set(token, {
+      ext,
+      size,
+      temp,
+      handle,
+      written: 0,
+      hash: crypto.createHash("sha256"),
+      busy: Promise.resolve(),
+      idle: null,
+    });
+    touchVideoImport(token);
+    return { ok: true, token };
+  } catch (err) {
+    console.error("[graphics] video import could not start:", err);
+    return { ok: false, reason: "failed" };
+  }
+}
+
+function writeVideoChunk(token, data) {
+  const job = touchVideoImport(token);
+  const chunk = toBuffer(data);
+  if (!job || !chunk || chunk.length === 0 || chunk.length > MAX_CHUNK_BYTES) {
+    return Promise.resolve(false);
+  }
+  const run = job.busy.then(async () => {
+    if (!videoImports.has(token)) return false;
+    if (job.written + chunk.length > job.size) return false;
+    await job.handle.write(chunk);
+    job.hash.update(chunk);
+    job.written += chunk.length;
+    return true;
+  });
+  job.busy = run.catch(() => false);
+  return run.catch((err) => {
+    console.error("[graphics] video chunk failed:", err);
+    return false;
+  });
+}
+
+async function closeVideoImport(token) {
+  const job = videoImports.get(token);
+  if (!job) return null;
+  videoImports.delete(token);
+  clearTimeout(job.idle);
+  await job.busy;
+  try {
+    await job.handle.close();
+  } catch {
+    return job;
+  }
+  return job;
+}
+
+async function abortVideoImport(token) {
+  const job = await closeVideoImport(token);
+  if (job) await fs.promises.rm(job.temp, { force: true });
+  return true;
+}
+
+async function finishVideoImport(token, thumbData) {
+  const thumb = toBuffer(thumbData);
+  const job = await closeVideoImport(token);
+  if (!job) return null;
+  try {
+    if (!thumb || thumb.length === 0 || thumb.length > MAX_IMPORT_BYTES) {
+      throw new Error("missing video thumbnail");
+    }
+    if (job.written !== job.size) throw new Error("video copy incomplete");
+    const hash = job.hash.digest("hex");
+    const file = `${hash}.${job.ext}`;
+    const thumbFile = `${hash}-thumb.jpg`;
+    const target = path.join(imagesDir(), file);
+    pinned.add(file);
+    pinned.add(thumbFile);
+    const existing = await fs.promises.stat(target).catch(() => null);
+    if (existing && existing.size === job.size) {
+      await fs.promises.rm(job.temp, { force: true });
+    } else {
+      await renameWithRetry(job.temp, target);
+    }
+    await writeImageFile(thumbFile, thumb);
+    return { file, thumb: thumbFile };
+  } catch (err) {
+    console.error("[graphics] video import failed:", err);
+    await fs.promises.rm(job.temp, { force: true });
+    return null;
+  }
+}
+
+async function removeLeftoverParts() {
+  let names = [];
+  try {
+    names = await fs.promises.readdir(imagesDir());
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    if (!PART_FILE.test(name)) continue;
+    if (videoImports.has(name.slice(0, -".part".length))) continue;
+    await fs.promises.rm(path.join(imagesDir(), name), { force: true });
+  }
+}
+
 function referencedFiles(library) {
   const names = new Set();
   for (const folder of library.folders) {
@@ -216,16 +367,49 @@ async function collectUnused(release) {
 export function handleGraphicsProtocol(target = session.defaultSession) {
   target.protocol.handle(GRAPHICS_SCHEME, async (request) => {
     const url = new URL(request.url);
-    const name = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+    let name = "";
+    try {
+      name = decodeURIComponent(url.pathname.replace(/^\/+/, ""));
+    } catch {
+      return new Response(null, { status: 404 });
+    }
     const file =
       url.hostname === GRAPHICS_HOST ? graphicsFilePath(name) : null;
     if (!file) return new Response(null, { status: 404 });
     try {
-      const data = await fs.promises.readFile(file);
-      return new Response(data, {
+      const stat = await fs.promises.stat(file);
+      if (!stat.isFile()) return new Response(null, { status: 404 });
+      const headers = {
+        "Content-Type": graphicsMime(name),
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "Accept-Ranges": "bytes",
+      };
+      const range = parseRange(request.headers.get("range"), stat.size);
+      if (range?.invalid) {
+        return new Response(null, {
+          status: 416,
+          headers: { ...headers, "Content-Range": `bytes */${stat.size}` },
+        });
+      }
+      if (!range && stat.size <= MAX_IMPORT_BYTES && !VIDEO_TYPES[path.extname(name).slice(1)]) {
+        return new Response(await fs.promises.readFile(file), {
+          headers: { ...headers, "Content-Length": String(stat.size) },
+        });
+      }
+      const start = range ? range.start : 0;
+      const end = range ? range.end : stat.size - 1;
+      const body =
+        stat.size === 0
+          ? null
+          : Readable.toWeb(fs.createReadStream(file, { start, end }));
+      return new Response(body, {
+        status: range ? 206 : 200,
         headers: {
-          "Content-Type": graphicsMime(name),
-          "Cache-Control": "public, max-age=31536000, immutable",
+          ...headers,
+          "Content-Length": String(stat.size === 0 ? 0 : end - start + 1),
+          ...(range
+            ? { "Content-Range": `bytes ${start}-${end}/${stat.size}` }
+            : {}),
         },
       });
     } catch {
@@ -236,7 +420,10 @@ export function handleGraphicsProtocol(target = session.defaultSession) {
 
 export function initGraphics(dir) {
   root = dir;
-  void enqueue(() => collectUnused([]));
+  void enqueue(async () => {
+    await removeLeftoverParts();
+    return collectUnused([]);
+  });
   ipcMain.handle("graphics-load", () => enqueue(loadLibrary));
   ipcMain.handle("graphics-save", (_, library) =>
     enqueue(() => saveLibrary(library)),
@@ -244,5 +431,17 @@ export function initGraphics(dir) {
   ipcMain.handle("graphics-import", (_, payload) => importImage(payload));
   ipcMain.handle("graphics-collect", (_, release) =>
     enqueue(() => collectUnused(release)),
+  );
+  ipcMain.handle("graphics-video-begin", (_, payload) =>
+    beginVideoImport(payload),
+  );
+  ipcMain.handle("graphics-video-chunk", (_, token, data) =>
+    writeVideoChunk(String(token), data),
+  );
+  ipcMain.handle("graphics-video-finish", (_, token, thumb) =>
+    finishVideoImport(String(token), thumb),
+  );
+  ipcMain.handle("graphics-video-abort", (_, token) =>
+    abortVideoImport(String(token)),
   );
 }

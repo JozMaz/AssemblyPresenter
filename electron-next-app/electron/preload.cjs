@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld("api", {
   closeHdmi2: () => ipcRenderer.send("close-hdmi2"),
   setHdmi2Blackout: (active) => ipcRenderer.send("hdmi2-blackout", active),
   setHdmi2Config: (config) => ipcRenderer.send("hdmi2-config", config),
+  setHdmiMedia: (variant, media) =>
+    ipcRenderer.send("hdmi-media", variant, media),
 
   netStart: (id) => ipcRenderer.invoke("net-start", id),
   netStop: (id) => ipcRenderer.invoke("net-stop", id),
@@ -29,6 +31,7 @@ contextBridge.exposeInMainWorld("api", {
   netUpdate: (id, html) => ipcRenderer.send("net-update", id, html),
   netBlackout: (id, active) => ipcRenderer.send("net-blackout", id, active),
   netConfig: (id, config) => ipcRenderer.send("net-config", id, config),
+  netMedia: (id, media) => ipcRenderer.send("net-media", id, media),
   setOutputStyle: (style) => ipcRenderer.send("output-style", style),
 
   remoteStart: () => ipcRenderer.invoke("remote-start"),
@@ -97,6 +100,13 @@ contextBridge.exposeInMainWorld("api", {
   graphicsSave: (library) => ipcRenderer.invoke("graphics-save", library),
   graphicsImport: (payload) => ipcRenderer.invoke("graphics-import", payload),
   graphicsCollect: (release) => ipcRenderer.invoke("graphics-collect", release),
+  graphicsVideoBegin: (payload) =>
+    ipcRenderer.invoke("graphics-video-begin", payload),
+  graphicsVideoChunk: (token, data) =>
+    ipcRenderer.invoke("graphics-video-chunk", token, data),
+  graphicsVideoFinish: (token, thumb) =>
+    ipcRenderer.invoke("graphics-video-finish", token, thumb),
+  graphicsVideoAbort: (token) => ipcRenderer.invoke("graphics-video-abort", token),
 
   getWriteToken: () => ipcRenderer.invoke("get-write-token"),
   setWriteToken: (token) => ipcRenderer.invoke("set-write-token", token),

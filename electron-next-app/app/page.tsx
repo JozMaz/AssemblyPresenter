@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { getMessageText } from "./lib/messageIndex";
@@ -171,8 +172,11 @@ import GraphicsEditor, {
 import GraphicSlides from "./components/GraphicSlides";
 import { useGraphicsLibrary } from "./hooks/useGraphicsLibrary";
 import { useSlideshow } from "./hooks/useSlideshow";
+import { useVideoAudio } from "./hooks/useVideoAudio";
+import { transportEnded, VideoTransportStore } from "./lib/videoTransport";
 import {
   followImage,
+  isVideoImage,
   GRAPHIC_HIDDEN_HTML,
   graphicEntryKey,
   graphicFolderToApiItem,
@@ -508,11 +512,53 @@ function HomeContent({
   const slideshowPaused =
     pausedGraphicId !== null && pausedGraphicId === liveGraphicId;
 
+  const [videoStore] = useState(() => new VideoTransportStore());
+  const video = useSyncExternalStore(
+    videoStore.subscribe,
+    videoStore.getSnapshot,
+    videoStore.getSnapshot,
+  );
+  const liveGraphicMeta = player.liveSong?.isGraphic
+    ? player.liveSong.graphicMeta
+    : undefined;
+  const liveStepImage = liveGraphicMeta?.images[player.liveStepAt];
+  const liveVideo =
+    liveStepImage && isVideoImage(liveStepImage) ? liveStepImage : null;
+  const liveVideoKey =
+    liveVideo && liveGraphicId ? `${liveGraphicId}|${liveVideo.id}` : "";
+  const slideshowRunning =
+    !!liveGraphicMeta &&
+    liveGraphicMeta.autoplay &&
+    liveGraphicMeta.images.length > 1 &&
+    !slideshowPaused;
+
+  useEffect(() => {
+    videoStore.load(
+      liveVideoKey,
+      liveVideo?.file ?? "",
+      liveVideo?.duration ?? 0,
+      slideshowRunning,
+    );
+  }, [
+    videoStore,
+    liveVideoKey,
+    liveVideo?.file,
+    liveVideo?.duration,
+    slideshowRunning,
+  ]);
+
+  useEffect(() => {
+    videoStore.hold(blackoutActive);
+  }, [videoStore, blackoutActive]);
+
+  useVideoAudio(video.transport);
+
   useSlideshow({
     live: player.liveSong,
     stepAt: player.liveStepAt,
     blackout: blackoutActive,
     paused: slideshowPaused,
+    videoEnded: !!liveVideo && transportEnded(video),
     onAdvance: player.advanceLive,
   });
 
@@ -1499,11 +1545,13 @@ function HomeContent({
   const out1Frame = useDelayedOutput(
     outputHtml.out1,
     blackoutActive,
+    video.transport,
     outputs.out1.delayMs,
   );
   const out2Frame = useDelayedOutput(
     outputHtml.out2,
     blackoutActive,
+    video.transport,
     outputs.out2.delayMs,
   );
   const frames: Record<OutputId, OutputFrame> = {
@@ -1514,10 +1562,18 @@ function HomeContent({
   const previewFrames: Record<OutputId, OutputFrame> = {
     out1: outputs.out1.delayPreview
       ? out1Frame
-      : { html: outputHtml.out1, blackout: blackoutActive },
+      : {
+          html: outputHtml.out1,
+          blackout: blackoutActive,
+          media: video.transport,
+        },
     out2: outputs.out2.delayPreview
       ? out2Frame
-      : { html: outputHtml.out2, blackout: blackoutActive },
+      : {
+          html: outputHtml.out2,
+          blackout: blackoutActive,
+          media: video.transport,
+        },
   };
 
   useHdmiSync(
@@ -1525,12 +1581,14 @@ function HomeContent({
     hdmiActive && outputs.out1.type === "hdmi",
     outputs.out1.type === "hdmi" ? out1Frame.html : "",
     out1Frame.blackout,
+    out1Frame.media,
   );
   useHdmiSync(
     2,
     hdmi2Active && outputs.out2.type === "hdmi",
     outputs.out2.type === "hdmi" ? out2Frame.html : "",
     out2Frame.blackout,
+    out2Frame.media,
   );
 
   const netRunning = (id: OutputId) => netStatus[id]?.running === true;
@@ -1550,6 +1608,14 @@ function HomeContent({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [netStatus, out1Frame.blackout, out2Frame.blackout]);
+
+  useEffect(() => {
+    const media = { out1: out1Frame.media, out2: out2Frame.media };
+    for (const id of OUTPUT_IDS) {
+      if (netStatus[id]?.running !== true) continue;
+      window.api?.netMedia?.(id, media[id]);
+    }
+  }, [netStatus, out1Frame.media, out2Frame.media]);
 
   useEffect(() => {
     const refresh = async () => {
@@ -1669,6 +1735,11 @@ function HomeContent({
         return;
       }
 
+      if (e.key === " " && liveVideoKey) {
+        videoStore.toggle();
+        return;
+      }
+
       if (!player.currentSong) return;
       if (e.key === "ArrowDown" || e.key === " ") {
         player.navigatePart("next");
@@ -1684,7 +1755,7 @@ function HomeContent({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [player]);
+  }, [player, liveVideoKey, videoStore]);
 
   return (
     <main className="h-screen w-screen bg-background flex flex-col">
@@ -1935,6 +2006,17 @@ function HomeContent({
                       isLive={player.liveSong?.id === player.currentSong.id}
                       blackout={blackoutActive}
                       paused={slideshowPaused}
+                      video={
+                        liveVideo &&
+                        player.liveSong?.id === player.currentSong.id
+                          ? {
+                              imageId: liveVideo.id,
+                              view: video,
+                              onToggle: () => videoStore.toggle(),
+                              onSeek: (seconds) => videoStore.seek(seconds),
+                            }
+                          : undefined
+                      }
                       onTogglePause={() =>
                         setPausedGraphicId(
                           slideshowPaused ? null : liveGraphicId,
@@ -2176,6 +2258,7 @@ function HomeContent({
                         def={outputs[id]}
                         html={previewFrames[id].html}
                         blackoutActive={previewFrames[id].blackout}
+                        media={previewFrames[id].media}
                         group={liveGroup}
                         dividerWidth={dividerWidth}
                         positionText={id === "out2" ? positionText : undefined}

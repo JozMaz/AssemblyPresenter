@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect } from "react";
+import type { VideoTransport } from "../lib/videoTransport";
 
 export function useHdmiSync(
   variant: 1 | 2,
   active: boolean,
   html: string,
   blackout: boolean,
+  media: VideoTransport,
 ) {
+  useEffect(() => {
+    if (!active) return;
+    window.api?.setHdmiMedia?.(variant, media);
+  }, [active, media, variant]);
+
   useEffect(() => {
     if (!active) return;
     const api = window.api;

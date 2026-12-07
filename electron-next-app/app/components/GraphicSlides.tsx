@@ -2,11 +2,20 @@
 
 import { useEffect, useRef } from "react";
 import { useI18n } from "../lib/i18n/context";
-import { formatSeconds } from "../lib/graphics";
+import { formatClock, formatSeconds, isVideoImage } from "../lib/graphics";
 import { revealInList } from "../lib/listReveal";
 import type { ApiItem } from "../lib/types";
+import type { VideoTransportView } from "../lib/videoTransport";
 import GraphicFrame from "./GraphicFrame";
 import Icon from "./Icon";
+import VideoTransportBar from "./VideoTransportBar";
+
+export interface SlidesVideo {
+  imageId: string;
+  view: VideoTransportView;
+  onToggle: () => void;
+  onSeek: (seconds: number) => void;
+}
 
 interface GraphicSlidesProps {
   currentSong: ApiItem;
@@ -15,6 +24,7 @@ interface GraphicSlidesProps {
   isLive: boolean;
   blackout: boolean;
   paused: boolean;
+  video?: SlidesVideo;
   onTogglePause: () => void;
   onGoToStep: (idx: number) => void;
   onEdit?: () => void;
@@ -27,6 +37,7 @@ export default function GraphicSlides({
   isLive,
   blackout,
   paused,
+  video,
   onTogglePause,
   onGoToStep,
   onEdit,
@@ -115,6 +126,16 @@ export default function GraphicSlides({
         </div>
       )}
 
+      {video && (
+        <div className="shrink-0 px-3 py-2 border-b border-border">
+          <VideoTransportBar
+            view={video.view}
+            onToggle={video.onToggle}
+            onSeek={video.onSeek}
+          />
+        </div>
+      )}
+
       <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-2">
         {images.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-8 text-center">
@@ -135,12 +156,13 @@ export default function GraphicSlides({
             {images.map((image, idx) => {
               const isLiveStep = idx === liveStepIndex;
               const isPreselected = idx === activeStepIndex && !isLiveStep;
+              const isVideo = isVideoImage(image);
               return (
                 <button
                   key={image.id}
                   ref={isLiveStep || isPreselected ? activeRef : null}
                   onClick={() => onGoToStep(idx)}
-                  title={`${image.name || t.graphicSlides.photo(idx + 1)}\n${t.graphicSlides.clickHint}`}
+                  title={`${image.name || t.graphicSlides.photo(idx + 1)}\n${t.graphicSlides.clickHint}${isVideo ? `\n${t.graphicSlides.videoHint}` : ""}`}
                   className={`relative text-left rounded-md border p-1 transition-colors ${
                     isLiveStep
                       ? "bg-primary border-primary"
@@ -164,6 +186,14 @@ export default function GraphicSlides({
                     >
                       {idx + 1}
                     </span>
+                    {isVideo && (
+                      <span className="absolute left-1 bottom-1 flex items-center gap-0.5 px-1 rounded bg-black/60 text-white text-[10px] font-semibold tabular-nums">
+                        <Icon name="Film" size={10} />
+                        {image.duration
+                          ? formatClock(image.duration)
+                          : t.graphicSlides.video}
+                      </span>
+                    )}
                   </GraphicFrame>
                   <div
                     className={`px-0.5 pt-1 text-[10px] truncate ${

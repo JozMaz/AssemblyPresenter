@@ -338,7 +338,12 @@ export const pl: Dict = {
       "Nie udało się odczytać biblioteki grafik. Na dysku nic nie zostało zmienione — uruchom aplikację ponownie, a jeśli to się powtórzy, poproś o pomoc.",
     count: (n) => `Foldery: ${n}`,
     countOf: (n, total) => `${n} z ${total}`,
-    imageCount: (n) => `${n} ${plural(n, "zdjęcie", "zdjęcia", "zdjęć")}`,
+    imageCount: (n, videos = 0) => {
+      const photos = n - videos;
+      const photoText = `${photos} ${plural(photos, "zdjęcie", "zdjęcia", "zdjęć")}`;
+      if (videos === 0) return photoText;
+      return photos === 0 ? `${videos} wideo` : `${photoText}, ${videos} wideo`;
+    },
     newFolder: "Nowy folder",
     newFolderHint: "Dodaj folder ze zdjęciami — możesz też upuścić tu zdjęcia",
     defaultName: "Zdjęcia",
@@ -378,16 +383,17 @@ export const pl: Dict = {
     seconds: "s",
     autoplay: "Zmieniaj zdjęcia samoczynnie co",
     autoplayHint:
-      "Kiedy ten folder jest na wyjściach, zdjęcia zmieniają się po kolei, w pętli. Kliknięcia i strzałki dalej działają.",
-    dropHere: "Upuść zdjęcia tutaj",
+      "Kiedy ten folder jest na wyjściach, zdjęcia zmieniają się po kolei, w pętli. Wideo odtwarza się do końca, potem pokaz idzie dalej. Kliknięcia i strzałki dalej działają.",
+    dropHere: "Upuść zdjęcia lub wideo tutaj",
     or: "albo",
     browse: "Znajdź na dysku",
     formats:
-      "JPG, PNG, WebP, GIF, AVIF. Zdjęcia większe niż 4096 px są zmniejszane, mniejsze zostają dokładnie takie, jakie są.",
-    dropAnywhere: "Upuść, aby dodać zdjęcia",
+      "Zdjęcia: JPG, PNG, WebP, GIF, AVIF — większe niż 4096 px są zmniejszane, mniejsze zostają dokładnie takie, jakie są. Wideo: MP4 (H.264), MOV, WebM — zapisane bez zmian.",
+    dropAnywhere: "Upuść, aby dodać zdjęcia lub wideo",
     importing: (left) => `Dodawanie zdjęć… zostało ${left}`,
-    photos: (n) => `Zdjęcia (${n})`,
-    noPhotos: "Nie ma jeszcze zdjęć.",
+    photos: (n) => `Zdjęcia i wideo (${n})`,
+    noPhotos: "Nie ma jeszcze zdjęć ani wideo.",
+    copyingVideo: (name, percent) => `Kopiowanie „${name}”… ${percent}%`,
     framing: "Kadrowanie",
     zoom: "Powiększenie",
     wholePhoto: "Całe zdjęcie",
@@ -404,6 +410,9 @@ export const pl: Dict = {
       `„${name}” jest w formacie HEIC (iPhone). Zapisz je najpierw jako JPG i dodaj ponownie.`,
     failedTooLarge: (name) => `„${name}” jest za duże (ponad 80 megapikseli).`,
     failedSave: (name) => `Nie udało się zapisać „${name}” na tym komputerze.`,
+    failedVideo: (name) =>
+      `„${name}” — tego wideo nie da się odtworzyć. Zapisz je jako MP4 (H.264) i dodaj ponownie.`,
+    failedNoSpace: (name) => `Na dysku nie ma miejsca na „${name}”.`,
     failedUnavailable: "Zdjęcia można dodawać tylko w aplikacji na komputerze.",
     dismiss: "Zamknij",
     deleteBold: "Usuń ten folder razem ze zdjęciami.",
@@ -411,7 +420,7 @@ export const pl: Dict = {
     confirmDiscardMessage:
       "Dodane zdjęcia i zmiany w tym folderze zostaną utracone.",
     discard: "Odrzuć",
-    storedLocally: "Zdjęcia są zapisane tylko na tym komputerze.",
+    storedLocally: "Zdjęcia i wideo są zapisane tylko na tym komputerze.",
   },
 
   graphicSlides: {
@@ -426,6 +435,15 @@ export const pl: Dict = {
     noTransition: "Bez przejścia",
     photo: (n) => `Zdjęcie ${n}`,
     clickHint: "Kliknij, aby pokazać na wyjściach",
+    video: "Wideo",
+    videoHint: "Na wyjściach spacja odtwarza i zatrzymuje wideo",
+  },
+
+  videoTransport: {
+    play: "Odtwórz",
+    pause: "Pauza",
+    space: "spacja",
+    seek: "Przewiń wideo",
   },
 
   messagesBrowser: {

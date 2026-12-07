@@ -146,7 +146,8 @@
         transition-property: backdrop-filter;
         transition-timing-function: linear;
       }
-      .graphic-layer img {
+      .graphic-layer img,
+      .graphic-layer video {
         position: absolute;
         left: calc(50% - 50% * var(--zoom, 1));
         top: calc(50% - 50% * var(--zoom, 1));
@@ -754,6 +755,20 @@
       const SEQUENTIAL_KINDS = ["dip", "blur"];
       const BLUR_SHARE = 0.02;
       const FRAME_SLACK_MS = 34;
+      const HAVE_CURRENT_DATA = 2;
+      const IDLE_TRANSPORT = { file: "", playing: false, position: 0, at: 0 };
+      const SYNC_MS = 250;
+      const END_SLACK_S = 0.05;
+      const HOLD_SLACK_S = 0.02;
+      const SEEK_DRIFT_S = 0.3;
+      const NUDGE_DRIFT_S = 0.04;
+      const MAX_RATE_NUDGE = 0.05;
+      const SEEK_AHEAD_S = 0.1;
+      const SKEW_SAMPLES = 8;
+      let transport = IDLE_TRANSPORT;
+      let clockSkew = 0;
+      const skewSamples = [];
+      let startTimer = 0;
 
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -772,7 +787,7 @@
         const holder = document.createElement("template");
         holder.innerHTML = html;
         const root = holder.content.firstElementChild;
-        const img = root && root.querySelector("img[data-src]");
+        const img = root && root.querySelector("img[data-src], video[data-src]");
         if (!img) return null;
         const fade = Number(root.dataset.fade);
         const kind = root.dataset.transition;
@@ -794,7 +809,11 @@
             resolve();
           };
           const timer = setTimeout(finish, DECODE_TIMEOUT_MS);
-          if (typeof img.decode === "function") {
+          if (img.tagName === "VIDEO") {
+            if (img.readyState >= HAVE_CURRENT_DATA) finish();
+            img.addEventListener("loadeddata", finish, { once: true });
+            img.addEventListener("error", finish, { once: true });
+          } else if (typeof img.decode === "function") {
             img.decode().then(finish, finish);
           } else {
             img.addEventListener("load", finish, { once: true });
@@ -802,6 +821,114 @@
           }
         });
       }
+
+      function remoteNow() {
+        return Date.now() + clockSkew;
+      }
+
+      function sampleClock(serverNow) {
+        if (typeof serverNow !== "number" || !Number.isFinite(serverNow)) return;
+        skewSamples.push(serverNow - Date.now());
+        if (skewSamples.length > SKEW_SAMPLES) skewSamples.shift();
+        clockSkew = Math.max(...skewSamples);
+      }
+
+      function transportTarget(duration, now) {
+        const raw = transport.playing
+          ? transport.position + Math.max(0, now - transport.at) / 1000
+          : transport.position;
+        return duration > 0 ? Math.min(raw, duration) : raw;
+      }
+
+      function holdPosition(video) {
+        if (video.dataset.src !== transport.file) return 0;
+        return transportTarget(0, remoteNow());
+      }
+
+      function followVideo(video) {
+        if (!video.isConnected || video.closest(".leaving")) return;
+        if (video.dataset.src !== transport.file) return;
+        const now = remoteNow();
+        const duration = Number.isFinite(video.duration) ? video.duration : 0;
+        if (!transport.playing || now < transport.at) {
+          if (!video.paused) video.pause();
+          video.playbackRate = 1;
+          const target =
+            duration > 0
+              ? Math.min(transport.position, duration)
+              : transport.position;
+          if (
+            !video.seeking &&
+            Math.abs(video.currentTime - target) > HOLD_SLACK_S
+          ) {
+            video.currentTime = target;
+          }
+          return;
+        }
+        const target = transportTarget(duration, now);
+        if (duration > 0 && target >= duration - END_SLACK_S) {
+          video.playbackRate = 1;
+          if (
+            !video.ended &&
+            !video.seeking &&
+            duration - video.currentTime > END_SLACK_S
+          ) {
+            video.currentTime = duration;
+          }
+          return;
+        }
+        const drift = video.currentTime - target;
+        if (Math.abs(drift) > SEEK_DRIFT_S) {
+          video.playbackRate = 1;
+          if (!video.seeking) video.currentTime = target + SEEK_AHEAD_S;
+        } else if (Math.abs(drift) > NUDGE_DRIFT_S) {
+          video.playbackRate =
+            1 - Math.min(MAX_RATE_NUDGE, Math.max(-MAX_RATE_NUDGE, drift));
+        } else {
+          video.playbackRate = 1;
+        }
+        if (video.paused) video.play().catch(() => {});
+      }
+
+      function followVideos() {
+        graphicsRoot.querySelectorAll("video").forEach(followVideo);
+      }
+
+      function applyMedia(next) {
+        const valid =
+          next && typeof next === "object" && typeof next.file === "string";
+        transport = valid
+          ? {
+              file: next.file,
+              playing: next.playing === true,
+              position: Number.isFinite(next.position) ? next.position : 0,
+              at: Number.isFinite(next.at) ? next.at : 0,
+            }
+          : IDLE_TRANSPORT;
+        clearTimeout(startTimer);
+        followVideos();
+        const lead = transport.at - remoteNow();
+        if (transport.playing && lead > 0) {
+          startTimer = setTimeout(followVideos, lead);
+        }
+      }
+
+      function releaseVideo(video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
+
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.removedNodes) {
+            if (node.nodeType !== 1) continue;
+            node.querySelectorAll("video").forEach(releaseVideo);
+          }
+        }
+      }).observe(graphicsRoot, { childList: true });
+
+      setInterval(followVideos, SYNC_MS);
 
       function preload(file) {
         if (!file) return;
@@ -925,8 +1052,16 @@
         const layer = document.createElement("div");
         layer.className = "graphic-layer";
         const img = document.importNode(graphic.img, true);
-        img.alt = "";
         img.draggable = false;
+        if (img.tagName === "VIDEO") {
+          img.muted = true;
+          img.playsInline = true;
+          img.preload = "auto";
+          img.disablePictureInPicture = true;
+          img.currentTime = holdPosition(img);
+        } else {
+          img.alt = "";
+        }
         img.src = mediaUrl(img.dataset.src);
         layer.appendChild(img);
         if (blur !== undefined) setBlur(layer, `blur(${blur}px)`, 0);
@@ -938,6 +1073,7 @@
             layer.remove();
             return;
           }
+          if (img.tagName === "VIDEO") followVideo(img);
 
           const fade =
             hidden || blackoutOn ? 0 : sequential ? half : graphic.fade;
@@ -1182,7 +1318,16 @@
           seen();
           source = new EventSource("/events");
           source.addEventListener("open", seen);
-          source.addEventListener("ping", seen);
+          source.addEventListener("ping", (e) => {
+            seen();
+            sampleClock(Number(e.data));
+          });
+          source.addEventListener("media", (e) => {
+            seen();
+            const message = JSON.parse(e.data);
+            sampleClock(message && message.now);
+            applyMedia(message && message.media);
+          });
           source.addEventListener("html", (e) => {
             seen();
             applyUpdate(JSON.parse(e.data));
@@ -1209,6 +1354,7 @@
       bridge.on("hdmi-update", (html) => applyUpdate(html));
       bridge.on("hdmi-blackout", (active) => applyBlackout(active));
       bridge.on("hdmi-config", (config) => applyConfig(config));
+      bridge.on("hdmi-media", (media) => applyMedia(media));
 
       window.addEventListener("message", (e) => {
         const d = e.data;
@@ -1216,6 +1362,7 @@
         if (d.type === "view-update") applyUpdate(d.html);
         else if (d.type === "view-blackout") applyBlackout(d.active);
         else if (d.type === "view-config") applyConfig(d.config);
+        else if (d.type === "view-media") applyMedia(d.media);
       });
 
       if (isEmbedded) {
