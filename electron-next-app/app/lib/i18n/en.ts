@@ -87,8 +87,9 @@ export const en = {
       stopped: "Stopped",
       error: "Something went wrong",
     },
-    micDenied: "No access to the audio input",
+    micDenied: "The system blocks the microphone — allow it in the system settings or pick a recording",
     loadingSermons: "Loading sermons…",
+    waiting: "Waiting for the speaker…",
     empty:
       "Verses and sermon quotes the speaker mentions appear here. Click one to open it in the middle panel.",
     via: {
@@ -100,7 +101,7 @@ export const en = {
     fromFile: "Analyse a recording instead of the audio input",
     removeFile: "Back to the audio input",
     startAt: "Start at",
-    monitor: "Listen",
+    monitor: "Monitor",
     monitorHint: "Play the recording aloud while it is analysed (off by default)",
     openHint: "Open in the middle panel to see the matching part",
     heard: "Heard",
@@ -310,11 +311,10 @@ export const en = {
     tab: "Graphics",
     searchPlaceholder: "Search folders",
     clearSearch: "Clear search",
-    empty:
-      "No graphics yet. Click + to add a folder of photos, or drop photos on it.",
+    empty: "No folders yet.",
     loading: "Loading graphics…",
     loadFailed:
-      "The graphics library could not be read. Nothing was changed on disk — restart the app, and if it happens again, ask for help.",
+      "The graphics could not be loaded. Nothing on disk was changed — restart the app.",
     count: (n: number) => `Folders: ${n}`,
     countOf: (n: number, total: number) => `${n} of ${total}`,
     imageCount: (n: number, videos = 0) => {
@@ -325,20 +325,19 @@ export const en = {
       return photos === 0 ? videoText : `${photoText}, ${videoText}`;
     },
     newFolder: "New folder",
-    newFolderHint: "Add a folder of photos — you can also drop photos here",
+    newFolderHint: "New folder — you can also drop photos here",
     defaultName: "Photos",
     untitled: "Untitled",
-    openHint:
-      "Click to open, double-click to show the first photo on the outputs",
+    openHint: "Click to open, double-click to show it on the outputs",
     dropToAdd: "Drop to add the photos to this folder",
     edit: "Edit folder",
     deleteFolder: "Delete folder",
     confirmDeleteTitle: "Delete the folder?",
     confirmDeleteMessage: (name: string, count: number) =>
       `“${name}” and its photos (${count}) are removed from this computer. This cannot be undone.`,
-    slideshowEvery: (seconds: string) => `Changes every ${seconds} s`,
+    slideshowEvery: (seconds: string) => `Slideshow every ${seconds} s`,
     saveFailed: "The graphics could not be saved on this computer",
-    reorderHint: "Drag a folder to change the order",
+    reorderHint: "Drag to change the order",
     live: "On the outputs now",
   },
 
@@ -353,40 +352,31 @@ export const en = {
     dip: "Through black",
     blur: "Blur",
     cut: "None",
-    dissolveHint: "The new photo appears smoothly over the old one.",
-    dipHint:
-      "The old photo fades to black, then the new one fades up from black — never on top of each other.",
-    blurHint:
-      "The old photo blurs and fades out, the new one appears blurred and comes into focus — never on top of each other.",
-    cutHint: "Photos change at once, with no transition.",
-    transitionHint: "The same for clicks, arrows and the slideshow.",
+    dissolveHint: "The new photo blends in over the old one",
+    dipHint: "The old photo fades to black, then the new one appears",
+    blurHint: "The old photo blurs away, the new one comes into focus",
+    cutHint: "Photos change at once",
     seconds: "s",
-    autoplay: "Change the photos by themselves every",
-    autoplayHint:
-      "While this folder is on the outputs, the photos change one after another in a loop. A video plays to its end, then the slideshow goes on. Clicks and arrows still work.",
+    autoplay: "Change photos automatically every",
+    autoplayHint: "A video plays to its end before the slideshow moves on",
     dropHere: "Drop photos or videos here",
     or: "or",
-    browse: "Find on disk",
-    formats:
-      "Photos: JPG, PNG, WebP, GIF, AVIF — over 4096 px they are scaled down, smaller ones are kept exactly as they are. Videos: MP4 (H.264), MOV, WebM — kept as they are.",
+    browse: "Choose files",
+    formats: "JPG, PNG, WebP, GIF, AVIF · video: MP4 (H.264), MOV, WebM",
     dropAnywhere: "Drop to add photos or videos",
-    importing: (left: number) => `Adding photos… ${left} left`,
+    importing: (left: number) => `Adding… ${left} left`,
     photos: (n: number) => `Photos and videos (${n})`,
-    noPhotos: "No photos or videos yet.",
     copyingVideo: (name: string, percent: number) =>
       `Copying “${name}”… ${percent}%`,
     framing: "Framing",
     zoom: "Zoom",
     wholePhoto: "Whole photo",
     fillScreen: "Fill the screen",
-    framingHint:
-      "The photo always stays centred. Zoom in to let its edges spill past the screen.",
-    pickToFrame: "Click a photo to set its framing.",
+    pickToFrame: "Click a photo to frame it.",
     removePhoto: "Remove photo",
-    dragHint: "Click to set the framing, drag to change the order",
+    dragHint: "Click to frame, drag to change the order",
     photoSize: (width: number, height: number) => `${width} × ${height} px`,
-    failedUnsupported: (name: string) =>
-      `“${name}” is not a photo the app can show.`,
+    failedUnsupported: (name: string) => `“${name}” cannot be shown.`,
     failedHeic: (name: string) =>
       `“${name}” is HEIC (iPhone). Save it as JPG first, then add it again.`,
     failedTooLarge: (name: string) =>
@@ -404,17 +394,16 @@ export const en = {
     confirmDiscardMessage:
       "The photos you added and the changes you made in this folder will be lost.",
     discard: "Discard",
-    storedLocally: "Photos and videos are kept on this computer only.",
   },
 
   graphicSlides: {
-    empty: "This folder has no photos yet.",
+    empty: "This folder is empty.",
     addPhotos: "Add photos",
     slideshow: (seconds: string) => `Slideshow every ${seconds} s`,
     pause: "Pause",
     resume: "Resume",
     paused: "paused",
-    startsWhenLive: "starts when the folder is on the outputs",
+    startsWhenLive: "starts on the outputs",
     transition: (name: string, seconds: string) => `${name} ${seconds} s`,
     noTransition: "No transition",
     photo: (n: number) => `Photo ${n}`,

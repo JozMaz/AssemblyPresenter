@@ -29,18 +29,36 @@ export function pairHashes(words) {
   return out;
 }
 
+const SPAN_GAP = 3;
+
 function longestRun(mask) {
   let best = 0;
+  let bestStart = 0;
   let run = 0;
   for (let bit = 0; bit < MAX_QUERY; bit++) {
     if (mask & (1 << bit)) {
       run++;
-      if (run > best) best = run;
+      if (run > best) {
+        best = run;
+        bestStart = bit - run + 1;
+      }
     } else {
       run = 0;
     }
   }
-  return best;
+  return { run: best, start: bestStart };
+}
+
+function matchSpan(mask, start, run) {
+  let first = start;
+  let last = start + run - 1;
+  for (let bit = first - 1; bit >= 0 && first - bit <= SPAN_GAP; bit--) {
+    if (mask & (1 << bit)) first = bit;
+  }
+  for (let bit = last + 1; bit < MAX_QUERY && bit - last <= SPAN_GAP; bit++) {
+    if (mask & (1 << bit)) last = bit;
+  }
+  return { first, last };
 }
 
 function popcount(mask) {
@@ -122,6 +140,7 @@ export class PhraseIndex {
 
   query(words, { maxDf = 4000, minPairs = 2, limit = 12, boost = null } = {}) {
     const tail = words.slice(-(MAX_QUERY + 1));
+    const offset = words.length - tail.length;
     const hashes = pairHashes(tail);
     const total = this.docLengths.length;
     const touched = [];
@@ -143,7 +162,8 @@ export class PhraseIndex {
       const mask = this.masks[doc];
       const pairs = popcount(mask);
       if (pairs >= minPairs) {
-        const run = longestRun(mask);
+        const { run, start } = longestRun(mask);
+        const { first, last } = matchSpan(mask, start, run);
         const lastBit = 31 - Math.clz32(mask);
         const weight = this.weights[doc] * (boost ? boost(this.keys[doc]) : 1);
         results.push({
@@ -153,6 +173,8 @@ export class PhraseIndex {
           weight,
           coverage: pairs / Math.max(1, this.docLengths[doc]),
           recency: hashes.length - 1 - lastBit,
+          from: offset + first,
+          to: offset + last + 1,
         });
       }
       this.masks[doc] = 0;

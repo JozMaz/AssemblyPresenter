@@ -48,9 +48,12 @@ choice.
 **Live suggestions.** The Suggestions panel listens to the speaker (a
 microphone, an audio input, or a recording from a chosen time) and offers the
 Bible verses and sermon passages being read, quoted or retold. Speech goes to
-Soniox for transcription; references and exact quotes are matched locally,
-retellings are checked by Claude and shown in fuchsia. A suggestion only opens
-in the middle panel with its part marked; the operator still sends it live.
+Soniox for transcription and scrolls in sentence by sentence. References and
+exact quotes are matched locally and shown in teal; retellings are checked by
+Claude and shown in fuchsia. When the speaker comes back to a passage, its card
+moves to the top and pulses instead of appearing twice. A suggestion only opens
+in the middle panel with its part marked in the same colour; the operator still
+sends it live.
 
 **Phone remote.** Settings switches on a small web remote the operator opens on
 a phone on the same network — it browses, searches and advances the same

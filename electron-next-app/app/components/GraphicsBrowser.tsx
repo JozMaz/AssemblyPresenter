@@ -244,7 +244,7 @@ export default function GraphicsBrowser({
                   title={
                     fileOver === folder.id
                       ? t.graphics.dropToAdd
-                      : `${name}\n${t.graphics.openHint}`
+                      : `${name}\n${t.graphics.openHint}${canReorder ? `\n${t.graphics.reorderHint}` : ""}`
                   }
                   className={`group relative flex flex-col rounded-md border p-1 cursor-pointer select-none transition-colors ${
                     dragId === folder.id ? "opacity-40" : ""
@@ -371,11 +371,6 @@ export default function GraphicsBrowser({
               </button>
             )}
           </div>
-        )}
-        {canReorder && (
-          <p className="text-text-muted text-[10px] text-center pt-2">
-            {t.graphics.reorderHint}
-          </p>
         )}
       </div>
     </div>

@@ -452,9 +452,6 @@ export default function GraphicsEditor({
                           </button>
                         )}
                       </div>
-                      <p className="text-[10px] leading-snug text-text-muted">
-                        {t.graphicsEditor.framingHint}
-                      </p>
                     </div>
                   </>
                 ) : (
@@ -525,10 +522,6 @@ export default function GraphicsEditor({
                   {t.graphicsEditor.seconds}
                 </label>
               </div>
-              <p className="mt-1 text-[10px] leading-snug text-text-muted">
-                {transitionLabels[folder.transition].hint}{" "}
-                {t.graphicsEditor.transitionHint}
-              </p>
             </div>
 
             <div>
@@ -539,6 +532,7 @@ export default function GraphicsEditor({
                     setFolder((prev) => ({ ...prev, autoplay }))
                   }
                   label={t.graphicsEditor.autoplay}
+                  hint={t.graphicsEditor.autoplayHint}
                 />
                 <label className="flex items-center gap-1 text-[11px] text-text-secondary">
                   <input
@@ -563,9 +557,6 @@ export default function GraphicsEditor({
                   {t.graphicsEditor.seconds}
                 </label>
               </div>
-              <p className="mt-1 text-[10px] leading-snug text-text-muted">
-                {t.graphicsEditor.autoplayHint}
-              </p>
             </div>
           </div>
 
@@ -610,8 +601,8 @@ export default function GraphicsEditor({
                   {t.graphicsEditor.browse}
                 </button>
               </div>
-              <p className="text-[10px] leading-snug text-text-muted max-w-md">
-                {t.graphicsEditor.formats} {t.graphicsEditor.storedLocally}
+              <p className="text-[10px] leading-snug text-text-muted">
+                {t.graphicsEditor.formats}
               </p>
             </div>
 
@@ -644,12 +635,7 @@ export default function GraphicsEditor({
               </div>
             )}
 
-            {folder.images.length === 0 && pending === 0 ? (
-              <p className="text-[11px] text-text-muted text-center">
-                {t.graphicsEditor.noPhotos}
-              </p>
-            ) : (
-              <>
+            {(folder.images.length > 0 || pending > 0) && (
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
                   {folder.images.map((image, index) => {
                     const isSelected = image.id === selectedId;
@@ -745,12 +731,6 @@ export default function GraphicsEditor({
                     </div>
                   ))}
                 </div>
-                {folder.images.length > 1 && (
-                  <p className="text-[10px] text-text-muted text-center">
-                    {t.graphicsEditor.dragHint}
-                  </p>
-                )}
-              </>
             )}
           </div>
 

@@ -95,8 +95,9 @@ export const pl: Dict = {
       stopped: "Zatrzymano",
       error: "Coś poszło nie tak",
     },
-    micDenied: "Brak dostępu do wejścia audio",
+    micDenied: "System nie pozwala na mikrofon — zezwól w ustawieniach systemu albo wybierz nagranie",
     loadingSermons: "Wczytywanie kazań…",
+    waiting: "Czekam, aż mówca zacznie…",
     empty:
       "Tutaj pojawią się wersety i cytaty z kazań, o których mówi mówca. Kliknij, aby otworzyć w środkowym panelu.",
     via: {
@@ -331,11 +332,10 @@ export const pl: Dict = {
     tab: "Grafika",
     searchPlaceholder: "Szukaj folderów",
     clearSearch: "Wyczyść wyszukiwanie",
-    empty:
-      "Nie ma jeszcze grafik. Kliknij +, aby dodać folder ze zdjęciami, albo upuść na nim zdjęcia.",
+    empty: "Nie ma jeszcze folderów.",
     loading: "Wczytywanie grafik…",
     loadFailed:
-      "Nie udało się odczytać biblioteki grafik. Na dysku nic nie zostało zmienione — uruchom aplikację ponownie, a jeśli to się powtórzy, poproś o pomoc.",
+      "Nie udało się wczytać grafik. Na dysku nic się nie zmieniło — uruchom aplikację ponownie.",
     count: (n) => `Foldery: ${n}`,
     countOf: (n, total) => `${n} z ${total}`,
     imageCount: (n, videos = 0) => {
@@ -345,20 +345,19 @@ export const pl: Dict = {
       return photos === 0 ? `${videos} wideo` : `${photoText}, ${videos} wideo`;
     },
     newFolder: "Nowy folder",
-    newFolderHint: "Dodaj folder ze zdjęciami — możesz też upuścić tu zdjęcia",
+    newFolderHint: "Nowy folder — możesz też upuścić tu zdjęcia",
     defaultName: "Zdjęcia",
     untitled: "Bez nazwy",
-    openHint:
-      "Kliknij, aby otworzyć; kliknij dwukrotnie, aby pokazać pierwsze zdjęcie na wyjściach",
+    openHint: "Kliknij, aby otworzyć; kliknij dwukrotnie, aby pokazać na wyjściach",
     dropToAdd: "Upuść, aby dodać zdjęcia do tego folderu",
     edit: "Edytuj folder",
     deleteFolder: "Usuń folder",
     confirmDeleteTitle: "Usunąć folder?",
     confirmDeleteMessage: (name, count) =>
       `Folder „${name}” razem ze zdjęciami (${count}) zostanie usunięty z tego komputera. Nie da się tego cofnąć.`,
-    slideshowEvery: (seconds) => `Zmienia się co ${seconds} s`,
+    slideshowEvery: (seconds) => `Pokaz co ${seconds} s`,
     saveFailed: "Nie udało się zapisać grafik na tym komputerze",
-    reorderHint: "Przeciągnij folder, aby zmienić kolejność",
+    reorderHint: "Przeciągnij, aby zmienić kolejność",
     live: "Teraz na wyjściach",
   },
 
@@ -373,39 +372,30 @@ export const pl: Dict = {
     dip: "Przez czerń",
     blur: "Rozmycie",
     cut: "Brak",
-    dissolveHint: "Nowe zdjęcie płynnie wyłania się na starym.",
-    dipHint:
-      "Stare zdjęcie gaśnie do czerni, potem z czerni rozjaśnia się nowe — nigdy nie są na sobie.",
-    blurHint:
-      "Stare zdjęcie rozmywa się i gaśnie, nowe pojawia się rozmyte i się wyostrza — nigdy nie są na sobie.",
-    cutHint: "Zdjęcia zmieniają się od razu, bez przejścia.",
-    transitionHint: "Tak samo po kliknięciu, strzałkami i w pokazie.",
+    dissolveHint: "Nowe zdjęcie płynnie przenika stare",
+    dipHint: "Stare zdjęcie gaśnie do czerni, potem pojawia się nowe",
+    blurHint: "Stare zdjęcie się rozmywa, nowe się wyostrza",
+    cutHint: "Zdjęcia zmieniają się od razu",
     seconds: "s",
-    autoplay: "Zmieniaj zdjęcia samoczynnie co",
-    autoplayHint:
-      "Kiedy ten folder jest na wyjściach, zdjęcia zmieniają się po kolei, w pętli. Wideo odtwarza się do końca, potem pokaz idzie dalej. Kliknięcia i strzałki dalej działają.",
+    autoplay: "Zmieniaj zdjęcia automatycznie co",
+    autoplayHint: "Wideo odtwarza się do końca, potem pokaz idzie dalej",
     dropHere: "Upuść zdjęcia lub wideo tutaj",
     or: "albo",
-    browse: "Znajdź na dysku",
-    formats:
-      "Zdjęcia: JPG, PNG, WebP, GIF, AVIF — większe niż 4096 px są zmniejszane, mniejsze zostają dokładnie takie, jakie są. Wideo: MP4 (H.264), MOV, WebM — zapisane bez zmian.",
+    browse: "Wybierz pliki",
+    formats: "JPG, PNG, WebP, GIF, AVIF · wideo: MP4 (H.264), MOV, WebM",
     dropAnywhere: "Upuść, aby dodać zdjęcia lub wideo",
-    importing: (left) => `Dodawanie zdjęć… zostało ${left}`,
+    importing: (left) => `Dodawanie… zostało ${left}`,
     photos: (n) => `Zdjęcia i wideo (${n})`,
-    noPhotos: "Nie ma jeszcze zdjęć ani wideo.",
     copyingVideo: (name, percent) => `Kopiowanie „${name}”… ${percent}%`,
     framing: "Kadrowanie",
     zoom: "Powiększenie",
     wholePhoto: "Całe zdjęcie",
     fillScreen: "Wypełnij ekran",
-    framingHint:
-      "Zdjęcie jest zawsze na środku. Powiększ je, aby jego brzegi wyszły poza ekran.",
-    pickToFrame: "Kliknij zdjęcie, aby ustawić jego kadrowanie.",
+    pickToFrame: "Kliknij zdjęcie, aby je wykadrować.",
     removePhoto: "Usuń zdjęcie",
-    dragHint: "Kliknij, aby ustawić kadrowanie; przeciągnij, aby zmienić kolejność",
+    dragHint: "Kliknij, aby wykadrować; przeciągnij, aby zmienić kolejność",
     photoSize: (width, height) => `${width} × ${height} px`,
-    failedUnsupported: (name) =>
-      `„${name}” nie jest zdjęciem, które aplikacja potrafi pokazać.`,
+    failedUnsupported: (name) => `Nie da się pokazać pliku „${name}”.`,
     failedHeic: (name) =>
       `„${name}” jest w formacie HEIC (iPhone). Zapisz je najpierw jako JPG i dodaj ponownie.`,
     failedTooLarge: (name) => `„${name}” jest za duże (ponad 80 megapikseli).`,
@@ -420,17 +410,16 @@ export const pl: Dict = {
     confirmDiscardMessage:
       "Dodane zdjęcia i zmiany w tym folderze zostaną utracone.",
     discard: "Odrzuć",
-    storedLocally: "Zdjęcia i wideo są zapisane tylko na tym komputerze.",
   },
 
   graphicSlides: {
-    empty: "Ten folder nie ma jeszcze zdjęć.",
+    empty: "Ten folder jest pusty.",
     addPhotos: "Dodaj zdjęcia",
     slideshow: (seconds) => `Pokaz co ${seconds} s`,
     pause: "Wstrzymaj",
     resume: "Wznów",
     paused: "wstrzymany",
-    startsWhenLive: "ruszy, gdy folder będzie na wyjściach",
+    startsWhenLive: "ruszy na wyjściach",
     transition: (name, seconds) => `${name} ${seconds} s`,
     noTransition: "Bez przejścia",
     photo: (n) => `Zdjęcie ${n}`,

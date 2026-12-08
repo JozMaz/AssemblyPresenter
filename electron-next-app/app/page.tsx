@@ -125,7 +125,7 @@ import { useSongPlayer } from "./hooks/useSongPlayer";
 import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useLiveListening } from "./hooks/useLiveListening";
 import LivePanel from "./components/LivePanel";
-import type { LiveSuggestion } from "./lib/live";
+import { type LiveSuggestion, liveTone, type SuggestionMark } from "./lib/live";
 import type { LibrarySource } from "./lib/remoteLibrary";
 import { useHdmiSync } from "./hooks/useHdmiSync";
 import { useDelayedOutput, type OutputFrame } from "./hooks/useDelayedOutput";
@@ -631,18 +631,22 @@ function HomeContent({
     [liveBibleKey],
   );
 
-  const [aiMark, setAiMark] = useState<{ item: ApiItem; sectionIndex: number } | null>(null);
-  const aiSectionIndex =
-    aiMark && aiMark.item === player.currentSong ? aiMark.sectionIndex : -1;
+  const [openedMark, setOpenedMark] = useState<{ item: ApiItem; mark: SuggestionMark } | null>(
+    null,
+  );
+  const suggestionMark =
+    openedMark && openedMark.item === player.currentSong ? openedMark.mark : null;
 
   const openLiveSuggestion = (item: LiveSuggestion) => {
-    const ai = item.via === "meaning";
+    const tone = liveTone(item.via);
     if (item.kind === "sermon") {
       void showMessage(item.date, item.title, item.chunkIdx).then((opened) => {
         const section = opened?.messageMeta
           ? sectionOfChunk(opened.messageMeta, item.chunkIdx)
           : -1;
-        setAiMark(ai && opened && section >= 0 ? { item: opened, sectionIndex: section } : null);
+        setOpenedMark(
+          opened && section >= 0 ? { item: opened, mark: { index: section, tone } } : null,
+        );
       });
       return;
     }
@@ -661,7 +665,7 @@ function HomeContent({
       },
       item.verseIdx,
     );
-    setAiMark(ai && opened ? { item: opened, sectionIndex: item.verseIdx } : null);
+    setOpenedMark(opened ? { item: opened, mark: { index: item.verseIdx, tone } } : null);
   };
 
   useEffect(() => {
@@ -2093,7 +2097,7 @@ function HomeContent({
                           columns={parallelColumns}
                           currentKey={currentBible.bibleKey}
                           activeSectionIndex={activeSectionIndex}
-                          aiSectionIndex={aiSectionIndex}
+                          mark={suggestionMark}
                           live={parallelLive}
                           onPick={pickParallelVerse}
                           options={BIBLE_KEYS.map((key) => ({
@@ -2112,7 +2116,7 @@ function HomeContent({
                           currentSong={player.currentSong}
                           activeSectionIndex={activeSectionIndex}
                           liveSectionIndex={player.liveSectionIndex}
-                          aiSectionIndex={aiSectionIndex}
+                          mark={suggestionMark}
                           onGoToSection={(idx) => {
                             player.goToSection(idx);
                             setBlackoutActive(false);
@@ -2199,14 +2203,14 @@ function HomeContent({
             </div>
           </Allotment.Pane>
 
-          <Allotment.Pane className="workspace-pane">
+          <Allotment.Pane>
             <Allotment
               vertical
               separator={false}
               defaultSizes={rightSizes}
               onDragEnd={savePaneSizes(LS_KEYS.layoutRight)}
             >
-            <Allotment.Pane>
+            <Allotment.Pane className="workspace-pane">
             <div className="h-full flex flex-col bg-surface overflow-hidden">
               <div className="shrink-0 flex items-center justify-between gap-2 px-3 pt-2">
                 <button
@@ -2286,6 +2290,7 @@ function HomeContent({
             </div>
             </Allotment.Pane>
             <Allotment.Pane
+              className="workspace-pane"
               visible={livePanelOpen}
               preferredSize={rightSizes ? undefined : "45%"}
               minSize={160}

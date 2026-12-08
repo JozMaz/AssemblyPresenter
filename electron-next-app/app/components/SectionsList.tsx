@@ -16,6 +16,7 @@ import { revealInList } from "../lib/listReveal";
 import { useDebounced } from "../hooks/useDebounced";
 import { useI18n } from "../lib/i18n/context";
 import Icon from "./Icon";
+import { MARK_CLASSES, type SuggestionMark } from "../lib/live";
 
 const floatingNavClass =
   "w-8 h-8 flex items-center justify-center rounded-full bg-surface-secondary/90 backdrop-blur-sm border border-border-secondary text-text-secondary shadow-md transition-colors enabled:hover:bg-primary enabled:hover:text-white enabled:hover:border-primary disabled:opacity-40";
@@ -24,7 +25,7 @@ interface SectionsListProps {
   currentSong: ApiItem | null;
   activeSectionIndex: number;
   liveSectionIndex: number;
-  aiSectionIndex?: number;
+  mark?: SuggestionMark | null;
   onGoToSection: (idx: number) => void;
   onOpenSermonParagraph?: (pnum: number) => void;
 }
@@ -67,7 +68,7 @@ export default function SectionsList({
   currentSong,
   activeSectionIndex,
   liveSectionIndex,
-  aiSectionIndex = -1,
+  mark = null,
   onGoToSection,
   onOpenSermonParagraph,
 }: SectionsListProps) {
@@ -261,7 +262,7 @@ export default function SectionsList({
                 const isLive = idx === liveSectionIndex;
                 const isPreselected = idx === activeSectionIndex && !isLive;
                 const isActive = isLive || isPreselected;
-                const isAi = idx === aiSectionIndex && !isLive;
+                const markTone = mark && idx === mark.index && !isLive ? mark.tone : null;
                 const isBible = currentSong.isBible || currentSong.isMessage;
                 const hl = highlights?.[idx];
                 const pnums = currentSong.ownMeta
@@ -331,11 +332,11 @@ export default function SectionsList({
                         isLive
                           ? "bg-primary border-primary text-white"
                           : isPreselected
-                            ? isAi
-                              ? "bg-fuchsia-500/20 border-fuchsia-500 text-text-primary"
+                            ? markTone
+                              ? MARK_CLASSES[markTone].selected
                               : "bg-amber-500/20 border-amber-500 text-text-primary"
-                            : isAi
-                              ? "border-fuchsia-500/50 text-text-primary"
+                            : markTone
+                              ? MARK_CLASSES[markTone].outline
                               : isBible
                               ? "border-transparent text-text-secondary hover:bg-surface-hover"
                               : "bg-surface-secondary border-border text-text-secondary hover:bg-surface-hover"

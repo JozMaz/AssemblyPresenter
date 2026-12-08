@@ -24,6 +24,8 @@
   --disabled-text: #6b7280;
   --workspace: #111827;
   --pane-border: rgba(255, 255, 255, 0.06);
+  --tone-match: #14b8a6;
+  --tone-ai: #d946ef;
 }
 
 :root[data-theme="light"] {
@@ -44,6 +46,8 @@
   --primary-light: #6366f1;
   --workspace: #e9ecf1;
   --pane-border: rgba(15, 23, 42, 0.08);
+  --tone-match: #0d9488;
+  --tone-ai: #c026d3;
 }
 
 @theme inline {
@@ -69,6 +73,8 @@
   --color-danger-dark: var(--danger-dark);
   --color-disabled: var(--disabled);
   --color-disabled-text: var(--disabled-text);
+  --color-tone-match: var(--tone-match);
+  --color-tone-ai: var(--tone-ai);
   --font-mono: var(--font-geist-mono);
 }
 
@@ -365,4 +371,73 @@ body {
   padding-inline: inherit;
   color: var(--text-muted);
   pointer-events: none;
+}
+
+.live-transcript {
+  mask-image: linear-gradient(to bottom, transparent 0, #000 1.1rem);
+}
+
+.live-word {
+  display: inline-block;
+  animation: live-word-in 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  transition: color 0.4s;
+}
+
+.live-word-pending {
+  color: var(--text-secondary);
+}
+
+@keyframes live-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+    filter: blur(3px);
+  }
+}
+
+.live-card-in {
+  animation: live-card-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes live-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+.live-pulse {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid var(--pulse);
+  background: color-mix(in srgb, var(--pulse) 16%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  animation: live-pulse 1s ease-out 2;
+}
+
+@keyframes live-pulse {
+  0% {
+    opacity: 0;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--pulse) 55%, transparent);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--pulse) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-word,
+  .live-card-in {
+    animation: none;
+  }
+
+  .live-pulse {
+    animation-iteration-count: 1;
+  }
 }

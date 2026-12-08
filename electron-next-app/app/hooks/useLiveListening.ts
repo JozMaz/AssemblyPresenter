@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LS_KEYS } from "../lib/constants";
-import type { LiveState, LiveSuggestion } from "../lib/live";
+import type { LiveState, LiveSuggestion, LiveTranscript } from "../lib/live";
 import { usePersistedState } from "./usePersistedState";
 
 const SAMPLE_RATE = 16000;
@@ -58,6 +58,8 @@ export interface FilePosition {
   duration: number;
 }
 
+const EMPTY_TRANSCRIPT: LiveTranscript = { final: "", partial: "", offset: 0 };
+
 function waitForMetadata(media: HTMLAudioElement): Promise<void> {
   return new Promise((resolve, reject) => {
     if (media.readyState >= 1) {
@@ -72,10 +74,11 @@ function waitForMetadata(media: HTMLAudioElement): Promise<void> {
 export function useLiveListening(preferredBible: string) {
   const [state, setState] = useState<LiveState>("idle");
   const [reason, setReason] = useState<string | null>(null);
-  const [transcript, setTranscript] = useState({ final: "", partial: "" });
+  const [transcript, setTranscript] = useState<LiveTranscript>(EMPTY_TRANSCRIPT);
   const [suggestions, setSuggestions] = useState<LiveSuggestion[]>([]);
   const [level, setLevel] = useState(0);
   const [inputs, setInputs] = useState<AudioInput[]>([]);
+  const [defaultInputName, setDefaultInputName] = useState<string | null>(null);
   const [inputId, setInputId] = usePersistedState<string>(
     LS_KEYS.liveInput,
     "",
@@ -93,16 +96,19 @@ export function useLiveListening(preferredBible: string) {
   const refreshInputs = useCallback(() => {
     navigator.mediaDevices
       ?.enumerateDevices?.()
-      .then((devices) =>
+      .then((devices) => {
+        const audio = devices.filter((device) => device.kind === "audioinput");
+        const fallback = audio.find((device) => device.deviceId === "default");
+        setDefaultInputName(fallback?.label.replace(/^[^-]*-\s*/, "").trim() || null);
         setInputs(
-          devices
-            .filter((device) => device.kind === "audioinput" && device.deviceId !== "default")
+          audio
+            .filter((device) => device.deviceId !== "default")
             .map((device, index) => ({
               id: device.deviceId,
               label: device.label || `Input ${index + 1}`,
             })),
-        ),
-      )
+        );
+      })
       .catch(() => {});
   }, []);
 
@@ -123,7 +129,7 @@ export function useLiveListening(preferredBible: string) {
         setState(event.state);
         setReason(event.state === "error" ? (event.reason ?? null) : null);
       } else if (event.type === "transcript") {
-        setTranscript({ final: event.final, partial: event.partial });
+        setTranscript({ final: event.final, partial: event.partial, offset: event.offset ?? 0 });
       } else if (event.type === "suggestions") {
         setSuggestions(event.items);
       } else if (event.type === "loaded" && event.part === "sermons") {
@@ -155,7 +161,7 @@ export function useLiveListening(preferredBible: string) {
     releaseCapture();
     await window.api?.liveStop?.();
     setState("stopped");
-    setTranscript({ final: "", partial: "" });
+    setTranscript(EMPTY_TRANSCRIPT);
   }, [releaseCapture]);
 
   useEffect(() => {
@@ -289,6 +295,7 @@ export function useLiveListening(preferredBible: string) {
     suggestions,
     level,
     inputs,
+    defaultInputName,
     inputId,
     sermonsReady,
     start,

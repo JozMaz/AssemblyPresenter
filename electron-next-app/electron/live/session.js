@@ -5,7 +5,7 @@ import { Transcript } from "./transcript.js";
 
 const WORD_WINDOW = 60;
 const EMIT_MS = 120;
-const TAIL_CHARS = 220;
+const TAIL_CHARS = 700;
 
 export class LiveSession {
   constructor({ library, preferredBible, getKey, confirm, emit, log = () => {}, model }) {
