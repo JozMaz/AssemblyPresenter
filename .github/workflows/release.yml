@@ -6,27 +6,32 @@ on:
       - "v*.*.*"
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   TAG: ${{ github.ref_name }}
+  RELEASES_REPO: JozMaz/AssemblyPresenter
 
 jobs:
   draft:
     name: Draft release
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       # Installers go straight to the release instead of through workflow
       # artifacts, so the Actions storage quota never blocks a release.
       - name: Create draft release
         # Only the gh steps get the token: electron-builder would see it and
         # try to publish on its own.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
-              --title "$TAG" --generate-notes --verify-tag
+          NOTES="$(git log -1 --format=%B "$TAG")"
+          NOTES="${NOTES#"$TAG: "}"
+          gh release view "$TAG" --repo "$RELEASES_REPO" >/dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$RELEASES_REPO" --draft \
+              --title "$TAG" --notes "$NOTES"
 
   build:
     name: Build ${{ matrix.os }}
@@ -136,13 +141,13 @@ jobs:
         # Only the gh steps get the token: electron-builder would see it and
         # try to publish on its own.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         if: matrix.os == 'macos-latest'
         working-directory: electron-next-app
         shell: bash
         run: |
           for i in 1 2 3; do
-            if gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            if gh release upload "$TAG" --repo "$RELEASES_REPO" --clobber \
               dist/*.dmg dist/*.dmg.blockmap; then exit 0; fi
             echo "Upload failed, retrying in 30s..."
             sleep 30
@@ -153,13 +158,13 @@ jobs:
         # Only the gh steps get the token: electron-builder would see it and
         # try to publish on its own.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         if: matrix.os == 'windows-latest'
         working-directory: electron-next-app
         shell: bash
         run: |
           for i in 1 2 3; do
-            if gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            if gh release upload "$TAG" --repo "$RELEASES_REPO" --clobber \
               dist/*.exe dist/*.exe.blockmap; then exit 0; fi
             echo "Upload failed, retrying in 30s..."
             sleep 30
@@ -207,7 +212,7 @@ jobs:
         # Only the gh steps get the token: electron-builder would see it and
         # try to publish on its own.
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
         run: |
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+          gh release edit "$TAG" --repo "$RELEASES_REPO" \
             --draft=false --latest

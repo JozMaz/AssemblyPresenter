@@ -115,7 +115,7 @@ to it.
 ## Auto-update (not wired up)
 
 The app does not update itself — new versions are installed by hand from the
-[Releases page](https://github.com/JozMaz/choirpresenter/releases).
+[Releases page](https://github.com/JozMaz/AssemblyPresenter/releases).
 
 Half the groundwork is there: the release workflow already uploads the
 `latest-mac.yml` / `latest.yml` manifests and `.blockmap` files that

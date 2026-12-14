@@ -12,7 +12,7 @@ congregation sees and what the stream sees are configured separately.
 ## Download
 
 Installers for macOS (`.dmg`) and Windows (`.exe`) are on the
-[Releases page](https://github.com/JozMaz/choirpresenter/releases).
+[Releases page](https://github.com/JozMaz/AssemblyPresenter/releases).
 
 The macOS build is signed and notarized. The Windows build is not signed, so
 SmartScreen asks once: "More info" → "Run anyway".
@@ -81,7 +81,14 @@ in `cloud-data-worker/scripts/manage-tokens.mjs`.
 Pushing a `v*.*.*` tag triggers
 [`.github/workflows/release.yml`](.github/workflows/release.yml): macOS and
 Windows runners build the installers and a GitHub Release is published with
-both attached and generated notes.
+both attached. The code stays private: releases go to the public
+[JozMaz/AssemblyPresenter](https://github.com/JozMaz/AssemblyPresenter) repo,
+which holds only a README, and the release notes are the tagged commit's
+message.
+
+The workflow writes to that repo with the `RELEASES_TOKEN` secret: a
+fine-grained token with Contents read and write on `JozMaz/AssemblyPresenter`
+only.
 
 ## Further reading
 
