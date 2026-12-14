@@ -222,17 +222,20 @@ function OutputPanel({
   scope,
   label,
   settings,
+  wholeOnly,
   onChange,
 }: {
   scope: OutputScope;
   label: string;
   settings: OutputSettings;
+  wholeOnly: boolean;
   onChange: (next: OutputSettings) => void;
 }) {
   const { t } = useI18n();
   const GROUP_CHOICES = groupChoices(t);
   const CHROME_LABELS = chromeLabels(t);
-  const { group, chrome } = settings;
+  const { chrome } = settings;
+  const group: GroupMode = wholeOnly ? { kind: "section" } : settings.group;
   const maxLines = group.kind === "max" ? group.lines : DEFAULT_MAX_LINES;
   const twoLanguageLines =
     group.kind === "max" ? group.twoLanguageLines : maxLines;
@@ -272,7 +275,8 @@ function OutputPanel({
             <button
               key={choice.kind}
               onClick={() => setGroup(choice.kind)}
-              className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors ${
+              disabled={wholeOnly}
+              className={`px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                 group.kind === choice.kind
                   ? "bg-primary border-primary text-white"
                   : "bg-surface-secondary border-border text-text-secondary hover:text-text-primary"
@@ -290,6 +294,11 @@ function OutputPanel({
             </span>
           )}
         </div>
+      )}
+      {wholeOnly && (
+        <p className="text-[10px] text-text-muted mb-2 leading-snug">
+          {t.settings.songPartsOff}
+        </p>
       )}
       {splitMatters && group.kind === "max" && isSong && (
         <div
@@ -541,12 +550,14 @@ function ScopePanels({
   targets,
   outputs,
   outputConfig,
+  wholeOnly,
   onChange,
 }: {
   scope: OutputScope;
   targets: OutputScope[];
   outputs: OutputsConfig;
   outputConfig: OutputConfig;
+  wholeOnly: boolean;
   onChange: (config: OutputConfig) => void;
 }) {
   return (
@@ -557,6 +568,7 @@ function ScopePanels({
           scope={scope}
           label={outputName(outputs[output], output)}
           settings={outputConfig[scope][output]}
+          wholeOnly={wholeOnly}
           onChange={(next) => {
             const config = { ...outputConfig };
             for (const target of targets) {
@@ -593,6 +605,7 @@ function ContentCard({
   targets,
   outputs,
   outputConfig,
+  wholeOnly = false,
   onChange,
   title,
   aside,
@@ -601,6 +614,7 @@ function ContentCard({
   targets: OutputScope[];
   outputs: OutputsConfig;
   outputConfig: OutputConfig;
+  wholeOnly?: boolean;
   onChange: (config: OutputConfig) => void;
   title?: React.ReactNode;
   aside?: React.ReactNode;
@@ -623,6 +637,7 @@ function ContentCard({
         targets={targets}
         outputs={outputs}
         outputConfig={outputConfig}
+        wholeOnly={wholeOnly}
         onChange={onChange}
       />
     </div>
@@ -635,6 +650,8 @@ function SongbooksTab({
   outputs,
   outputConfig,
   onChangeOutputConfig,
+  songParts,
+  onChangeSongParts,
   songFooter,
   onChangeSongFooter,
   translationLabels,
@@ -649,6 +666,8 @@ function SongbooksTab({
   outputs: OutputsConfig;
   outputConfig: OutputConfig;
   onChangeOutputConfig: (config: OutputConfig) => void;
+  songParts: boolean;
+  onChangeSongParts: (enabled: boolean) => void;
   songFooter: FooterConfig;
   onChangeSongFooter: (config: FooterConfig) => void;
   translationLabels: TranslationLabelConfig;
@@ -722,6 +741,15 @@ function SongbooksTab({
     <div className="space-y-4">
       <div className={CARD}>
         <Checkbox
+          checked={songParts}
+          onChange={onChangeSongParts}
+          label={t.settings.songParts}
+          hint={t.settings.songPartsHint}
+        />
+      </div>
+
+      <div className={CARD}>
+        <Checkbox
           checked={shared}
           onChange={setShared}
           label={t.settings.sharedForAll}
@@ -756,6 +784,7 @@ function SongbooksTab({
         targets={targetsFor()}
         outputs={outputs}
         outputConfig={outputConfig}
+        wholeOnly={!songParts}
         onChange={onChangeOutputConfig}
         title={cardTitle(t.settings.whatGoesOnOutputs)}
       />
@@ -860,6 +889,8 @@ interface SettingsModalProps {
   onChangeOutputs: (outputs: OutputsConfig) => void;
   outputConfig: OutputConfig;
   onChangeOutputConfig: (config: OutputConfig) => void;
+  songParts: boolean;
+  onChangeSongParts: (enabled: boolean) => void;
   songFooter: FooterConfig;
   onChangeSongFooter: (config: FooterConfig) => void;
   translationLabels: TranslationLabelConfig;
@@ -884,6 +915,8 @@ export default function SettingsModal({
   onChangeOutputs,
   outputConfig,
   onChangeOutputConfig,
+  songParts,
+  onChangeSongParts,
   songFooter,
   onChangeSongFooter,
   translationLabels,
@@ -1162,6 +1195,8 @@ export default function SettingsModal({
               outputs={outputs}
               outputConfig={outputConfig}
               onChangeOutputConfig={onChangeOutputConfig}
+              songParts={songParts}
+              onChangeSongParts={onChangeSongParts}
               songFooter={songFooter}
               onChangeSongFooter={onChangeSongFooter}
               translationLabels={translationLabels}

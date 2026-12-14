@@ -715,6 +715,10 @@ export const en = {
       "The 2 languages limit is used when this output shows the second language and the section has one. It counts lines of each language, so 2 means two lines plus their two-line translation.",
     songbookPickerHint:
       "Pick the songbook the settings below apply to.",
+    songParts: "Split songs into short parts",
+    songPartsHint:
+      "On, a long verse or chorus is split into shorter parts, as set for each output below. Off, every song plays in whole sections: verse, chorus, verse… and Space or an arrow goes to the next section. Applies to every songbook on this computer.",
+    songPartsOff: "Short parts are off, so songs show whole sections.",
     sharedForAll: "Same settings for every songbook",
     sharedForAllHint:
       "On, everything below applies to all songbooks; turning it on copies the picked songbook to the others. Off, each songbook has its own settings.",

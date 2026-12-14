@@ -128,6 +128,23 @@ export function outputSettingsFor(
   return (config[scope] ?? DEFAULT_OUTPUT_CONFIG[scope])[output];
 }
 
+export const isSongScope = (scope: OutputScope): boolean =>
+  scope !== "bible" && scope !== "messages";
+
+const WHOLE_SECTION: GroupMode = { kind: "section" };
+
+export function withWholeSongSections(config: OutputConfig): OutputConfig {
+  const out = { ...config };
+  for (const scope of OUTPUT_SCOPE_ORDER.filter(isSongScope)) {
+    const pair = config[scope] ?? DEFAULT_OUTPUT_CONFIG[scope];
+    out[scope] = {
+      out1: { ...pair.out1, group: WHOLE_SECTION },
+      out2: { ...pair.out2, group: WHOLE_SECTION },
+    };
+  }
+  return out;
+}
+
 export const clampGroupLines = (lines: number): number =>
   Math.min(MAX_GROUP_LINES, Math.max(MIN_GROUP_LINES, Math.round(lines)));
 

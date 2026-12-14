@@ -6,6 +6,7 @@ export const LS_KEYS = {
   out2Bg: "app:out2Bg",
   legacyOut2SecondLang: "app:out2SecondLang",
   outputConfig: "app:outputConfig",
+  songParts: "app:songParts",
   netMirror: "app:netMirror",
   netEdgeFade: "app:netEdgeFade:v2",
   netBoxAlignX: "app:netBoxAlignX",

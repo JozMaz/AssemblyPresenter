@@ -26,7 +26,10 @@ it, with an exact-phrase toggle and ranked results.
 
 **Slide splitting.** Per songbook you choose how much text an output shows:
 the whole section, the split saved with the song, or an even split into parts
-of at most N lines.
+of at most N lines. One switch, "Split songs into short parts", turns the
+splitting off for every songbook on the computer: songs then play in whole
+sections, and Space or an arrow goes to the next section. It is off on a new
+install and stays on for installs from before 0.8.3.
 
 **Graphics.** Folders of photos, added by drag and drop or a file picker. A
 photo always shows whole and centred on black; per photo it can be zoomed in

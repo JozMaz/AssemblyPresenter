@@ -47,6 +47,50 @@ function moveLive(
   return { song, stepIndex, visitedSections };
 }
 
+function remapStep(
+  song: ApiItem | null,
+  index: number,
+  from: OutputConfig,
+  to: OutputConfig,
+): number {
+  if (!song || index < 0) return index;
+  const before = planFor(song, from);
+  const after = planFor(song, to);
+  const sectionIndex = before.steps[index]?.sectionIndex;
+  if (sectionIndex === undefined) return index;
+  const start = after.sectionStart[sectionIndex];
+  if (start === undefined) return index;
+  const offset = index - before.sectionStart[sectionIndex];
+  return start + Math.min(offset, after.sectionCount[sectionIndex] - 1);
+}
+
+function remapLive(
+  live: LivePosition | null,
+  from: OutputConfig,
+  to: OutputConfig,
+): LivePosition | null {
+  if (!live) return live;
+  return { ...live, stepIndex: remapStep(live.song, live.stepIndex, from, to) };
+}
+
+function remapState(
+  state: SongPlayerState,
+  from: OutputConfig,
+  to: OutputConfig,
+): SongPlayerState {
+  const point = state.restorePoint;
+  return {
+    currentSong: state.currentSong,
+    stepIndex: remapStep(state.currentSong, state.stepIndex, from, to),
+    live: remapLive(state.live, from, to),
+    restorePoint: point && {
+      currentSong: point.currentSong,
+      stepIndex: remapStep(point.currentSong, point.stepIndex, from, to),
+      live: remapLive(point.live, from, to),
+    },
+  };
+}
+
 export function sectionLabelFor(
   song: ApiItem,
   plan: SongPlan,
@@ -75,6 +119,11 @@ export function sectionLabelFor(
 export function useSongPlayer(config: OutputConfig) {
   const { t } = useI18n();
   const [state, setState] = useState<SongPlayerState>(emptyState);
+  const [plannedWith, setPlannedWith] = useState(config);
+  if (plannedWith !== config) {
+    setPlannedWith(config);
+    setState((prev) => remapState(prev, plannedWith, config));
+  }
 
   const loadSong = (item: ApiItem) => {
     setState((prev) => ({

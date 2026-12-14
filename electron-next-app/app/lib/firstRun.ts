@@ -11,6 +11,16 @@ export const returningUser = (() => {
   }
 })();
 
+export function readSongParts(raw: string | null): boolean {
+  if (raw !== null) return raw !== "false";
+  try {
+    localStorage.setItem(LS_KEYS.songParts, String(returningUser));
+  } catch {
+    /* localStorage unavailable */
+  }
+  return returningUser;
+}
+
 export function needsGuide(): boolean {
   if (returningUser) return false;
   try {

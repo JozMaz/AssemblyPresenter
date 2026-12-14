@@ -735,6 +735,10 @@ export const pl: Dict = {
       "Limit dla 2 języków działa, gdy to wyjście pokazuje drugi język, a fragment go ma. Liczy linie każdego języka, więc 2 oznacza dwie linie i dwie linie tłumaczenia.",
     songbookPickerHint:
       "Wybierz śpiewnik, którego dotyczą ustawienia poniżej.",
+    songParts: "Dziel pieśni na krótkie części",
+    songPartsHint:
+      "Włączone — długa zwrotka lub refren dzieli się na krótsze części, według ustawień każdego wyjścia poniżej. Wyłączone — każda pieśń leci całymi fragmentami: zwrotka, refren, zwrotka… a spacja lub strzałka przechodzi do następnego fragmentu. Dotyczy wszystkich śpiewników na tym komputerze.",
+    songPartsOff: "Krótkie części są wyłączone, więc pieśni pokazują całe fragmenty.",
     sharedForAll: "Te same ustawienia dla wszystkich śpiewników",
     sharedForAllHint:
       "Włączone — wszystko poniżej dotyczy wszystkich śpiewników, a włączenie kopiuje wybrany śpiewnik do pozostałych. Wyłączone — każdy śpiewnik ma własne ustawienia.",

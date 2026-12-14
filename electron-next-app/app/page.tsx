@@ -66,6 +66,7 @@ import {
   DEFAULT_OUTPUT_CONFIG,
   outputSettingsFor,
   readOutputConfig,
+  withWholeSongSections,
   type OutputConfig,
 } from "./lib/outputConfig";
 import {
@@ -140,7 +141,7 @@ import TokenGate from "./components/TokenGate";
 import Library from "./components/Library";
 import TopBar from "./components/TopBar";
 import GuideDialog from "./components/GuideDialog";
-import { markGuideDone, needsGuide } from "./lib/firstRun";
+import { markGuideDone, needsGuide, readSongParts } from "./lib/firstRun";
 import LoadingScreen from "./components/LoadingScreen";
 import SelectedPanel from "./components/SelectedPanel";
 import SongbooksTree from "./components/SongbooksTree";
@@ -350,6 +351,15 @@ function HomeContent({
     DEFAULT_OUTPUT_CONFIG,
     readOutputConfig,
   );
+  const [songParts, setSongParts] = usePersistedState<boolean>(
+    LS_KEYS.songParts,
+    true,
+    readSongParts,
+  );
+  const playConfig = useMemo(
+    () => (songParts ? outputConfig : withWholeSongSections(outputConfig)),
+    [songParts, outputConfig],
+  );
   const [songFooter, setSongFooter] = usePersistedState<FooterConfig>(
     LS_KEYS.songFooter,
     DEFAULT_FOOTER_CONFIG,
@@ -416,7 +426,7 @@ function HomeContent({
 
   useEffect(() => migrateProfiles(), []);
 
-  const player = useSongPlayer(outputConfig);
+  const player = useSongPlayer(playConfig);
   const { sectionLabel, positionText, activeSectionIndex } = player;
 
   const [editorContext, setEditorContext] = useState<EditorContext | null>(
@@ -592,7 +602,7 @@ function HomeContent({
 
   useRemoteControl({
     player,
-    config: outputConfig,
+    config: playConfig,
     blackout: blackoutActive,
     onToggleBlackout: toggleBlackout,
     library: remoteLibrary,
@@ -1502,7 +1512,7 @@ function HomeContent({
         if (!html) return "";
         return outputs[id].graphics ? html : GRAPHIC_HIDDEN_HTML;
       }
-      const settings = outputSettingsFor(song, id, outputConfig);
+      const settings = outputSettingsFor(song, id, playConfig);
       const base = {
         song,
         sectionLabel,
@@ -1525,7 +1535,7 @@ function HomeContent({
         !song.isText;
       if (!evenSongSize) return html;
       const peers = new Set(
-        planFor(song, outputConfig).steps.map((step) =>
+        planFor(song, playConfig).steps.map((step) =>
           buildOutputHtml({ ...base, text: step[id] }),
         ),
       );
@@ -1538,7 +1548,7 @@ function HomeContent({
     player.out1Text,
     player.out2Text,
     sectionLabel,
-    outputConfig,
+    playConfig,
     outputs,
     songFooter,
     liveTranslationLabel,
@@ -1988,7 +1998,7 @@ function HomeContent({
                   lockTargetBook={editorContext.lockTargetBook}
                   isEditing={!!editorContext.editing}
                   canEditCloud={canEditCloud}
-                  outputConfig={outputConfig}
+                  outputConfig={playConfig}
                   outputs={outputs}
                   onSave={handleSave}
                   onDelete={editorContext.editing ? handleDelete : undefined}
@@ -2319,6 +2329,8 @@ function HomeContent({
         onChangeOutputs={setOutputs}
         outputConfig={outputConfig}
         onChangeOutputConfig={setOutputConfig}
+        songParts={songParts}
+        onChangeSongParts={setSongParts}
         songFooter={songFooter}
         onChangeSongFooter={setSongFooter}
         translationLabels={translationLabels}
