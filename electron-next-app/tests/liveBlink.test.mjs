@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { heardIn, latestBlink, liveBlinks } from "../app/lib/liveBlink.ts";
+import { heardIn, latestBlink, liveBlinks, shownBlinks, trackBlinks } from "../app/lib/liveBlink.ts";
 
 const chapter = (book, chapterIdx, extra = {}) => ({
   kind: "bible",
@@ -110,4 +110,29 @@ test("a folder blinks with the latest of its rows", () => {
   ]);
   assert.deepEqual(latestBlink(blinks, ["a", "b", "c"]), { tone: "ai", at: 5 });
   assert.equal(latestBlink(blinks, ["c"]), null);
+});
+
+test("a row blinks once while it is read on, and again after a minute without it", () => {
+  const entries = [chapter(42, 2)];
+  let rows = new Map();
+  const hear = (verseNumber, hit, via = "quote") => {
+    rows = trackBlinks(rows, liveBlinks(entries, [heardVerse(42, 2, verseNumber, { hit, via })]));
+    return shownBlinks(rows).get("bible:gdanska:42:2");
+  };
+  assert.deepEqual(hear(null, 1000, "reference"), { tone: "match", at: 1000 });
+  assert.deepEqual(hear(1, 20000), { tone: "match", at: 1000 });
+  assert.deepEqual(hear(2, 70000, "meaning"), { tone: "match", at: 1000 });
+  assert.deepEqual(hear(3, 125000), { tone: "match", at: 1000 });
+  assert.deepEqual(hear(9, 190000), { tone: "match", at: 190000 });
+  assert.deepEqual(hear(9, 190000), { tone: "match", at: 190000 });
+});
+
+test("rows are tracked apart, so a new row still blinks at once", () => {
+  const entries = [verse(42, 2, 16), verse(42, 2, 17)];
+  let rows = trackBlinks(new Map(), liveBlinks(entries, [heardVerse(42, 2, 16, { hit: 1000 })]));
+  rows = trackBlinks(rows, liveBlinks(entries, [heardVerse(42, 2, 16, { hit: 5000 }), heardVerse(42, 2, 17, { hit: 6000 })]));
+  assert.deepEqual([...shownBlinks(rows)], [
+    ["bible:gdanska:42:2:v15", { tone: "match", at: 1000 }],
+    ["bible:gdanska:42:2:v16", { tone: "match", at: 6000 }],
+  ]);
 });

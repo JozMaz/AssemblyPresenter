@@ -122,6 +122,10 @@ export const en = {
     micDenied: "The system blocks the microphone — allow it in the system settings or pick a recording",
     loadingSermons: "Loading sermons…",
     waiting: "Waiting for the speaker…",
+    toLatest: "Back to the latest words",
+    offlineTitle: "No internet, suggestions don't work",
+    offlineHint:
+      "Connect this computer to Wi-Fi or a network. This message goes away by itself once the internet is back.",
     empty:
       "Verses and sermon quotes the speaker mentions appear here. Click one to open it in the middle panel.",
     via: {

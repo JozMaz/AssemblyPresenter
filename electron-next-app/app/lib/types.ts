@@ -194,6 +194,7 @@ declare global {
       liveAudio: (chunk: ArrayBuffer) => void;
       liveBible: (key: string) => void;
       liveClear: () => void;
+      checkInternet: () => Promise<boolean>;
       analyseDocument: (paragraphs: DocParagraph[]) => Promise<AnalysisOutcome>;
       onLiveEvent: (cb: (event: LiveEvent) => void) => () => void;
       onRemoteAsk: (cb: (ask: RemoteAsk) => void) => () => void;

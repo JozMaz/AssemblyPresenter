@@ -51,7 +51,11 @@ choice.
 **Live suggestions.** The Suggestions panel listens to the speaker (a
 microphone, an audio input, or a recording from a chosen time) and offers the
 Bible verses and sermon passages being read, quoted or retold. Speech goes to
-Soniox for transcription and scrolls in sentence by sentence. References and
+Soniox for transcription and scrolls in sentence by sentence; the transcript
+keeps the whole session (up to about 40 000 characters) and moves only when a
+new line starts. Pointing at it lifts it two lines taller over the top of the
+suggestions, which stay where they are. Scrolling it up stops the follow and
+shows an arrow that jumps back to the newest words. References and
 exact quotes are matched locally and shown in teal; retellings are checked by
 Claude and shown in fuchsia. The panel prefers offering nothing to offering
 noise: it reacts at once to phrases that introduce a quote ("brat Branham
@@ -61,10 +65,16 @@ or a story with distinctive words, before anything is offered or Claude is
 asked. When the speaker comes back to a passage, its card
 moves to the top and pulses instead of appearing twice. A suggestion only opens
 in the middle panel with its part marked in the same colour; the operator still
-sends it live. If the heard verse or sermon paragraph is already in the
+sends it live. Bible suggestions open in the Gdańska translation whenever it is
+downloaded. If the heard verse or sermon paragraph is already in the
 Selected list (the verse itself, a range or chapter around it, the paragraph or
-the whole sermon), that row blinks three times in the suggestion's colour, every
-time it is heard again; in a closed folder, the folder's tab blinks instead.
+the whole sermon), that row blinks three times in the suggestion's colour. While
+the speaker keeps reading it, it does not blink again; it blinks again only
+after a minute in which it was not heard. In a closed folder, the folder's tab
+blinks instead. While the panel is open, the app checks that it can reach the
+cloud server (at once, every minute, and whenever the system reports a lost
+network) and shows a notice in the panel when the internet is gone; the notice
+disappears by itself when the connection returns.
 
 **Import from a Word document.** The Import button on the selected list, or a
 .docx dropped onto it, reads a service plan and finds the Bible passages,

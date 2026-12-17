@@ -7,6 +7,13 @@ export interface LiveBlink {
   at: number;
 }
 
+export interface HeardRow {
+  heard: number;
+  blink: LiveBlink;
+}
+
+export const BLINK_QUIET_MS = 60000;
+
 const overlaps = (from: number, to: number, start: number, end: number) =>
   from <= end && start <= to;
 
@@ -56,4 +63,23 @@ export function latestBlink(
     if (blink && (!latest || blink.at > latest.at)) latest = blink;
   }
   return latest;
+}
+
+export function trackBlinks(
+  previous: Map<string, HeardRow>,
+  latest: Map<string, LiveBlink>,
+  quietMs = BLINK_QUIET_MS,
+): Map<string, HeardRow> {
+  const next = new Map(previous);
+  for (const [rowId, blink] of latest) {
+    const row = previous.get(rowId);
+    if (row && blink.at <= row.heard) continue;
+    const fresh = !row || blink.at - row.heard > quietMs;
+    next.set(rowId, { heard: blink.at, blink: fresh ? blink : row.blink });
+  }
+  return next;
+}
+
+export function shownBlinks(rows: Map<string, HeardRow>): Map<string, LiveBlink> {
+  return new Map([...rows].map(([rowId, row]) => [rowId, row.blink]));
 }

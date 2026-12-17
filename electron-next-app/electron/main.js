@@ -1136,6 +1136,19 @@ async function liveSpeechKey() {
   return body.apiKey;
 }
 
+ipcMain.handle("check-internet", async () => {
+  try {
+    await fetch(`${CLOUD_DATA_URL}/manifest.json`, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+});
+
 async function liveConfirm(payload) {
   const token = await readWriteTokenFromDisk();
   if (!token) return { disabled: true };

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LS_KEYS } from "../lib/constants";
-import type { LiveState, LiveSuggestion, LiveTranscript } from "../lib/live";
+import { type LiveState, type LiveSuggestion, type LiveTranscript, mergeTranscript } from "../lib/live";
 import { usePersistedState } from "./usePersistedState";
 
 const SAMPLE_RATE = 16000;
@@ -130,7 +130,8 @@ export function useLiveListening(preferredBible: string) {
         setReason(event.state === "error" ? (event.reason ?? null) : null);
       } else if (event.type === "transcript") {
         if (!active.current) return;
-        setTranscript({ final: event.final, partial: event.partial, offset: event.offset ?? 0 });
+        const next = { final: event.final, partial: event.partial, offset: event.offset ?? 0 };
+        setTranscript((previous) => mergeTranscript(previous, next));
       } else if (event.type === "suggestions") {
         if (!active.current) return;
         setSuggestions(event.items);

@@ -373,13 +373,36 @@ body {
   pointer-events: none;
 }
 
+.live-transcript-slot {
+  --live-transcript-h: 4.25rem;
+  height: calc(var(--live-transcript-h) + 0.5rem);
+}
+
+.live-transcript-card {
+  background: color-mix(in srgb, var(--surface-secondary) 50%, var(--surface));
+  box-shadow: 0 10px 24px -8px transparent, 0 0 0 1px transparent;
+  transition: box-shadow 0.3s ease-out;
+}
+
+.live-transcript-card:hover {
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.5), 0 0 0 1px var(--border);
+  transition-delay: 0.12s;
+}
+
 .live-transcript {
+  height: var(--live-transcript-h);
   mask-image: linear-gradient(to bottom, transparent 0, #000 1.1rem);
+  scrollbar-width: none;
+  transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.live-transcript-card:hover .live-transcript {
+  height: calc(var(--live-transcript-h) + 2.5rem);
+  transition-delay: 0.12s;
 }
 
 .live-word {
-  display: inline-block;
-  animation: live-word-in 0.34s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation: live-word-in 0.22s ease-out backwards;
   transition: color 0.4s;
 }
 
@@ -390,8 +413,6 @@ body {
 @keyframes live-word-in {
   from {
     opacity: 0;
-    transform: translateY(0.45em);
-    filter: blur(3px);
   }
 }
 
@@ -451,6 +472,11 @@ body {
   .live-word,
   .live-card-in {
     animation: none;
+  }
+
+  .live-transcript,
+  .live-transcript-card {
+    transition: none;
   }
 
   .live-pulse {

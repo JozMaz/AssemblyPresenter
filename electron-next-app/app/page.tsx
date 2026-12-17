@@ -129,7 +129,8 @@ import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useLiveListening } from "./hooks/useLiveListening";
 import LivePanel from "./components/LivePanel";
 import { type LiveSuggestion, liveTone, type SuggestionMark } from "./lib/live";
-import { liveBlinks } from "./lib/liveBlink";
+import { liveBlinks, shownBlinks, trackBlinks } from "./lib/liveBlink";
+import { useInternet } from "./hooks/useInternet";
 import type { LibrarySource } from "./lib/remoteLibrary";
 import { useHdmiSync } from "./hooks/useHdmiSync";
 import { closeProjector, useProjectors } from "./hooks/useProjectors";
@@ -657,20 +658,29 @@ function HomeContent({
     false,
     (raw) => raw === "true",
   );
-  const liveBibleKey = (selection.bibles.find(
-    (key) => key === "gdanska" || key === "warszawska",
-  ) ?? "gdanska") as BibleKey;
+  const liveBibleKey: BibleKey = bibles.gdanska || !bibles.warszawska ? "gdanska" : "warszawska";
   const live = useLiveListening(liveBibleKey);
+  const liveOffline = useInternet(
+    livePanelOpen,
+    live.state === "reconnecting" || live.state === "error",
+  );
   const prepareLive = live.prepare;
 
   useEffect(() => {
     if (livePanelOpen) prepareLive();
   }, [livePanelOpen, prepareLive]);
 
-  const blinks = useMemo(
+  const heardRows = useMemo(
     () => liveBlinks(selectedItems, live.suggestions),
     [selectedItems, live.suggestions],
   );
+  const [blinkSource, setBlinkSource] = useState(heardRows);
+  const [blinkRows, setBlinkRows] = useState(() => trackBlinks(new Map(), heardRows));
+  if (blinkSource !== heardRows) {
+    setBlinkSource(heardRows);
+    setBlinkRows(trackBlinks(blinkRows, heardRows));
+  }
+  const blinks = useMemo(() => shownBlinks(blinkRows), [blinkRows]);
 
   const liveBookName = useCallback(
     (book: number) => stripBookAlias(getBookName(book, liveBibleKey)),
@@ -702,7 +712,7 @@ function HomeContent({
       return;
     }
     const current = player.currentSong?.bibleMeta?.bibleKey as BibleKey | undefined;
-    const bibleKey = [current, liveBibleKey, ...(selection.bibles as BibleKey[])].find(
+    const bibleKey = [liveBibleKey, current, ...(selection.bibles as BibleKey[])].find(
       (key): key is BibleKey => !!key && !!bibles[key],
     );
     if (!bibleKey) return;
@@ -2406,6 +2416,7 @@ function HomeContent({
               <PanelBoundary name="live" resetKey={live.listening}>
                 <LivePanel
                   live={live}
+                  offline={liveOffline}
                   bookName={liveBookName}
                   onOpen={openLiveSuggestion}
                 />

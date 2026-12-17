@@ -130,6 +130,10 @@ export const pl: Dict = {
     micDenied: "System nie pozwala na mikrofon — zezwól w ustawieniach systemu albo wybierz nagranie",
     loadingSermons: "Wczytywanie kazań…",
     waiting: "Czekam, aż mówca zacznie…",
+    toLatest: "Wróć do najnowszych słów",
+    offlineTitle: "Brak internetu, podpowiedzi nie działają",
+    offlineHint:
+      "Połącz komputer z Wi-Fi lub z siecią. Ten komunikat zniknie sam, gdy internet wróci.",
     empty:
       "Tutaj pojawią się wersety i cytaty z kazań, o których mówi mówca. Kliknij, aby otworzyć w środkowym panelu.",
     via: {

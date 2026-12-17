@@ -10,6 +10,7 @@ import LiveTranscript from "./LiveTranscript";
 
 interface LivePanelProps {
   live: LiveListening;
+  offline: boolean;
   bookName: (book: number) => string;
   onOpen: (item: LiveSuggestion) => void;
 }
@@ -80,7 +81,7 @@ function ago(ms: number): string {
   return `${Math.round(seconds / 60)} min`;
 }
 
-export default function LivePanel({ live, bookName, onOpen }: LivePanelProps) {
+export default function LivePanel({ live, offline, bookName, onOpen }: LivePanelProps) {
   const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const [startText, setStartText] = useState(() => clock(live.fileStart));
@@ -224,9 +225,23 @@ export default function LivePanel({ live, bookName, onOpen }: LivePanelProps) {
           </button>
         </div>
       )}
+      {offline && (
+        <div
+          role="alert"
+          className="shrink-0 mx-2 mb-2 flex items-start gap-2 px-2.5 py-1.5 rounded-md border border-amber-500/60 bg-amber-500/10"
+        >
+          <Icon name="WifiOff" size={15} className="shrink-0 mt-px text-amber-500" />
+          <div className="min-w-0 text-xs leading-snug">
+            <p className="font-semibold text-text-primary">{t.live.offlineTitle}</p>
+            <p className="text-text-secondary">{t.live.offlineHint}</p>
+          </div>
+        </div>
+      )}
       {live.listening && (
-        <div className="shrink-0 mx-2 mb-2 px-2.5 py-1 rounded-md bg-surface-secondary/50">
-          <LiveTranscript transcript={live.transcript} placeholder={t.live.waiting} />
+        <div className="live-transcript-slot shrink-0 relative z-10 mx-2 mb-2">
+          <div className="live-transcript-card absolute inset-x-0 top-0 px-2.5 py-1 rounded-md">
+            <LiveTranscript transcript={live.transcript} placeholder={t.live.waiting} toLatest={t.live.toLatest} />
+          </div>
         </div>
       )}
       <div className="relative flex-1 min-h-0 overflow-y-auto px-2 pb-2 flex flex-col gap-1">

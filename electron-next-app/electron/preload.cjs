@@ -124,6 +124,7 @@ contextBridge.exposeInMainWorld("api", {
   liveAudio: (chunk) => ipcRenderer.send("live-audio", chunk),
   liveBible: (key) => ipcRenderer.send("live-bible", key),
   liveClear: () => ipcRenderer.send("live-clear"),
+  checkInternet: () => ipcRenderer.invoke("check-internet"),
   analyseDocument: (paragraphs) =>
     ipcRenderer.invoke("document-analyse", paragraphs),
   onLiveEvent: (cb) => {
