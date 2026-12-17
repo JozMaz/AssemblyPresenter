@@ -6,7 +6,7 @@ Cloudflare Worker + R2 backend hosting songs, Bibles and sermons for the ChoirPr
 
 - `GET /manifest.json` — returns the current version + hash of every file (Electron calls this on startup to detect updates)
 - `GET /data/{path}` — returns a single data JSON (Bible, sermon, songbook)
-- `PUT /data/songs/{path}` — saves a song (requires `Authorization: Bearer <token>`)
+- `PUT /data/songs/{path}` — saves a songbook (requires `Authorization: Bearer <token>`). With `If-Match: "<etag>"` or `If-None-Match: *` it answers `412` instead of overwriting a copy that changed in the meantime
 
 The R2 bucket `choirpresenter-data` serves as blob storage.
 

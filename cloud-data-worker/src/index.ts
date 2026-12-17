@@ -313,7 +313,11 @@ async function handlePutData(
   if (body.byteLength > MAX_PUT_BYTES) {
     return corsText("payload too large", 413);
   }
-  await env.DATA_BUCKET.put(path, body, { httpMetadata: { contentType } });
+  const stored = await env.DATA_BUCKET.put(path, body, {
+    httpMetadata: { contentType },
+    onlyIf: req.headers,
+  });
+  if (!stored) return corsText("changed since it was read", 412);
   await rebuildManifest(env);
   return corsJson({ ok: true, path, size: body.byteLength });
 }
