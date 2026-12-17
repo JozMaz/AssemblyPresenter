@@ -7,7 +7,7 @@ import {
   type OutputsConfig,
   type OutputType,
 } from "../lib/outputs";
-import type { DisplayInfo } from "../lib/types";
+import type { ProjectorControl } from "../hooks/useProjectors";
 import AppLogo from "./AppLogo";
 import Icon, { type IconName } from "./Icon";
 import MonitorPicker from "./MonitorPicker";
@@ -19,13 +19,7 @@ interface GuideDialogProps {
   onClose: () => void;
   outputs: OutputsConfig;
   onChangeOutputs: (outputs: OutputsConfig) => void;
-  displays: DisplayInfo[];
-  displaysRead: boolean;
-  selectedDisplayId: number | null;
-  onSelectDisplayId: (id: number | null) => void;
-  onRefreshDisplays: () => void;
-  hdmiActive: boolean;
-  onToggleHdmi: () => void;
+  projector: ProjectorControl;
 }
 
 const STEP_COUNT = 4;
@@ -35,13 +29,7 @@ export default function GuideDialog({
   onClose,
   outputs,
   onChangeOutputs,
-  displays,
-  displaysRead,
-  selectedDisplayId,
-  onSelectDisplayId,
-  onRefreshDisplays,
-  hdmiActive,
-  onToggleHdmi,
+  projector,
 }: GuideDialogProps) {
   const { t } = useI18n();
   const g = t.guide;
@@ -145,15 +133,7 @@ export default function GuideDialog({
                 <span className="text-xs font-semibold text-text-primary">
                   {outputName(outputs.out1, "out1")}
                 </span>
-                <MonitorPicker
-                  displays={displays}
-                  displaysRead={displaysRead}
-                  selectedDisplayId={selectedDisplayId}
-                  onSelectDisplayId={onSelectDisplayId}
-                  onRefreshDisplays={onRefreshDisplays}
-                  hdmiActive={hdmiActive}
-                  onToggleHdmi={onToggleHdmi}
-                />
+                <MonitorPicker projector={projector} />
               </div>
               <p className="text-[11px] text-text-muted leading-snug mt-3">
                 {g.screenWindowsHint}

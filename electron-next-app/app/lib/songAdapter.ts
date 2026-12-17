@@ -102,6 +102,7 @@ export function getSongSections(
     previewSecondary: s.secondary?.[0] ?? "",
     fullText: s.primary.join("\n"),
     html: s.html,
+    paragraphStarts: s.paragraphStarts,
   }));
 }
 

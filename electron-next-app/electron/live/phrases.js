@@ -13,13 +13,16 @@ function hashPair(a, b) {
   return h >>> 0;
 }
 
+const PUNCTUATION = new Set([":", ",", "-", "–"]);
+
+export function isPhraseWord(word) {
+  if (PUNCTUATION.has(word)) return false;
+  return word.length > 1 || /[a-z0-9]/.test(word);
+}
+
 export function phraseWords(text) {
   const out = [];
-  for (const word of tokenize(text)) {
-    if (word.length === 1 && !/[a-z0-9]/.test(word)) continue;
-    if (word === ":" || word === "," || word === "-" || word === "–") continue;
-    out.push(stem(word));
-  }
+  for (const word of tokenize(text)) if (isPhraseWord(word)) out.push(stem(word));
   return out;
 }
 

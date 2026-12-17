@@ -18,6 +18,27 @@ const MIME = {
 
 export const CORS = { "Access-Control-Allow-Origin": "*" };
 
+export function decodePath(pathname) {
+  try {
+    const decoded = decodeURIComponent(pathname);
+    return decoded.includes("\0") ? null : decoded;
+  } catch {
+    return null;
+  }
+}
+
+export function guarded(handler) {
+  return (req, res) => {
+    try {
+      handler(req, res);
+    } catch (err) {
+      console.error("[http] request failed:", err?.message ?? err);
+      if (!res.headersSent) res.writeHead(400, CORS);
+      res.end();
+    }
+  };
+}
+
 export function parseRange(header, size) {
   if (!header) return null;
   const match = /^bytes=(\d*)-(\d*)$/.exec(String(header).trim());
@@ -79,6 +100,10 @@ export function serveImmutable(req, res, full, contentType) {
 }
 
 export function serveFile(res, root, relPath) {
+  if (typeof relPath !== "string" || relPath.includes("\0")) {
+    res.writeHead(400, CORS).end();
+    return;
+  }
   const base = path.normalize(root);
   const full = path.normalize(path.join(base, relPath));
   if (full !== base && !full.startsWith(base + path.sep)) {

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { OrgRecord, SongBookKey, Songbook } from "../lib/types";
 import { SONGBOOK_NAMES } from "../lib/songAdapter";
+import { readSongs } from "../lib/songRead";
 import { ALL_SONGBOOK_KEYS, type Catalog } from "../lib/access";
 import { useI18n } from "../lib/i18n/context";
 import Checkbox from "./Checkbox";
@@ -154,18 +155,29 @@ export default function AdminPanel() {
       setImportMsg(t.admin.noSongsArray(picked.name));
       return;
     }
+    const { songs, unreadable } = readSongs(parsed.songs);
+    if (unreadable.length > 0) {
+      setImportMsg(
+        t.admin.damagedSongs(
+          picked.name,
+          unreadable.length,
+          unreadable.slice(0, 5).join(", "),
+        ),
+      );
+      return;
+    }
 
     setBusy(true);
     const result = await window.api?.writeSongBook(target, {
       name: parsed.name || SONGBOOK_NAMES[target],
-      songs: parsed.songs,
+      songs,
     });
     setBusy(false);
     setImportMsg(
       result?.cloudOk
-        ? t.admin.imported(parsed.songs.length, SONGBOOK_NAMES[target])
+        ? t.admin.imported(songs.length, SONGBOOK_NAMES[target])
         : result?.localOk
-          ? t.admin.importedLocalOnly(parsed.songs.length)
+          ? t.admin.importedLocalOnly(songs.length)
           : t.admin.importFailed,
     );
   };

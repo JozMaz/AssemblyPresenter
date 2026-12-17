@@ -1,3 +1,4 @@
+import { analyseDocument } from "./document.js";
 import { Library } from "./library.js";
 import { LiveSession } from "./session.js";
 
@@ -39,12 +40,39 @@ function requestConfirm(payload) {
 
 async function load(sources) {
   const started = Date.now();
-  const verses = await library.loadBibles(sources.bibles);
-  send({ type: "loaded", part: "bibles", count: verses, ms: Date.now() - started });
-  const chunks = await library.loadSermons(sources.messagesDir, (share) =>
-    send({ type: "loading", part: "sermons", share }),
-  );
-  send({ type: "loaded", part: "sermons", count: chunks, ms: Date.now() - started });
+  if (library.bibles.size === 0) {
+    const verses = await library.loadBibles(sources.bibles ?? {});
+    send({ type: "loaded", part: "bibles", count: verses, ms: Date.now() - started });
+  }
+  if (library.sermons.size === 0) {
+    const chunks = await library.loadSermons(sources.messagesDir, (share) =>
+      send({ type: "loading", part: "sermons", share }),
+    );
+    send({ type: "loaded", part: "sermons", count: chunks, ms: Date.now() - started });
+  }
+}
+
+const libraryEmpty = () => library.bibles.size === 0 && library.sermons.size === 0;
+const libraryPartial = () => library.bibles.size === 0 || library.sermons.size === 0;
+
+const startLoading = (sources) => load(sources).catch((err) => log(`load failed: ${err.message}`));
+
+async function analyse(id, paragraphs, sources) {
+  let outcome;
+  try {
+    await loading;
+    if (libraryPartial() && sources) {
+      loading = startLoading(sources);
+      await loading;
+    }
+    outcome = libraryEmpty()
+      ? { ok: false, reason: "noLibrary" }
+      : { ok: true, analysis: await analyseDocument(library, paragraphs) };
+  } catch (err) {
+    log(`document analysis failed: ${err.stack || err.message}`);
+    outcome = { ok: false, reason: "failed" };
+  }
+  send({ type: "analysed", id, outcome });
 }
 
 port.on("message", (event) => {
@@ -52,7 +80,7 @@ port.on("message", (event) => {
   if (!message || typeof message !== "object") return;
   switch (message.type) {
     case "init":
-      loading ??= load(message.sources).catch((err) => log(`load failed: ${err.message}`));
+      loading ??= startLoading(message.sources);
       break;
     case "start":
       session?.stop();
@@ -66,6 +94,9 @@ port.on("message", (event) => {
         log,
       });
       session.start();
+      break;
+    case "analyse":
+      void analyse(message.id, Array.isArray(message.paragraphs) ? message.paragraphs : [], message.sources);
       break;
     case "audio":
       if (session && message.chunk) session.push(message.chunk);

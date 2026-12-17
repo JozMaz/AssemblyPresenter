@@ -7,6 +7,7 @@ import {
   type BootstrapProgress,
 } from "../lib/cloudData";
 import { getThemePref, setThemePref, type ThemePref } from "../lib/theme";
+import { describeSyncIssues } from "./DataSyncNotice";
 import type { SequenceMarks } from "../lib/hdmiHtml";
 import { LS_KEYS } from "../lib/constants";
 import { usePersistedState } from "../hooks/usePersistedState";
@@ -1055,9 +1056,21 @@ export default function SettingsModal({
     setSyncBusy(true);
     setSyncProgress({ phase: "init", ratio: 0 });
     try {
-      await applyUpdate((p) => setSyncProgress(p), { forceAll, selection });
+      const result = await applyUpdate((p) => setSyncProgress(p), {
+        forceAll,
+        selection,
+      });
       const local = getLastManifest();
       setLocalVersion(local?.version ?? null);
+      const issues = describeSyncIssues(result, t);
+      if (issues.length > 0) {
+        setSyncProgress({
+          phase: "error",
+          ratio: 0,
+          message: [...issues, t.dataSync.retryLater].join(" "),
+        });
+        return;
+      }
       setSyncProgress({
         phase: "done",
         ratio: 1,
@@ -1488,7 +1501,7 @@ export default function SettingsModal({
                       <div>
                         {t.settings.localVersion}{" "}
                         <span className="font-mono text-text-primary">
-                          {localVersion ?? "—"}
+                          {localVersion || "—"}
                         </span>
                       </div>
                       <div>
@@ -1563,8 +1576,12 @@ export default function SettingsModal({
                           </div>
                         )}
                         {syncProgress.phase === "error" && (
-                          <div className="text-[11px] text-danger flex items-center gap-1">
-                            <Icon name="TriangleAlert" size={12} />
+                          <div className="text-[11px] text-danger flex items-start gap-1">
+                            <Icon
+                              name="TriangleAlert"
+                              size={12}
+                              className="shrink-0 mt-px"
+                            />
                             {syncProgress.message ?? t.settings.syncFailed}
                           </div>
                         )}

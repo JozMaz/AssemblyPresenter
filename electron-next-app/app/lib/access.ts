@@ -81,6 +81,42 @@ export function wantsFile(key: string, selection: ContentSelection): boolean {
   return true;
 }
 
+export interface DataLabels {
+  songbooks: Record<string, string>;
+  bibles: Record<string, string>;
+  sermons: string;
+}
+
+function labelFor(
+  key: string,
+  cacheKeys: Record<string, string>,
+  labels: Record<string, string>,
+): string | undefined {
+  const id = Object.keys(cacheKeys).find((k) => sameKey(key, cacheKeys[k]));
+  return id === undefined ? undefined : (labels[id] ?? id);
+}
+
+export function dataFileNames(
+  keys: readonly string[],
+  labels: DataLabels,
+): string[] {
+  const names = new Set<string>();
+  let sermons = 0;
+  for (const key of keys) {
+    if (key.startsWith("data/messages/")) {
+      sermons++;
+      continue;
+    }
+    names.add(
+      labelFor(key, SONGBOOK_CACHE_KEYS, labels.songbooks) ??
+        labelFor(key, BIBLE_CACHE_KEYS, labels.bibles) ??
+        key.slice(key.lastIndexOf("/") + 1),
+    );
+  }
+  if (sermons > 0) names.add(`${labels.sermons} (${sermons})`);
+  return [...names];
+}
+
 export function newlyOffered(
   catalog: Catalog,
   selection: ContentSelection,

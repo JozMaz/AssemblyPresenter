@@ -19,6 +19,7 @@ export const en = {
     bibles: "Bibles",
     bible: "Bible",
     messages: "Messages",
+    hide: "Hide",
     sermons: "Sermons",
     sermonsLower: "sermons",
     songbooks: "Songbooks",
@@ -57,6 +58,37 @@ export const en = {
     tokenExpired:
       "The token is no longer valid. Ask the administrator for a new one.",
     localDataMode: "Local data mode",
+  },
+
+  dataSync: {
+    stale: (names: string) =>
+      `Couldn't update ${names}. Using the copy saved on this computer.`,
+    missing: (names: string) =>
+      `Couldn't download ${names}. Not available for now.`,
+    retry: "The app will try again on the next start.",
+    retryLater: "Try again later.",
+  },
+
+  crash: {
+    appTitle: "Something went wrong",
+    appDetail:
+      "The projector keeps showing the last picture until you continue. Your songs, lists and settings are safe; just open the song again.",
+    appAction: "Continue",
+    panelTitle: "This part could not be shown",
+    panelDetail: "The rest of the app keeps working.",
+    panelAction: "Try again",
+  },
+
+  lostScreen: {
+    disconnected: (name: string) => `The screen “${name}” was disconnected.`,
+    comesBack:
+      "Connect it again and the picture returns on its own. To use another screen, click “Stop” and choose it from the list.",
+  },
+
+  damagedSongs: {
+    skipped: (names: string, more: number) =>
+      `Damaged songs were skipped: ${names}${more > 0 ? ` and ${more} more` : ""}.`,
+    kept: "All other songs work. The damaged ones were not deleted.",
   },
 
   offers: {
@@ -135,6 +167,13 @@ export const en = {
     saveFailed: "Save failed — nothing was changed.",
     saveRefused:
       "Save was refused — nothing was changed. Check the data and try again.",
+    changedElsewhere:
+      "This song was changed on another computer in the meantime.",
+    saveConflict:
+      "Nothing was overwritten. Save again to replace that version, or close the editor and open the song again to see it.",
+    deleteConflict:
+      "The song was not deleted. Delete it again if it should really go.",
+    notSaved: "Not saved",
     movedTo: (book: string) => `Moved to ${book}`,
     movedToCloudFailed: (book: string) =>
       `Moved to ${book} locally, but cloud sync failed.`,
@@ -202,6 +241,39 @@ export const en = {
     dropOutOfFolder: "Drop here to take it out of the folder",
     liveInFolder: "Something from this folder is on the output",
     activeInFolder: "Something from this folder is open",
+  },
+
+  documentImport: {
+    button: "Import",
+    buttonHint:
+      "Import a Word document (.docx): Bible passages, sermon quotes and songs from it go into a new folder",
+    dropHint: "Drop the Word document here to import it",
+    title: "Import from a document",
+    reading: "Reading the document…",
+    readingSlow:
+      "The first import loads the Bible and the sermons, it can take a few seconds",
+    folderName: "Folder name",
+    notesSkipped: (count: number) => `Notes skipped: ${count}`,
+    selectAll: "Select all",
+    nothingFound:
+      "Nothing from the Bible, the sermons or the songbooks was found in this document.",
+    statusOptional: "from the notes",
+    statusUnsure: "check the songbook",
+    statusJoined: "joined with the one above",
+    statusDuplicate: "repeated",
+    statusMissingQuote: "not found in the sermons",
+    statusMissingSong: "not in the songbooks",
+    statusMissingBible: "not found in the Bible",
+    add: (count: number) => `Add ${count} to Selected`,
+    errorNotDocx: "Only Word documents (.docx) can be imported.",
+    errorLegacy:
+      "This document is in the old Word format (.doc) or protected by a password. Open it in Word and save it as .docx without a password.",
+    errorUnreadable: "The document could not be read. It may be damaged.",
+    errorTooLarge: "The document is too large to import.",
+    errorNoLibrary:
+      "Bibles and sermons are not downloaded yet. Wait for the data to load and try again.",
+    errorDesktopOnly: "Importing documents works only in the desktop app.",
+    errorFailed: "The document could not be analysed.",
   },
 
   songRow: {
@@ -472,6 +544,9 @@ export const en = {
   monitorPicker: {
     stopToChange: "Stop the output to change monitor",
     choose: "Choose monitor",
+    waiting: "Disconnected",
+    waitingHint: (name: string) =>
+      `The screen “${name}” is disconnected. The picture returns on its own once it is connected again.`,
     noOtherMonitor: "No other monitor connected.",
     connectProjector: "Connect a projector or a second screen.",
     start: "Start",
@@ -825,6 +900,8 @@ export const en = {
     notValidJson: (file: string) => `${file} is not valid JSON.`,
     noSongsArray: (file: string) =>
       `${file} has no "songs" array — wrong file?`,
+    damagedSongs: (file: string, count: number, names: string) =>
+      `${file} was not imported, ${count} damaged: ${names}.`,
     imported: (count: number, book: string) =>
       `Imported ${count} songs into ${book} and uploaded.`,
     importedLocalOnly: (count: number) =>

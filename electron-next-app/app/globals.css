@@ -417,6 +417,22 @@ body {
   animation: live-pulse 1s ease-out 2;
 }
 
+.live-blink {
+  position: absolute;
+  border-radius: inherit;
+  border: 1px solid var(--pulse);
+  background: color-mix(in srgb, var(--pulse) 30%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  animation: live-blink 0.6s ease-in-out 3;
+}
+
+@keyframes live-blink {
+  40% {
+    opacity: 1;
+  }
+}
+
 @keyframes live-pulse {
   0% {
     opacity: 0;

@@ -3,7 +3,7 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LiveListening } from "../hooks/useLiveListening";
 import { useI18n } from "../lib/i18n/context";
-import { type LiveSuggestion, type LiveTone, liveTone } from "../lib/live";
+import { type LiveSuggestion, type LiveTone, TONE_COLORS, liveTone } from "../lib/live";
 import Dropdown, { type DropdownOption } from "./Dropdown";
 import Icon from "./Icon";
 import LiveTranscript from "./LiveTranscript";
@@ -17,20 +17,18 @@ interface LivePanelProps {
 const FRESH_MS = 4000;
 const MOVE_EASE = "transform 0.32s cubic-bezier(0.2, 0.8, 0.2, 1)";
 
-const TONES: Record<LiveTone, { card: string; fresh: string; stripe: string; accent: string; pulse: string }> = {
+const TONES: Record<LiveTone, { card: string; fresh: string; stripe: string; accent: string }> = {
   match: {
     card: "border-tone-match/25 bg-tone-match/[0.04] hover:bg-tone-match/10",
     fresh: "border-tone-match/70 bg-tone-match/10",
     stripe: "bg-tone-match",
     accent: "text-tone-match",
-    pulse: "var(--tone-match)",
   },
   ai: {
     card: "border-tone-ai/30 bg-tone-ai/[0.05] hover:bg-tone-ai/10",
     fresh: "border-tone-ai bg-tone-ai/15",
     stripe: "bg-tone-ai",
     accent: "text-tone-ai",
-    pulse: "var(--tone-ai)",
   },
 };
 
@@ -238,7 +236,8 @@ export default function LivePanel({ live, bookName, onOpen }: LivePanelProps) {
           live.suggestions.map((item) => {
             const fresh = now - item.first < FRESH_MS;
             const ai = item.via === "meaning";
-            const tone = TONES[liveTone(item.via)];
+            const toneName = liveTone(item.via);
+            const tone = TONES[toneName];
             const since = ago(now - item.hit);
             return (
               <button
@@ -259,7 +258,7 @@ export default function LivePanel({ live, bookName, onOpen }: LivePanelProps) {
                     key={item.hit}
                     aria-hidden
                     className="live-pulse"
-                    style={{ "--pulse": tone.pulse } as CSSProperties}
+                    style={{ "--pulse": TONE_COLORS[toneName] } as CSSProperties}
                   />
                 )}
                 <div className="flex items-center gap-1.5 min-w-0">

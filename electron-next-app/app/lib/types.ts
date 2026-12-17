@@ -7,6 +7,7 @@ import type {
   VideoImportStart,
 } from "./graphics";
 import type { LiveEvent, LiveStartSettings } from "./live";
+import type { AnalysisOutcome, DocParagraph } from "./documentImport";
 import type { VideoTransport } from "./videoTransport";
 import type {
   RemoteAnswer,
@@ -21,6 +22,18 @@ export interface DisplayInfo {
   bounds: { x: number; y: number; width: number; height: number };
   primary: boolean;
   isCurrent: boolean;
+}
+
+export interface ProjectorStatus {
+  state: "off" | "on" | "waiting";
+  displayId: number | null;
+  name: string;
+  lostAt: number;
+}
+
+export interface Screens {
+  displays: DisplayInfo[];
+  projectors: Record<"out1" | "out2", ProjectorStatus>;
 }
 
 export interface MessageTitleTranslator {
@@ -150,7 +163,8 @@ declare global {
         items: { id: string; label: string; enabled?: boolean }[],
       ) => Promise<string | null>;
       writeClipboard: (text: string) => Promise<void>;
-      getDisplays: () => Promise<DisplayInfo[]>;
+      getScreens: () => Promise<Screens>;
+      onScreens: (cb: (screens: Screens) => void) => () => void;
       openHdmi: (displayId: number) => Promise<void>;
       updateHdmi: (html: string) => void;
       closeHdmi: () => void;
@@ -180,6 +194,7 @@ declare global {
       liveAudio: (chunk: ArrayBuffer) => void;
       liveBible: (key: string) => void;
       liveClear: () => void;
+      analyseDocument: (paragraphs: DocParagraph[]) => Promise<AnalysisOutcome>;
       onLiveEvent: (cb: (event: LiveEvent) => void) => () => void;
       onRemoteAsk: (cb: (ask: RemoteAsk) => void) => () => void;
       remoteAnswer: (id: number, payload: RemoteAnswer | null) => void;
@@ -213,6 +228,11 @@ declare global {
       writeSongBook: (
         book: SongBookKey,
         data: Songbook,
+      ) => Promise<WriteResult>;
+      changeSong: (
+        book: SongBookKey,
+        name: string,
+        change: SongChange,
       ) => Promise<WriteResult>;
       graphicsLoad: () => Promise<{
         ok: boolean;
@@ -288,6 +308,14 @@ export interface WriteResult {
   localOk: boolean;
   cloudOk: boolean | null;
   refused?: boolean;
+  conflict?: boolean;
+  book?: Songbook;
+}
+
+export interface SongChange {
+  id: string;
+  song: SongEntry | null;
+  expected: SongEntry | null;
 }
 
 export type SectionType = "verse" | "chorus" | "bridge" | "ending";
@@ -299,6 +327,7 @@ export interface SectionEntry {
   lines: string[];
   slides: string[][];
   html?: string;
+  paragraphStarts?: number[];
   slidesLocked?: true;
   isTranslation?: boolean;
 }
@@ -371,6 +400,7 @@ export interface Slide extends SlideText {
 export interface Section extends SlideText {
   type: SectionType;
   number: number;
+  paragraphStarts?: number[];
   slideStart: number;
   slideCount: number;
   secondaryIsTranslation?: boolean;
@@ -427,4 +457,5 @@ export interface SectionListItem {
   previewSecondary: string;
   fullText: string;
   html?: string;
+  paragraphStarts?: number[];
 }

@@ -39,24 +39,28 @@ function repeats(previous, next) {
   return next.at - previous.audioEnd >= REPEAT_GAP_MS;
 }
 
-function acceptBibleQuote(best, second) {
+function acceptBibleQuote(best, second, cued) {
   if (!best) return false;
-  const strong =
-    (best.pairs >= 4 && best.run >= 3 && best.weight >= 28) ||
-    (best.pairs >= 3 && best.run >= 3 && best.weight >= 24 && best.coverage >= 0.2) ||
-    (best.pairs >= 3 && best.coverage >= 0.6);
+  const strong = cued
+    ? (best.pairs >= 3 && best.run >= 3 && best.weight >= 28) || (best.pairs >= 3 && best.coverage >= 0.5)
+    : (best.pairs >= 5 && best.run >= 4 && best.weight >= 36) ||
+      (best.run >= 4 && best.coverage >= 0.4) ||
+      (best.pairs >= 3 && best.coverage >= 0.7);
   if (!strong) return false;
   if (!second) return true;
   return best.weight >= second.weight * 1.3 || best.run > second.run + 1 || best.boosted;
 }
 
-function strongQuote(best) {
-  return best.boosted || best.weight >= 55 || best.run >= 6;
+function strongQuote(best, cued) {
+  return best.boosted || best.weight >= 55 || best.run >= 6 || (cued && best.run >= 4 && best.weight >= 30);
 }
 
-function acceptSermonQuote(best, second) {
+function acceptSermonQuote(best, second, cued) {
   if (!best) return false;
-  if (best.pairs < 5 || best.run < 4 || best.weight < 40) return false;
+  const strong = cued
+    ? best.pairs >= 4 && best.run >= 4 && best.weight >= 30
+    : best.pairs >= 7 && best.run >= 6 && best.weight >= 50;
+  if (!strong) return false;
   if (!second || second.date === best.date) return true;
   return best.weight >= second.weight * 1.25 || best.run > second.run + 1;
 }
@@ -151,20 +155,21 @@ export class Suggester {
     this.context = { book, chapter, at: startMs ?? 0 };
   }
 
-  update(words) {
-    this.matchReferences(words.slice(-REF_WINDOW));
-    this.matchQuotes(words.slice(-PHRASE_WINDOW));
+  update(words, cue = null) {
+    this.matchReferences(words.slice(-REF_WINDOW), words.length > REF_WINDOW);
+    this.matchQuotes(words.slice(-PHRASE_WINDOW), cue);
     const changed = this.dirty;
     this.dirty = false;
     return changed;
   }
 
-  matchReferences(recent) {
+  matchReferences(recent, truncated) {
     const plain = recent.map((w) => w.word);
     const { refs } = findReferences(plain);
     const covered = [];
     for (const ref of refs) {
       covered.push([ref.from, ref.to]);
+      if (truncated && ref.from === 0) continue;
       this.offerReference(
         ref.book,
         ref.chapter - 1,
@@ -196,13 +201,34 @@ export class Suggester {
     }
   }
 
-  matchQuotes(recent) {
+  matchQuotes(recent, cue) {
     const usable = recent.filter((w) => isWord(w.word));
     if (usable.length < 4) return;
     const stems = usable.map((w) => stem(w.word));
     this.matchTitle(stems, usable[usable.length - 1]?.end ?? null);
-    const bibleRun = this.matchBibleQuote(stems, usable);
-    this.matchSermonQuote(stems, usable, bibleRun);
+    const focused = cue?.strong ? cue.after.slice(-PHRASE_WINDOW).filter((w) => isWord(w.word)) : null;
+    const words = focused && focused.length >= 3 ? focused : usable;
+    const wordStems = words === usable ? stems : words.map((w) => stem(w.word));
+    const bibleCued = words === focused && cue.bible;
+    const sermonCued = words === focused && cue.sermon;
+    const bibleRun = this.matchBibleQuote(wordStems, words, bibleCued);
+    this.matchSermonQuote(wordStems, words, sermonCued ? 0 : bibleRun, sermonCued);
+  }
+
+  quotedSince(ms) {
+    if (ms == null) return false;
+    for (const item of this.items.values()) {
+      if (item.via !== "meaning" && item.at != null && item.at >= ms) return true;
+    }
+    return false;
+  }
+
+  lastOfferEnd() {
+    let last = null;
+    for (const item of this.items.values()) {
+      if (item.audioEnd != null && (last === null || item.audioEnd > last)) last = item.audioEnd;
+    }
+    return last;
   }
 
   matchTitle(stems, audioEnd) {
@@ -215,7 +241,7 @@ export class Suggester {
     this.sermonContext = { date: best.key, title: sermon?.title ?? best.key, at: audioEnd ?? 0 };
   }
 
-  matchBibleQuote(stems, usable) {
+  matchBibleQuote(stems, usable, cued) {
     const index = this.library.bibleIndex;
     if (!index) return 0;
     const context = this.context;
@@ -237,7 +263,7 @@ export class Suggester {
     }
     const ranked = [...grouped.values()].sort((a, b) => b.run - a.run || b.weight - a.weight);
     const [best, second] = ranked;
-    if (!acceptBibleQuote(best, second)) return 0;
+    if (!acceptBibleQuote(best, second, cued)) return 0;
     const verses = this.library.chapterVerses(best.book, best.chapter, this.preferredBible);
     const verse = verses?.[best.verseIdx];
     const verseNumber = verse?.ID ?? best.verseIdx + 1;
@@ -258,7 +284,7 @@ export class Suggester {
       audioEnd,
       score: Math.round(best.weight),
     };
-    if (strongQuote(best) || this.items.has(id)) this.offerQuote(id, quote);
+    if (strongQuote(best, cued) || this.items.has(id)) this.offerQuote(id, quote);
     else if (!this.checks.has(id) && Date.now() - (this.checked.get(id) ?? 0) > RECHECK_MS) {
       this.checks.set(id, { id, quote, created: Date.now() });
     }
@@ -292,7 +318,7 @@ export class Suggester {
     for (const check of checks) this.offerQuote(check.id, check.quote);
   }
 
-  matchSermonQuote(stems, usable, bibleRun) {
+  matchSermonQuote(stems, usable, bibleRun, cued) {
     const index = this.library.sermonIndex;
     if (!index) return;
     const sermon = this.activeSermon(usable[usable.length - 1]?.end ?? null);
@@ -305,7 +331,7 @@ export class Suggester {
     hits.sort((a, b) => b.run - a.run || b.weight - a.weight || a.chunkIdx - b.chunkIdx);
     const best = hits[0];
     const second = hits.find((hit) => hit.date !== best?.date);
-    if (!acceptSermonQuote(best, second)) return;
+    if (!acceptSermonQuote(best, second, cued)) return;
     if (bibleRun > 0 && best.run <= bibleRun + 2) return;
     const chunk = this.library.sermonChunk(best.date, best.chunkIdx);
     if (!chunk) return;

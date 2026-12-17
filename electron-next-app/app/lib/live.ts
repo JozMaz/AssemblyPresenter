@@ -60,6 +60,11 @@ export function liveTone(via: LiveSuggestion["via"]): LiveTone {
   return via === "meaning" ? "ai" : "match";
 }
 
+export const TONE_COLORS: Record<LiveTone, string> = {
+  match: "var(--tone-match)",
+  ai: "var(--tone-ai)",
+};
+
 export interface SuggestionMark {
   index: number;
   tone: LiveTone;

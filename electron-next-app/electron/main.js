@@ -12,6 +12,8 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { writeAtomic } from "./atomicFile.js";
+import { createDataLedger } from "./dataLedger.js";
 import { attachEditMenu, popupMenu } from "./editMenu.js";
 import {
   handleGraphicsProtocol,
@@ -20,7 +22,10 @@ import {
 } from "./graphics.js";
 import * as netOutput from "./netOutput.js";
 import { parseBible } from "./bibleFormat.js";
+import { createProjectors, displayName } from "./projectors.js";
 import * as remoteServer from "./remoteServer.js";
+import { changeSong, readChange, replaceSongs } from "./songMerge.js";
+import { createSongbookStore } from "./songbookStore.js";
 import { initUpdater } from "./updater.js";
 import { initLive, shutdownLive } from "./liveMain.js";
 
@@ -116,8 +121,6 @@ const LOCAL_DATA_MODE =
         fs.existsSync(path.join(API_BASE, "SongBooks", "new-song.json"));
 
 let mainWindow = null;
-let hdmiWindow = null;
-let hdmiWindow2 = null;
 
 const hdmiState = {
   1: { html: null, blackout: true, media: null, config: {} },
@@ -164,7 +167,6 @@ process.on("unhandledRejection", (reason) => {
 });
 
 const FETCH_TIMEOUT_MS = 20000;
-const PUT_TIMEOUT_MS = 30000;
 
 app.commandLine.appendSwitch(
   "disable-features",
@@ -284,30 +286,48 @@ function createHdmiWindow(targetBounds) {
   return win;
 }
 
-ipcMain.handle("get-displays", () => {
-  const displays = screen.getAllDisplays();
-  let currentId = null;
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    currentId = screen.getDisplayMatching(mainWindow.getBounds()).id;
-  }
-  return displays.map((d) => ({
-    id: d.id,
-    label: d.label || `Display ${d.id}`,
-    bounds: d.bounds,
-    primary: d.bounds.x === 0 && d.bounds.y === 0,
-    isCurrent: d.id === currentId,
-  }));
+const OUTPUT_VARIANTS = [1, 2];
+
+const projectors = createProjectors({
+  listDisplays: () => screen.getAllDisplays(),
+  operatorDisplayId,
+  openWindow: openHdmiWindow,
+  onChange: () => sendToMain("screens", screensSnapshot()),
 });
 
-function getHdmiWindow(variant) {
-  const win = variant === 2 ? hdmiWindow2 : hdmiWindow;
-  return win && !win.isDestroyed() ? win : null;
+const getHdmiWindow = projectors.windowOf;
+
+function sendToMain(channel, payload) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send(channel, payload);
 }
 
-function setHdmiWindow(variant, win) {
-  if (variant === 2) hdmiWindow2 = win;
-  else hdmiWindow = win;
+function operatorDisplayId() {
+  if (!mainWindow || mainWindow.isDestroyed()) return null;
+  return screen.getDisplayMatching(mainWindow.getBounds()).id;
 }
+
+function screensSnapshot() {
+  const currentId = operatorDisplayId();
+  return {
+    displays: screen.getAllDisplays().map((d) => ({
+      id: d.id,
+      label: displayName(d),
+      bounds: d.bounds,
+      primary: d.bounds.x === 0 && d.bounds.y === 0,
+      isCurrent: d.id === currentId,
+    })),
+    projectors: { out1: projectors.status(1), out2: projectors.status(2) },
+  };
+}
+
+function watchDisplays() {
+  screen.on("display-added", projectors.displaysChanged);
+  screen.on("display-removed", projectors.displaysChanged);
+  screen.on("display-metrics-changed", projectors.displaysChanged);
+}
+
+ipcMain.handle("get-screens", () => screensSnapshot());
 
 function syncHdmiWindow(variant) {
   const win = getHdmiWindow(variant);
@@ -325,16 +345,8 @@ function syncHdmiWindow(variant) {
   win.webContents.send("hdmi-blackout", state.blackout);
 }
 
-function openHdmi(variant, displayId) {
-  const existing = getHdmiWindow(variant);
-  if (existing) existing.close();
-
-  const displays = screen.getAllDisplays();
-  const target = displays.find((d) => d.id === displayId);
-  if (!target) return;
-
-  const win = createHdmiWindow(target.bounds);
-  setHdmiWindow(variant, win);
+function openHdmiWindow(variant, bounds) {
+  const win = createHdmiWindow(bounds);
   win.loadFile(HDMI_VIEW());
 
   win.once("ready-to-show", () => {
@@ -354,12 +366,7 @@ function openHdmi(variant, displayId) {
     }
   });
   win.webContents.on("did-finish-load", () => syncHdmiWindow(variant));
-
-  win.on("closed", () => {
-    if ((variant === 2 ? hdmiWindow2 : hdmiWindow) === win) {
-      setHdmiWindow(variant, null);
-    }
-  });
+  return win;
 }
 
 function updateHdmi(variant, html) {
@@ -379,19 +386,14 @@ function mediaHdmi(variant, media) {
   getHdmiWindow(variant)?.webContents.send("hdmi-media", state.media);
 }
 
-function closeHdmi(variant) {
-  getHdmiWindow(variant)?.close();
-  setHdmiWindow(variant, null);
-}
-
-ipcMain.handle("open-hdmi", (_, displayId) => openHdmi(1, displayId));
+ipcMain.handle("open-hdmi", (_, displayId) => projectors.open(1, displayId));
 ipcMain.on("update-hdmi", (_, html) => updateHdmi(1, html));
-ipcMain.on("close-hdmi", () => closeHdmi(1));
+ipcMain.on("close-hdmi", () => projectors.close(1));
 ipcMain.on("hdmi-blackout", (_, active) => blackoutHdmi(1, active));
 
-ipcMain.handle("open-hdmi2", (_, displayId) => openHdmi(2, displayId));
+ipcMain.handle("open-hdmi2", (_, displayId) => projectors.open(2, displayId));
 ipcMain.on("update-hdmi2", (_, html) => updateHdmi(2, html));
-ipcMain.on("close-hdmi2", () => closeHdmi(2));
+ipcMain.on("close-hdmi2", () => projectors.close(2));
 ipcMain.on("hdmi2-blackout", (_, active) => blackoutHdmi(2, active));
 ipcMain.on("hdmi-media", (_, variant, media) =>
   mediaHdmi(variant === 2 ? 2 : 1, media),
@@ -458,7 +460,7 @@ ipcMain.on("hdmi-set-config", (_, variant, config) => {
 ipcMain.on("output-style", (_, style) => {
   if (!style || typeof style !== "object") return;
   Object.assign(outputStyle, style);
-  for (const variant of [1, 2]) {
+  for (const variant of OUTPUT_VARIANTS) {
     getHdmiWindow(variant)?.webContents.send("hdmi-config", style);
   }
   netOutput.pushConfigAll(style);
@@ -620,116 +622,42 @@ ipcMain.handle("list-message-keys", async () => {
   return result.sort();
 });
 
-async function noteUploadedFile(cacheKey, body) {
-  try {
-    const manifestPath = dataCachePath("manifest.json");
-    if (!fs.existsSync(manifestPath)) return;
-    const manifest = JSON.parse(
-      await fs.promises.readFile(manifestPath, "utf8"),
-    );
-    if (!manifest?.files) return;
-    manifest.files[cacheKey] = {
-      hash: crypto.createHash("md5").update(body).digest("hex"),
-      size: Buffer.byteLength(body),
-    };
-    await fs.promises.writeFile(
-      manifestPath,
-      JSON.stringify(manifest, null, 2),
-      "utf8",
-    );
-  } catch (err) {
-    console.error("Could not record the uploaded file in the manifest:", err);
+const dataLedger = createDataLedger(() => dataCachePath("manifest.json"));
+
+function songbookPlace(book) {
+  const key = SONGBOOK_CACHE_KEYS[book];
+  if (!key) return null;
+  if (LOCAL_DATA_MODE) {
+    return { file: SONGBOOK_BUNDLE_PATHS[book], base: null, key: null };
   }
+  return {
+    file: dataCachePath(key),
+    base: dataCachePath(`base/${path.basename(key)}`),
+    key,
+  };
 }
 
+const songbookStore = createSongbookStore({
+  locate: songbookPlace,
+  cloudUrl: CLOUD_DATA_URL,
+  backupDir: path.join(app.getPath("userData"), "backups", "songs"),
+  readToken: readWriteTokenFromDisk,
+  ledger: dataLedger,
+});
+
+ipcMain.handle("change-song", async (_, book, name, value) => {
+  const change = readChange(value);
+  if (!change) return { localOk: false, cloudOk: null };
+  return songbookStore.change(book, String(name ?? ""), changeSong(change));
+});
+
 ipcMain.handle("write-songbook", async (_, book, data) => {
-  const cacheKey = SONGBOOK_CACHE_KEYS[book];
-  if (!cacheKey) return { localOk: false, cloudOk: null };
-
-  const body = JSON.stringify(data, null, 2);
-  const newCount = Array.isArray(data?.songs) ? data.songs.length : 0;
-
-  if (LOCAL_DATA_MODE) {
-    const target = SONGBOOK_BUNDLE_PATHS[book];
-    try {
-      if (fs.existsSync(target)) {
-        const existing = JSON.parse(await fs.promises.readFile(target, "utf8"));
-        const existingCount = Array.isArray(existing?.songs)
-          ? existing.songs.length
-          : 0;
-        if (existingCount >= 10 && newCount * 10 <= existingCount) {
-          console.error(
-            `[write-songbook] REFUSED (local mode): existing ${existingCount}, new ${newCount}`,
-          );
-          return { localOk: false, cloudOk: null, refused: true };
-        }
-      }
-      await fs.promises.writeFile(target, body + "\n", "utf8");
-      console.log(`[write-songbook] local mode → ${target}`);
-      return { localOk: true, cloudOk: null };
-    } catch (err) {
-      console.error("Local-mode write failed:", err);
-      return { localOk: false, cloudOk: null };
-    }
-  }
-
-  let localOk = false;
-  try {
-    const localPath = dataCachePath(cacheKey);
-    if (fs.existsSync(localPath)) {
-      try {
-        const existingRaw = await fs.promises.readFile(localPath, "utf8");
-        const existing = JSON.parse(existingRaw);
-        const existingCount = Array.isArray(existing?.songs)
-          ? existing.songs.length
-          : 0;
-        if (existingCount >= 10 && newCount * 10 <= existingCount) {
-          console.error(
-            `[write-songbook] REFUSED: existing has ${existingCount} songs, new has only ${newCount}. Likely a bug — keeping existing file untouched. Backup created.`,
-          );
-          const backupPath = path.join(
-            app.getPath("userData"),
-            `refused-${book}-${Date.now()}.json`,
-          );
-          await fs.promises.writeFile(backupPath, body, "utf8");
-          return { localOk: false, cloudOk: null, refused: true };
-        }
-      } catch {}
-    }
-    await fs.promises.mkdir(path.dirname(localPath), { recursive: true });
-    await fs.promises.writeFile(localPath, body, "utf8");
-    localOk = true;
-  } catch (err) {
-    console.error("Local write failed:", err);
-  }
-
-  let cloudOk = null;
-  const token = await readWriteTokenFromDisk();
-  if (token) {
-    try {
-      const safe = cacheKey.split("/").map(encodeURIComponent).join("/");
-      const res = await fetch(`${CLOUD_DATA_URL}/${safe}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body,
-        signal: AbortSignal.timeout(PUT_TIMEOUT_MS),
-      });
-      cloudOk = res.ok;
-      if (!res.ok) {
-        console.error(`Cloud PUT failed: ${res.status} ${await res.text()}`);
-      } else {
-        await noteUploadedFile(cacheKey, body);
-      }
-    } catch (err) {
-      console.error("Cloud PUT threw:", err);
-      cloudOk = false;
-    }
-  }
-
-  return { localOk, cloudOk };
+  if (!Array.isArray(data?.songs)) return { localOk: false, cloudOk: null };
+  return songbookStore.change(
+    book,
+    String(data.name ?? ""),
+    replaceSongs(data),
+  );
 });
 
 const CONFIG_PATH = () => path.join(app.getPath("userData"), "config.json");
@@ -744,11 +672,7 @@ async function readConfig() {
 }
 
 async function writeConfig(cfg) {
-  await fs.promises.writeFile(
-    CONFIG_PATH(),
-    JSON.stringify(cfg, null, 2),
-    "utf8",
-  );
+  await writeAtomic(CONFIG_PATH(), JSON.stringify(cfg, null, 2), "utf8");
 }
 
 function canEncrypt() {
@@ -961,9 +885,15 @@ ipcMain.handle("data-read-local", async (_, relPath) => {
 
 ipcMain.handle("data-write-local", async (_, relPath, contents) => {
   try {
+    const book = Object.keys(SONGBOOK_CACHE_KEYS).find(
+      (key) => SONGBOOK_CACHE_KEYS[key] === relPath,
+    );
+    if (book && !LOCAL_DATA_MODE) {
+      return await songbookStore.receive(songbookPlace(book), contents);
+    }
     const full = dataCachePath(relPath);
     await fs.promises.mkdir(path.dirname(full), { recursive: true });
-    await fs.promises.writeFile(full, contents, "utf8");
+    await writeAtomic(full, contents, "utf8");
     return true;
   } catch (err) {
     console.error("data-write-local failed:", err);
@@ -1117,7 +1047,7 @@ ipcMain.handle("data-clear-local", async () => {
 });
 
 function outputWindows() {
-  return [hdmiWindow, hdmiWindow2].filter((w) => w && !w.isDestroyed());
+  return OUTPUT_VARIANTS.map(getHdmiWindow).filter(Boolean);
 }
 
 function pinOutputs(pinned) {
@@ -1157,11 +1087,7 @@ function closeOutputWindows() {
     clearTimeout(unpinTimer);
     unpinTimer = null;
   }
-  for (const w of [hdmiWindow, hdmiWindow2]) {
-    if (w && !w.isDestroyed()) w.destroy();
-  }
-  hdmiWindow = null;
-  hdmiWindow2 = null;
+  projectors.closeAll();
   netOutput.stopAll();
   remoteServer.stop();
 }
@@ -1270,11 +1196,7 @@ async function migrateDataEpoch() {
   if (!wiped) return;
 
   try {
-    await fs.promises.writeFile(
-      CONFIG_PATH(),
-      JSON.stringify({ ...cfg, dataEpoch: DATA_EPOCH }, null, 2),
-      "utf8",
-    );
+    await writeConfig({ ...cfg, dataEpoch: DATA_EPOCH });
   } catch (err) {
     console.error("[data-epoch] config write failed:", err);
   }
@@ -1285,6 +1207,7 @@ app.whenReady().then(async () => {
   handleGraphicsProtocol();
   initGraphics(path.join(app.getPath("userData"), "graphics"));
   createWindow();
+  watchDisplays();
   initUpdater(() => mainWindow);
   initLive({
     getWindow: () => mainWindow,

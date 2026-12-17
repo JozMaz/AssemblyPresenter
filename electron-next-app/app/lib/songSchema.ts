@@ -7,6 +7,9 @@ const TOKEN_PREFIX: Record<SectionType, string> = {
   ending: "E",
 };
 
+export const isSectionType = (value: unknown): value is SectionType =>
+  typeof value === "string" && Object.hasOwn(TOKEN_PREFIX, value);
+
 export type SectionTypeLabels = Record<SectionType, string>;
 
 export function sequenceToken(type: SectionType, number: number): string {
@@ -79,6 +82,7 @@ export function buildSectionsAndSlides(
       primary: sec.lines,
       secondary: alt?.lines.length ? alt.lines : undefined,
       html: sec.html,
+      paragraphStarts: sec.paragraphStarts,
       slideStart: slides.length,
       slideCount: sec.slides.length,
       secondaryIsTranslation: alt

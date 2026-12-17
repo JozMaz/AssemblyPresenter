@@ -1,6 +1,6 @@
 {
   "name": "choirpresenter",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
@@ -18,7 +18,8 @@
     "dist": "npm run build && electron-builder --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "dist:all": "npm run build && electron-builder -mw --publish never"
+    "dist:all": "npm run build && electron-builder -mw --publish never",
+    "test": "node --import ./tests/register.mjs --test \"tests/*.test.mjs\""
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

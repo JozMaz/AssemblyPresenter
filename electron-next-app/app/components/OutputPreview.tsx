@@ -27,12 +27,12 @@ import {
 import type {
   BoxAlign,
   BoxMode,
-  DisplayInfo,
   NetStatus,
   OverlayConfig,
 } from "../lib/types";
 import { useI18n } from "../lib/i18n/context";
 import type { Dict } from "../lib/i18n";
+import type { ProjectorControl } from "../hooks/useProjectors";
 import Checkbox from "./Checkbox";
 import Icon from "./Icon";
 import MonitorPicker from "./MonitorPicker";
@@ -48,13 +48,7 @@ interface OutputPreviewProps {
   group: DisplayGroup;
   dividerWidth?: number;
   positionText?: string;
-  displays: DisplayInfo[];
-  displaysRead: boolean;
-  selectedDisplayId: number | null;
-  setSelectedDisplayId: (id: number | null) => void;
-  hdmiActive: boolean;
-  onToggleHdmi: () => void;
-  onRefreshDisplays: () => void;
+  projector: ProjectorControl;
   netStatus: NetStatus | null;
   netBusy: boolean;
   onToggleNet: () => void;
@@ -275,13 +269,7 @@ export default function OutputPreview({
   group,
   dividerWidth,
   positionText,
-  displays,
-  displaysRead,
-  selectedDisplayId,
-  setSelectedDisplayId,
-  hdmiActive,
-  onToggleHdmi,
-  onRefreshDisplays,
+  projector,
   netStatus,
   netBusy,
   onToggleNet,
@@ -629,15 +617,7 @@ export default function OutputPreview({
         </button>
 
         {def.type === "hdmi" ? (
-          <MonitorPicker
-            displays={displays}
-            displaysRead={displaysRead}
-            selectedDisplayId={selectedDisplayId}
-            onSelectDisplayId={setSelectedDisplayId}
-            onRefreshDisplays={onRefreshDisplays}
-            hdmiActive={hdmiActive}
-            onToggleHdmi={onToggleHdmi}
-          />
+          <MonitorPicker projector={projector} />
         ) : (
           <button
             onClick={onToggleNet}

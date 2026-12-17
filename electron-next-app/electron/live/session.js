@@ -1,3 +1,4 @@
+import { CueTracker } from "./cues.js";
 import { MeaningMatcher } from "./meaning.js";
 import { SonioxStream, sonioxConfig } from "./soniox.js";
 import { Suggester } from "./suggest.js";
@@ -14,6 +15,7 @@ export class LiveSession {
     this.log = log;
     this.transcript = new Transcript();
     this.suggester = new Suggester(library, { preferredBible });
+    this.cues = new CueTracker();
     this.pendingTranscript = false;
     this.pendingSuggestions = false;
     this.timer = null;
@@ -53,15 +55,17 @@ export class LiveSession {
   onTokens(tokens, baseMs) {
     this.transcript.apply(tokens, baseMs);
     const words = this.transcript.words(WORD_WINDOW * 2);
-    if (this.suggester.update(words)) this.pendingSuggestions = true;
+    const cue = this.cues.update(words);
+    if (this.suggester.update(words, cue)) this.pendingSuggestions = true;
     this.verifyQuotes(words);
     const lastEnd = words[words.length - 1]?.end ?? null;
-    this.meaning.consider(
-      words,
-      this.transcript.final.length,
-      this.suggester.activeSermon(lastEnd),
-      this.suggester.recentOffers(),
-    );
+    this.meaning.consider(words, this.transcript.final.length, {
+      sermon: this.suggester.activeSermon(lastEnd),
+      offered: this.suggester.recentOffers(),
+      cue,
+      quoted: cue ? this.suggester.quotedSince(cue.endMs) : false,
+      offeredUntil: this.suggester.lastOfferEnd(),
+    });
     this.pendingTranscript = true;
     this.schedule();
   }

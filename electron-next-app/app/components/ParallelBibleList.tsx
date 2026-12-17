@@ -7,6 +7,8 @@ import { revealInList } from "../lib/listReveal";
 import { useI18n } from "../lib/i18n/context";
 import Dropdown from "./Dropdown";
 import { MARK_CLASSES, type SuggestionMark } from "../lib/live";
+import { quoteRange, type QuoteMark } from "../lib/quoteMark";
+import QuotedText from "./QuotedText";
 
 export interface ParallelColumn {
   key: BibleKey;
@@ -19,6 +21,7 @@ interface ParallelBibleListProps {
   currentKey: BibleKey;
   activeSectionIndex: number;
   mark?: SuggestionMark | null;
+  quote?: QuoteMark | null;
   live: { key: BibleKey; sectionIndex: number } | null;
   onPick: (key: BibleKey, sectionIndex: number) => void;
   options: { value: BibleKey; label: string; disabled?: boolean }[];
@@ -30,6 +33,7 @@ export default function ParallelBibleList({
   currentKey,
   activeSectionIndex,
   mark = null,
+  quote = null,
   live,
   onPick,
   options,
@@ -128,8 +132,16 @@ export default function ParallelBibleList({
               const isPreselected =
                 isCurrent && index === activeSectionIndex && !isLive;
               const isActive = isCurrent && (isLive || isPreselected);
+              const text = section?.primary.join("\n") ?? "";
+              const quoted = isCurrent
+                ? quoteRange(quote, index ?? -1, text.length)
+                : null;
               const markTone =
-                isCurrent && mark && index === mark.index && !isLive ? mark.tone : null;
+                isCurrent && mark && index === mark.index && !isLive
+                  ? mark.tone
+                  : quoted && !isLive
+                    ? "match"
+                    : null;
               if (!section) {
                 return (
                   <span
@@ -168,7 +180,11 @@ export default function ParallelBibleList({
                             : "border-transparent text-text-secondary hover:bg-surface-hover"
                     }`}
                   >
-                    {section.primary.join("\n")}
+                    {quoted ? (
+                      <QuotedText text={text} range={quoted} live={isLive} />
+                    ) : (
+                      text
+                    )}
                   </button>
                 </div>
               );

@@ -53,10 +53,40 @@ microphone, an audio input, or a recording from a chosen time) and offers the
 Bible verses and sermon passages being read, quoted or retold. Speech goes to
 Soniox for transcription and scrolls in sentence by sentence. References and
 exact quotes are matched locally and shown in teal; retellings are checked by
-Claude and shown in fuchsia. When the speaker comes back to a passage, its card
+Claude and shown in fuchsia. The panel prefers offering nothing to offering
+noise: it reacts at once to phrases that introduce a quote ("brat Branham
+mówi", "w kazaniu …", "jest napisane", "Słowo mówi", "Jezus powiedział") and
+matches only what follows them, while ordinary talk needs a long exact match,
+or a story with distinctive words, before anything is offered or Claude is
+asked. When the speaker comes back to a passage, its card
 moves to the top and pulses instead of appearing twice. A suggestion only opens
 in the middle panel with its part marked in the same colour; the operator still
-sends it live.
+sends it live. If the heard verse or sermon paragraph is already in the
+Selected list (the verse itself, a range or chapter around it, the paragraph or
+the whole sermon), that row blinks three times in the suggestion's colour, every
+time it is heard again; in a closed folder, the folder's tab blinks instead.
+
+**Import from a Word document.** The Import button on the selected list, or a
+.docx dropped onto it, reads a service plan and finds the Bible passages,
+sermon quotes and songs in it. The passages are matched by text, so the verse
+range comes from the verses actually printed; quotes are matched against the
+sermon library and grouped when a quote spans several paragraphs. The
+preacher's own notes are skipped; Bible references inside them are offered
+unticked. A review dialog lists everything in document order, flags what was
+not found (such as quotes from books outside the sermon library) and adds the
+ticked items to a new folder. A bare song number that several songbooks share
+is left unticked with a note to check the songbook, unless the line names the
+songbook too; two quotes that land on the same slide are joined into one entry. The folder name is filled in from the document's
+title and date and can be changed straight away. Each imported quote and
+passage remembers exactly which words the document used: opening it from the
+folder marks that stretch in teal in the middle panel, from the first word to
+the last, even when it starts mid-paragraph or runs across several slides. The
+start and end words are stored with the entry and checked when it is opened; if
+the sermon text has changed since, the stretch is found again nearby, and if it
+cannot be found nothing is marked rather than the wrong words. Analysis runs in
+the live-suggestions process; the first import loads the Bible and the sermons
+and takes a few seconds. Old .doc files and password-protected documents have
+to be saved as a plain .docx first.
 
 **Phone remote.** Settings switches on a small web remote the operator opens on
 a phone on the same network — it browses, searches and advances the same
@@ -80,6 +110,15 @@ npm run electron:dev   # Next dev server (port 3002) + Electron
 `npm run dev` alone serves the UI in a browser, but the outputs, the remote and
 all disk access live in the Electron main process, so most things need the full
 command.
+
+```bash
+npm test               # unit tests in tests/ (Node's built-in runner, Node 22.15+)
+```
+
+The tests cover the Word import (ZIP reading, document analysis, song matching,
+quote highlights), the checks on stored selections and the static file server
+used by the network outputs. They load the TypeScript sources directly through
+Node's type stripping, so nothing needs to be built first.
 
 ## Build installers
 
@@ -106,7 +145,10 @@ electron/
   netOutput.js       IP output servers (from port 7777, +10 per output)
   remoteServer.js    the phone remote (from port 7800)
   httpStatic.js      shared static serving
+  atomicFile.js      write-then-rename for config and data files
+  live/              the worker: live suggestions and Word document analysis
 scripts/             songbook build, sermon conversion, validation
+tests/               unit tests (npm test)
 public/              fonts, the HDMI output page
 api/                 local data fallback for dev — not in git
 ```
@@ -119,6 +161,10 @@ api/                 local data fallback for dev — not in git
   `~/Library/Application Support/ChoirPresenter/data/`, Windows:
   `%APPDATA%/ChoirPresenter/data/`). Settings → App → Downloaded content picks what
   is kept there; a manifest poll offers updates when the cloud copy changes.
+  If a file fails to download at start-up, the app starts with the copy it
+  already has (or without that file), shows a small warning and tries again
+  on the next start. It stops trying after 30 s of failed downloads, and shows
+  the "cannot load data" screen only when there is nothing on disk at all.
 - **Settings:** small values in `localStorage`, machine-level config in
   `userData/config.json`.
 - **Graphics:** local only, in `userData/graphics/` — `library.json` (with a
@@ -127,8 +173,30 @@ api/                 local data fallback for dev — not in git
   `.part` files are removed at start-up. Photos and videos are never synced to
   the cloud. Unreferenced files are removed after each
   save and at start-up.
+- **Screens:** the main process owns the projector windows
+  (`electron/projectors.js`) and tells the app their real state. When a screen
+  disappears, its window is closed at once, so it cannot land on top of the
+  operator's desktop. The output then waits: when the same screen returns (by
+  id, or by name if the system gave it a new id), the window opens again with
+  whatever is live at that moment. It never moves to another screen by itself.
+  A changed resolution or position reopens the window to fit.
+- **Damaged songs:** every song is checked when it is read
+  (`app/lib/songRead.ts`). Small faults are repaired for display only, songs
+  that cannot be read are skipped and named in a warning. The stored file is
+  never changed by this, so saving a songbook keeps the damaged songs too. An
+  admin import with unreadable songs is refused. If a part of the window still
+  crashes, only that panel is replaced by a message.
 - **Song edits:** saved locally always; pushed to the cloud when the token in
-  Settings is an admin token.
+  Settings is an admin token. Saving sends one song to the main process
+  (`electron/songbookStore.js`), which reads the current cloud copy, merges it
+  with this computer's edits (`electron/songMerge.js`) and uploads the result
+  only if the cloud copy did not change meanwhile. If the cloud copy cannot be
+  read, nothing is uploaded: the edit stays on this computer and goes up with
+  the next successful save of that songbook. A song that was changed elsewhere
+  since it was loaded is never replaced silently; the editor asks to save
+  again. `userData/data/base/` holds the last known cloud copy of each edited
+  songbook, the starting point of the merge. A copy that a merge or an admin
+  import would replace is kept in `userData/backups/songs/`.
 - **Source JSONs** (Bibles, sermons, songbooks) are not in the repo — the
   authoritative copy is in R2, and
   `cloud-data-worker/scripts/sync-down.mjs` downloads it.

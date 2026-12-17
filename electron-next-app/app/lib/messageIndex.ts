@@ -193,10 +193,35 @@ export async function findSermonParagraph(
   return new Set(hits.map((hit) => hit.date)).size === 1 ? hits[0] : null;
 }
 
-export async function getMessageText(
-  dateKey: string,
-): Promise<MessageTextEntry | null> {
+const TEXT_CACHE_SIZE = 8;
+const textCache = new Map<string, Promise<MessageTextEntry | null>>();
+
+export function getMessageText(dateKey: string): Promise<MessageTextEntry | null> {
   const api = typeof window !== "undefined" ? window.api : undefined;
-  if (!api) return null;
-  return api.readMessageText(dateKey);
+  if (!api) return Promise.resolve(null);
+  const cached = textCache.get(dateKey);
+  if (cached) {
+    textCache.delete(dateKey);
+    textCache.set(dateKey, cached);
+    return cached;
+  }
+  const forget = () => {
+    if (textCache.get(dateKey) === loading) textCache.delete(dateKey);
+  };
+  const loading = api.readMessageText(dateKey).then(
+    (entry) => {
+      if (!entry) forget();
+      return entry;
+    },
+    (err: unknown) => {
+      forget();
+      throw err;
+    },
+  );
+  textCache.set(dateKey, loading);
+  for (const oldest of textCache.keys()) {
+    if (textCache.size <= TEXT_CACHE_SIZE) break;
+    textCache.delete(oldest);
+  }
+  return loading;
 }

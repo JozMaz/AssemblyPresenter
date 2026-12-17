@@ -17,6 +17,8 @@ import { useDebounced } from "../hooks/useDebounced";
 import { useI18n } from "../lib/i18n/context";
 import Icon from "./Icon";
 import { MARK_CLASSES, type SuggestionMark } from "../lib/live";
+import { quoteRange, type QuoteMark } from "../lib/quoteMark";
+import QuotedText from "./QuotedText";
 
 const floatingNavClass =
   "w-8 h-8 flex items-center justify-center rounded-full bg-surface-secondary/90 backdrop-blur-sm border border-border-secondary text-text-secondary shadow-md transition-colors enabled:hover:bg-primary enabled:hover:text-white enabled:hover:border-primary disabled:opacity-40";
@@ -26,6 +28,7 @@ interface SectionsListProps {
   activeSectionIndex: number;
   liveSectionIndex: number;
   mark?: SuggestionMark | null;
+  quote?: QuoteMark | null;
   onGoToSection: (idx: number) => void;
   onOpenSermonParagraph?: (pnum: number) => void;
 }
@@ -69,6 +72,7 @@ export default function SectionsList({
   activeSectionIndex,
   liveSectionIndex,
   mark = null,
+  quote = null,
   onGoToSection,
   onOpenSermonParagraph,
 }: SectionsListProps) {
@@ -262,7 +266,13 @@ export default function SectionsList({
                 const isLive = idx === liveSectionIndex;
                 const isPreselected = idx === activeSectionIndex && !isLive;
                 const isActive = isLive || isPreselected;
-                const markTone = mark && idx === mark.index && !isLive ? mark.tone : null;
+                const quoted = quoteRange(quote, idx, section.fullText.length);
+                const markTone =
+                  mark && idx === mark.index && !isLive
+                    ? mark.tone
+                    : quoted && !isLive
+                      ? "match"
+                      : null;
                 const isBible = currentSong.isBible || currentSong.isMessage;
                 const hl = highlights?.[idx];
                 const pnums = currentSong.ownMeta
@@ -373,6 +383,13 @@ export default function SectionsList({
                                 hl={hl}
                                 firstHit={hitOffsets[idx]}
                                 currentHit={currentHit}
+                              />
+                            ) : quoted ? (
+                              <QuotedText
+                                text={section.fullText}
+                                range={quoted}
+                                live={isLive}
+                                paragraphStarts={section.paragraphStarts}
                               />
                             ) : section.html ? (
                               <div

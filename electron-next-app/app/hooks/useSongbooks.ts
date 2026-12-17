@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toApiItem, SONGBOOK_NAMES } from "../lib/songAdapter";
+import { readSongs, storedSongs, type ReadSongs } from "../lib/songRead";
 import type {
   ApiItem,
   SongBookKey,
@@ -26,6 +27,12 @@ const emptyState = (): SongbooksState =>
     {} as SongbooksState,
   );
 
+const toSongbook = (key: SongBookKey, book: Songbook): Songbook => ({
+  name:
+    typeof book.name === "string" && book.name ? book.name : SONGBOOK_NAMES[key],
+  songs: storedSongs(book.songs),
+});
+
 const NOT_WRITTEN: WriteResult = { localOk: false, cloudOk: null };
 
 export function useSongbooks() {
@@ -42,12 +49,7 @@ export function useSongbooks() {
         if (!api?.readSongBook) continue;
         try {
           const book = await api.readSongBook(key);
-          if (book?.songs) {
-            next[key] = {
-              name: book.name || SONGBOOK_NAMES[key],
-              songs: book.songs,
-            };
-          }
+          if (book?.songs) next[key] = toSongbook(key, book);
         } catch (err) {
           console.error(`Failed to read songbook ${key}`, err);
         }
@@ -63,14 +65,29 @@ export function useSongbooks() {
     };
   }, []);
 
+  const readable = useMemo(() => {
+    const out = {} as Record<SongBookKey, ReadSongs>;
+    for (const key of SONGBOOK_KEYS) out[key] = readSongs(raw[key].songs);
+    return out;
+  }, [raw]);
+
   const dataByBook = useMemo(() => {
     const out = {} as Record<SongBookKey, ApiItem[]>;
     for (const key of SONGBOOK_KEYS) {
-      const book = raw[key];
-      out[key] = book.songs.map((s) => toApiItem(s, key, book.name));
+      out[key] = readable[key].songs.map((s) =>
+        toApiItem(s, key, raw[key].name),
+      );
     }
     return out;
-  }, [raw]);
+  }, [raw, readable]);
+
+  const unreadableSongs = useMemo(
+    () =>
+      SONGBOOK_KEYS.flatMap((key) =>
+        readable[key].unreadable.map((title) => `${title} (${raw[key].name})`),
+      ),
+    [raw, readable],
+  );
 
   const bookNames = useMemo(() => {
     const out = {} as Record<SongBookKey, string>;
@@ -79,62 +96,39 @@ export function useSongbooks() {
   }, [raw]);
 
   const findSongById = (book: SongBookKey, id: string): SongEntry | undefined =>
-    raw[book].songs.find((s) => s.id === id);
+    readable[book].songs.find((s) => s.id === id);
 
-  const write = async (
-    book: SongBookKey,
-    songs: SongEntry[],
-  ): Promise<WriteResult> => {
-    const previous = raw[book];
-    const next: Songbook = { name: previous.name, songs };
-    setRaw((prev) => ({ ...prev, [book]: next }));
-
-    if (!window.api?.writeSongBook) {
-      setRaw((prev) => ({ ...prev, [book]: previous }));
-      return NOT_WRITTEN;
-    }
-
-    try {
-      const result = await window.api.writeSongBook(book, next);
-      if (!result.localOk) {
-        setRaw((prev) => ({ ...prev, [book]: previous }));
-      }
-      return result;
-    } catch (err) {
-      setRaw((prev) => ({ ...prev, [book]: previous }));
-      throw err;
-    }
-  };
-
-  const upsertSong = async (
-    book: SongBookKey,
-    song: SongEntry,
-  ): Promise<WriteResult> => {
-    const songs = raw[book].songs;
-    const idx = songs.findIndex((s) => s.id === song.id);
-    return write(
-      book,
-      idx >= 0 ? songs.map((s, i) => (i === idx ? song : s)) : [...songs, song],
-    );
-  };
-
-  const deleteSongById = async (
+  const changeSong = async (
     book: SongBookKey,
     id: string,
+    song: SongEntry | null,
   ): Promise<WriteResult> => {
-    const songs = raw[book].songs;
-    const next = songs.filter((s) => s.id !== id);
-    if (next.length === songs.length) {
-      console.warn(`deleteSongById: no song with id ${id} in ${book}`);
-      return NOT_WRITTEN;
+    if (!window.api?.changeSong) return NOT_WRITTEN;
+    const { name, songs } = raw[book];
+    const expected = songs.find((s) => s.id === id) ?? null;
+    const result = await window.api.changeSong(book, name, {
+      id,
+      song,
+      expected,
+    });
+    const stored = result.book;
+    if (stored) {
+      setRaw((prev) => ({ ...prev, [book]: toSongbook(book, stored) }));
     }
-    return write(book, next);
+    return result;
   };
+
+  const upsertSong = (book: SongBookKey, song: SongEntry) =>
+    changeSong(book, song.id, song);
+
+  const deleteSongById = (book: SongBookKey, id: string) =>
+    changeSong(book, id, null);
 
   return {
     loaded,
     dataByBook,
     bookNames,
+    unreadableSongs,
     findSongById,
     upsertSong,
     deleteSongById,

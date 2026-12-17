@@ -3,6 +3,7 @@ import { graphicEntryKey } from "./graphics";
 import { formatKey } from "./musicKeys";
 import { sectionOfParagraph } from "./messageSlides";
 import { newOwnId, ownEntryKey } from "./ownItems";
+import { isSongItem } from "./songRead";
 import type { ApiItem, SongSource } from "./types";
 
 export interface BibleChapterRef {
@@ -19,6 +20,31 @@ interface SelectedBase {
   folderId?: string;
 }
 
+export interface QuoteSpan {
+  from: [number, number];
+  to: [number, number];
+  head: string;
+  tail: string;
+}
+
+const isUnitPoint = (value: unknown): value is [number, number] =>
+  Array.isArray(value) &&
+  value.length === 2 &&
+  value.every((part) => Number.isSafeInteger(part) && part >= 0);
+
+export const isQuoteSpan = (value: unknown): value is QuoteSpan => {
+  if (!value || typeof value !== "object") return false;
+  const quote = value as Record<string, unknown>;
+  return (
+    isUnitPoint(quote.from) &&
+    isUnitPoint(quote.to) &&
+    typeof quote.head === "string" &&
+    typeof quote.tail === "string" &&
+    quote.head.length > 0 &&
+    quote.tail.length > 0
+  );
+};
+
 export interface SelectedSong extends SelectedBase {
   kind: "song";
   item: ApiItem;
@@ -28,6 +54,8 @@ export interface SelectedBible extends SelectedBase, BibleChapterRef {
   kind: "bible";
   verseIdx?: number;
   verseNumber?: number;
+  verseEnd?: number;
+  quote?: QuoteSpan;
 }
 
 export interface SelectedMessage extends SelectedBase {
@@ -40,6 +68,7 @@ export interface SelectedMessage extends SelectedBase {
   lastPnum?: number;
   part?: number;
   parts?: number;
+  quote?: QuoteSpan;
 }
 
 export interface SelectedOwn extends SelectedBase {
@@ -207,9 +236,11 @@ export function entryTitle(entry: SelectedEntry): {
     const chapter = `${entry.bookName} ${entry.chapterIdx + 1}`;
     return {
       main:
-        entry.verseNumber !== undefined
-          ? `${chapter}:${entry.verseNumber}`
-          : chapter,
+        entry.verseNumber === undefined
+          ? chapter
+          : entry.verseEnd !== undefined && entry.verseEnd > entry.verseNumber
+            ? `${chapter}:${entry.verseNumber}–${entry.verseEnd}`
+            : `${chapter}:${entry.verseNumber}`,
       sub: entry.bibleName,
       musicKey: "",
     };
@@ -241,6 +272,14 @@ export interface SelectedFolder {
   id: string;
   name: string;
   open: boolean;
+}
+
+export function uniqueName(base: string, folders: SelectedFolder[]): string {
+  const taken = new Set(folders.map((folder) => folder.name));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base} (${n})`)) n++;
+  return `${base} (${n})`;
 }
 
 export const newFolder = (name: string): SelectedFolder => ({
@@ -347,6 +386,12 @@ export function readSelectedFolders(raw: string | null): SelectedFolder[] {
   }
 }
 
+function isOpenable(entry: SelectedEntry): boolean {
+  if (entry.kind !== "song" || isSongItem(entry.item)) return true;
+  console.warn(`Skipped a damaged song in the selected list: ${entry.key}`);
+  return false;
+}
+
 export function readSelectedEntries(raw: string | null): SelectedEntry[] {
   if (!raw) return [];
   try {
@@ -360,6 +405,13 @@ export function readSelectedEntries(raw: string | null): SelectedEntry[] {
           ...value,
           stepIndex: typeof value.stepIndex === "number" ? value.stepIndex : -1,
         } as SelectedEntry;
+        if (
+          (entry.kind === "message" || entry.kind === "bible") &&
+          entry.quote !== undefined &&
+          !isQuoteSpan(entry.quote)
+        ) {
+          delete entry.quote;
+        }
         if (entry.kind === "message" && typeof entry.pnum === "number") {
           entry.key = messageChunkKey(
             entry.dateKey,
@@ -368,11 +420,11 @@ export function readSelectedEntries(raw: string | null): SelectedEntry[] {
             entry.parts,
           );
         }
-        entries.push(entry);
+        if (isOpenable(entry)) entries.push(entry);
         continue;
       }
       const legacy = entryFor(value as ApiItem, -1);
-      if (legacy) entries.push(legacy);
+      if (legacy && isOpenable(legacy)) entries.push(legacy);
     }
     return entries;
   } catch (err) {

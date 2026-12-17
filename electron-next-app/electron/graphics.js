@@ -3,6 +3,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { Readable } from "stream";
+import { renameWithRetry, writeAtomic } from "./atomicFile.js";
 import { parseRange } from "./httpStatic.js";
 
 export const GRAPHICS_SCHEME = "apmedia";
@@ -42,8 +43,6 @@ const imagesDir = () => path.join(root, "images");
 const libraryPath = () => path.join(root, "library.json");
 const backupPath = () => path.join(root, "library.json.bak");
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 function enqueue(task) {
   const run = queue.then(task, task);
   queue = run.catch(() => undefined);
@@ -73,30 +72,6 @@ export function registerGraphicsScheme() {
       },
     },
   ]);
-}
-
-async function renameWithRetry(from, to) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await fs.promises.rename(from, to);
-      return;
-    } catch (err) {
-      const busy = err?.code === "EPERM" || err?.code === "EBUSY" || err?.code === "EACCES";
-      if (!busy || attempt >= 6) throw err;
-      await wait(40 * (attempt + 1));
-    }
-  }
-}
-
-async function writeAtomic(target, data) {
-  const temp = `${target}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
-  await fs.promises.writeFile(temp, data);
-  try {
-    await renameWithRetry(temp, target);
-  } catch (err) {
-    await fs.promises.rm(temp, { force: true });
-    throw err;
-  }
 }
 
 function parseLibrary(raw) {

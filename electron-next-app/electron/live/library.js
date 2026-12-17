@@ -65,7 +65,7 @@ export class Library {
       try {
         const data = JSON.parse(await fs.promises.readFile(path.join(textsDir, name), "utf8"));
         const chunks = (data.chunks || []).map((chunk) => ({ pnum: chunk.pnum, text: chunk.text || "" }));
-        this.sermons.set(date, { title: data.title || date, chunks });
+        this.sermons.set(date, { title: data.title || date, location: data.location || "", chunks });
         if (data.title) titles.add(date, phraseWords(data.title));
         chunks.forEach((chunk, chunkIdx) => {
           index.add(`${date}:${chunkIdx}`, phraseWords(chunk.text));

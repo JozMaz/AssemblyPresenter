@@ -15,6 +15,7 @@ import {
 import { getMessageText } from "./lib/messageIndex";
 import {
   messageChunkText,
+  messageParagraphStarts,
   messageSlideHtml,
   messageSlides,
   sectionOfChunk,
@@ -23,7 +24,6 @@ import {
 
 import type {
   ApiItem,
-  DisplayInfo,
   NetStatus,
   RemoteStatus,
   SongBookKey,
@@ -84,6 +84,7 @@ import {
 } from "./lib/outputProfiles";
 import { buildSongFromEditor, songToEditorSections } from "./lib/songSerialize";
 import { toApiItem, SONGBOOK_NAMES } from "./lib/songAdapter";
+import { readSongs, readStoredSongs } from "./lib/songRead";
 import { splitVerseIntoParts } from "./lib/bibleSlides";
 import {
   BIBLE_KEYS,
@@ -114,6 +115,7 @@ import {
 import { buildSectionsAndSlides } from "./lib/songSchema";
 
 import { usePersistedState } from "./hooks/usePersistedState";
+import { findLostScreens } from "./lib/displays";
 import { useI18n } from "./lib/i18n/context";
 import {
   recallOpened,
@@ -127,8 +129,10 @@ import { useRemoteControl } from "./hooks/useRemoteControl";
 import { useLiveListening } from "./hooks/useLiveListening";
 import LivePanel from "./components/LivePanel";
 import { type LiveSuggestion, liveTone, type SuggestionMark } from "./lib/live";
+import { liveBlinks } from "./lib/liveBlink";
 import type { LibrarySource } from "./lib/remoteLibrary";
 import { useHdmiSync } from "./hooks/useHdmiSync";
+import { closeProjector, useProjectors } from "./hooks/useProjectors";
 import { useDelayedOutput, type OutputFrame } from "./hooks/useDelayedOutput";
 import { useSongbooks } from "./hooks/useSongbooks";
 import { useBibles } from "./hooks/useBibles";
@@ -136,6 +140,10 @@ import { useBibles } from "./hooks/useBibles";
 import ActionBar from "./components/ActionBar";
 import ContentPicker from "./components/ContentPicker";
 import Icon from "./components/Icon";
+import DataSyncNotice from "./components/DataSyncNotice";
+import WarningNotice from "./components/WarningNotice";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { AppCrash, PanelBoundary } from "./components/CrashNotice";
 import SelectionHeader from "./components/SelectionHeader";
 import TokenGate from "./components/TokenGate";
 import Library from "./components/Library";
@@ -144,6 +152,19 @@ import GuideDialog from "./components/GuideDialog";
 import { markGuideDone, needsGuide, readSongParts } from "./lib/firstRun";
 import LoadingScreen from "./components/LoadingScreen";
 import SelectedPanel from "./components/SelectedPanel";
+import DocumentImportDialog, {
+  type DocumentImportState,
+} from "./components/DocumentImportDialog";
+import {
+  ImportError,
+  importDocument,
+  importFailure,
+} from "./lib/documentImport";
+import {
+  bibleQuoteMark,
+  messageQuoteMark,
+  type QuoteMark,
+} from "./lib/quoteMark";
 import SongbooksTree from "./components/SongbooksTree";
 import OutputPreview from "./components/OutputPreview";
 import SectionsList from "./components/SectionsList";
@@ -229,11 +250,6 @@ const readVisiblePreviews = (raw: string | null): OutputId[] => {
   }
 };
 
-const readDisplayId = (raw: string | null): number | null => {
-  const parsed = raw?.trim() ? Number(raw) : NaN;
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
 const callNet = async (
   method: "netStart" | "netStop" | "netStatus",
   id: OutputId,
@@ -245,6 +261,8 @@ const callNet = async (
     return null;
   }
 };
+
+const DAMAGED_NAMES_SHOWN = 3;
 
 const DEFAULT_PARALLEL_PAIR: [BibleKey, BibleKey] = ["gdanska", "warszawska"];
 
@@ -281,12 +299,16 @@ interface HomeContentProps {
   identity: Identity | null;
   selection: ContentSelection;
   onChangeSelection: (selection: ContentSelection) => void;
+  syncIssues: SyncResult | null;
+  onDismissSyncIssues: () => void;
 }
 
 function HomeContent({
   identity,
   selection,
   onChangeSelection,
+  syncIssues,
+  onDismissSyncIssues,
 }: HomeContentProps) {
   const { t } = useI18n();
   const [selectedItems, setSelectedItems] = usePersistedState<SelectedEntry[]>(
@@ -309,10 +331,14 @@ function HomeContent({
   );
   const [customSongEntries, setCustomSongEntries] = usePersistedState<
     SongEntry[]
-  >(LS_KEYS.customSongs, []);
-  const customSongs = useMemo(
-    () => customSongEntries.map((s) => toApiItem(s, "custom", "")),
+  >(LS_KEYS.customSongs, [], readStoredSongs);
+  const readableCustom = useMemo(
+    () => readSongs(customSongEntries),
     [customSongEntries],
+  );
+  const customSongs = useMemo(
+    () => readableCustom.songs.map((s) => toApiItem(s, "custom", "")),
+    [readableCustom],
   );
   const [ownItems, setOwnItems] = usePersistedState<OwnItem[]>(
     LS_KEYS.ownItems,
@@ -338,6 +364,7 @@ function HomeContent({
   const {
     dataByBook,
     bookNames,
+    unreadableSongs,
     findSongById,
     upsertSong,
     deleteSongById,
@@ -435,22 +462,14 @@ function HomeContent({
   const editorMode =
     editorContext !== null || ownEditor !== null || graphicsEditor !== null;
 
-  const [displays, setDisplays] = useState<DisplayInfo[]>([]);
-  const [displaysRead, setDisplaysRead] = useState(false);
-  const [selectedDisplayId, setSelectedDisplayId, displayHydrated] =
-    usePersistedState<number | null>(
-      `${LS_KEYS.outputDisplay}:out1`,
-      null,
-      readDisplayId,
-    );
-  const [selectedDisplayId2, setSelectedDisplayId2, displayHydrated2] =
-    usePersistedState<number | null>(
-      `${LS_KEYS.outputDisplay}:out2`,
-      null,
-      readDisplayId,
-    );
-  const [hdmiActive, setHdmiActive] = useState(false);
-  const [hdmi2Active, setHdmi2Active] = useState(false);
+  const projectors = useProjectors();
+  const out1Active = projectors.out1.active;
+  const out2Active = projectors.out2.active;
+  const lostScreens = findLostScreens(
+    OUTPUT_IDS.map((id) => projectors[id].status),
+  );
+  const [dismissedLossAt, setDismissedLossAt] = useState(0);
+  const showLostScreens = lostScreens.lastLossAt > dismissedLossAt;
   const [blackoutActive, setBlackoutActive] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [remoteEnabled, setRemoteEnabled] = usePersistedState<boolean>(
@@ -463,6 +482,15 @@ function HomeContent({
   const [catalog, setCatalog] = useState<Catalog | null>(null);
 
   const [freshOffers, setFreshOffers] = useState<string[]>([]);
+
+  const [damagedDismissed, setDamagedDismissed] = useState(false);
+  const damagedSongs = [
+    ...unreadableSongs,
+    ...readableCustom.unreadable.map(
+      (title) => `${title} (${t.common.mySongs})`,
+    ),
+  ];
+  const showDamaged = damagedSongs.length > 0 && !damagedDismissed;
 
   useEffect(() => {
     if (!contentPickerOpen || catalog) return;
@@ -509,6 +537,9 @@ function HomeContent({
     "idle" | "saving" | "saved" | "local" | "error"
   >("idle");
   const [saveDetail, setSaveDetail] = useState<string | null>(null);
+  const [songConflict, setSongConflict] = useState<"save" | "delete" | null>(
+    null,
+  );
 
   const canEditCloud = identity?.role === "admin";
 
@@ -636,6 +667,11 @@ function HomeContent({
     if (livePanelOpen) prepareLive();
   }, [livePanelOpen, prepareLive]);
 
+  const blinks = useMemo(
+    () => liveBlinks(selectedItems, live.suggestions),
+    [selectedItems, live.suggestions],
+  );
+
   const liveBookName = useCallback(
     (book: number) => stripBookAlias(getBookName(book, liveBibleKey)),
     [liveBibleKey],
@@ -646,6 +682,11 @@ function HomeContent({
   );
   const suggestionMark =
     openedMark && openedMark.item === player.currentSong ? openedMark.mark : null;
+  const [quoteMark, setQuoteMark] = useState<{ item: ApiItem; mark: QuoteMark } | null>(
+    null,
+  );
+  const shownQuote =
+    quoteMark && quoteMark.item === player.currentSong ? quoteMark.mark : null;
 
   const openLiveSuggestion = (item: LiveSuggestion) => {
     const tone = liveTone(item.via);
@@ -786,6 +827,7 @@ function HomeContent({
         lines: [text],
         slides: [[text]],
         html: messageSlideHtml(parts),
+        paragraphStarts: messageParagraphStarts(parts),
       };
     });
     const { sections, slides } = buildSectionsAndSlides(withOrder);
@@ -870,6 +912,76 @@ function HomeContent({
       player.goToSection(section, goLive);
     }
     return item;
+  };
+
+  const [docImport, setDocImport] = useState<DocumentImportState | null>(null);
+  const docImportSeq = useRef(0);
+
+  const startDocumentImport = async (file: File) => {
+    const seq = ++docImportSeq.current;
+    const current = () => docImportSeq.current === seq;
+    setDocImport({ id: seq, file, phase: "loading" });
+    const messages = new Map<string, Promise<ApiItem | null>>();
+    try {
+      const result = await importDocument(file, {
+        bibleRef: (bible, book, chapterIdx) => {
+          const bibleKey = [
+            bible,
+            bible === "warszawska" ? "gdanska" : "warszawska",
+            ...selection.bibles,
+          ].find((key): key is BibleKey => !!bibles[key as BibleKey]);
+          return bibleKey
+            ? {
+                bibleKey,
+                bookFlatIdx: book,
+                chapterIdx,
+                bookName: stripBookAlias(getBookName(book, bibleKey)),
+                bibleName: BIBLE_LABELS[bibleKey] ?? "",
+              }
+            : null;
+        },
+        bibleItem: buildBibleItem,
+        messageItem: (dateKey, title) => {
+          const known = messages.get(dateKey);
+          if (known) return known;
+          const loading = buildMessageItem(dateKey, title);
+          messages.set(dateKey, loading);
+          return loading;
+        },
+        songs: [...Object.values(dataByBook).flat(), ...customSongs],
+      });
+      if (current()) setDocImport({ id: seq, file, phase: "ready", result });
+    } catch (err) {
+      if (!(err instanceof ImportError) || err.cause !== undefined) {
+        console.error("Document import failed", err);
+      }
+      if (current()) {
+        setDocImport({
+          id: seq,
+          file,
+          phase: "error",
+          reason: importFailure(err),
+        });
+      }
+    }
+  };
+
+  const closeDocumentImport = () => {
+    docImportSeq.current++;
+    setDocImport(null);
+  };
+
+  const addImportedFolder = (name: string, entries: SelectedEntry[]) => {
+    const folder = newFolder(name);
+    setSelectedFolders((prev) => [
+      ...prev.map((existing) => ({ ...existing, open: false })),
+      folder,
+    ]);
+    setSelectedItems((prev) => [
+      ...prev,
+      ...entries.map((entry) => ({ ...entry, folderId: folder.id })),
+    ]);
+    closeDocumentImport();
   };
 
   const selectItem = (item: ApiItem, sectionIndex = -1) => {
@@ -1037,9 +1149,23 @@ function HomeContent({
     if (!saved) showSaveStatus("error", t.graphics.saveFailed);
   };
 
+  const quoteSeq = useRef(0);
+
+  const markQuote = async (entry: SelectedEntry, item: ApiItem) => {
+    const seq = ++quoteSeq.current;
+    let mark: QuoteMark | null = null;
+    if (entry.kind === "bible") mark = bibleQuoteMark(item, entry);
+    if (entry.kind === "message" && entry.quote) {
+      const text = await getMessageText(entry.dateKey);
+      mark = text ? messageQuoteMark(item, text.chunks, entry.quote) : null;
+    }
+    if (seq === quoteSeq.current) setQuoteMark(mark ? { item, mark } : null);
+  };
+
   const openEntry = async (entry: SelectedEntry, goLive: boolean) => {
     const item = await itemForEntry(entry);
     if (!item) return;
+    void markQuote(entry, item);
     const section = sectionInItem(entry, item);
     if (section !== undefined && section >= 0 && section < item.sections.length) {
       player.sendFirstPart(item);
@@ -1073,7 +1199,7 @@ function HomeContent({
 
     const song =
       item.source === "custom"
-        ? customSongEntries.find((s) => s.id === item.id)
+        ? readableCustom.songs.find((s) => s.id === item.id)
         : findSongById(item.source as SongBookKey, item.id);
     if (!song) return;
 
@@ -1092,7 +1218,16 @@ function HomeContent({
     });
   };
 
-  const closeEditor = () => setEditorContext(null);
+  const closeEditor = () => {
+    setEditorContext(null);
+    setSongConflict(null);
+  };
+
+  const closeEditors = () => {
+    closeEditor();
+    setOwnEditor(null);
+    setGraphicsEditor(null);
+  };
 
   const showSaveStatus = (
     status: "saving" | "saved" | "local" | "error",
@@ -1106,6 +1241,11 @@ function HomeContent({
       setSaveStatus("idle");
       setSaveDetail(null);
     }, ms);
+  };
+
+  const showSongConflict = (action: "save" | "delete") => {
+    setSongConflict(action);
+    showSaveStatus("error", t.songSave.notSaved);
   };
 
   const refreshSongRefs = (song: SongEntry, book: SongSource) => {
@@ -1183,6 +1323,7 @@ function HomeContent({
       return;
     }
 
+    setSongConflict(null);
     showSaveStatus("saving");
     let result: Awaited<ReturnType<typeof upsertSong>>;
     try {
@@ -1192,7 +1333,11 @@ function HomeContent({
       showSaveStatus("error", t.songSave.saveFailed);
       return;
     }
-    if (result.refused || !result.localOk) {
+    if (result.conflict) {
+      showSongConflict("save");
+      return;
+    }
+    if (!result.localOk) {
       showSaveStatus("error", t.songSave.saveRefused);
       return;
     }
@@ -1258,6 +1403,7 @@ function HomeContent({
       return;
     }
 
+    setSongConflict(null);
     showSaveStatus("saving");
     let result: Awaited<ReturnType<typeof deleteSongById>>;
     try {
@@ -1268,6 +1414,10 @@ function HomeContent({
       return;
     }
 
+    if (result.conflict) {
+      showSongConflict("delete");
+      return;
+    }
     if (!result.localOk) {
       showSaveStatus("error", t.songSave.deleteFailed);
       return;
@@ -1281,62 +1431,12 @@ function HomeContent({
     closeEditor();
   };
 
-  const refreshDisplays = async () => {
-    if (!window.api?.getDisplays) return;
-    const d = await window.api.getDisplays();
-    setDisplays(d);
-    setDisplaysRead(true);
-    const usable = d.filter((x) => !x.isCurrent);
-    if (usable.length === 0) return;
-    const stillThere = (id: number | null) =>
-      id !== null && usable.some((x) => x.id === id);
-    if (!stillThere(selectedDisplayId)) setSelectedDisplayId(usable[0].id);
-    if (!stillThere(selectedDisplayId2)) {
-      setSelectedDisplayId2(usable[usable.length - 1].id);
-    }
-  };
-
-  const readDisplaysOnce = useEffectEvent(() => void refreshDisplays());
-
   useEffect(() => {
-    if (!displayHydrated || !displayHydrated2) return;
-    readDisplaysOnce();
-  }, [displayHydrated, displayHydrated2]);
-
-  const toggleHdmi = async () => {
-    if (hdmiActive) {
-      window.api?.closeHdmi();
-      setHdmiActive(false);
-      return;
-    }
-    if (selectedDisplayId === null) return;
-    await window.api?.openHdmi(selectedDisplayId);
-    setHdmiActive(true);
-  };
-
-  const toggleHdmi2 = async () => {
-    if (hdmi2Active) {
-      window.api?.closeHdmi2();
-      setHdmi2Active(false);
-      return;
-    }
-    if (selectedDisplayId2 === null) return;
-    await window.api?.openHdmi2(selectedDisplayId2);
-    setHdmi2Active(true);
-  };
-
-  useEffect(() => {
-    if (!outputs.out1.enabled || outputs.out1.type !== "hdmi") {
-      if (hdmiActive) {
-        window.api?.closeHdmi();
-        setHdmiActive(false);
-      }
-    }
-    if (!outputs.out2.enabled || outputs.out2.type !== "hdmi") {
-      if (hdmi2Active) {
-        window.api?.closeHdmi2();
-        setHdmi2Active(false);
-      }
+    if (!outputsHydrated) return;
+    const active = { out1: out1Active, out2: out2Active };
+    for (const id of OUTPUT_IDS) {
+      const stillHdmi = outputs[id].enabled && outputs[id].type === "hdmi";
+      if (active[id] && !stillHdmi) closeProjector(id);
     }
     for (const id of OUTPUT_IDS) {
       const stillIp = outputs[id].enabled && outputs[id].type === "ip";
@@ -1345,7 +1445,7 @@ function HomeContent({
         setNetStatus((prev) => ({ ...prev, [id]: next })),
       );
     }
-  }, [outputs, hdmiActive, hdmi2Active, netStatus]);
+  }, [outputs, outputsHydrated, out1Active, out2Active, netStatus]);
 
   const activeKey = entryKeyFor(player.currentSong);
   const activePickKey = pickKeyFor(
@@ -1592,14 +1692,14 @@ function HomeContent({
 
   useHdmiSync(
     1,
-    hdmiActive && outputs.out1.type === "hdmi",
+    out1Active && outputs.out1.type === "hdmi",
     outputs.out1.type === "hdmi" ? out1Frame.html : "",
     out1Frame.blackout,
     out1Frame.media,
   );
   useHdmiSync(
     2,
-    hdmi2Active && outputs.out2.type === "hdmi",
+    out2Active && outputs.out2.type === "hdmi",
     outputs.out2.type === "hdmi" ? out2Frame.html : "",
     out2Frame.blackout,
     out2Frame.media,
@@ -1785,13 +1885,7 @@ function HomeContent({
         onClose={closeGuide}
         outputs={outputs}
         onChangeOutputs={setOutputs}
-        displays={displays}
-        displaysRead={displaysRead}
-        selectedDisplayId={selectedDisplayId}
-        onSelectDisplayId={setSelectedDisplayId}
-        onRefreshDisplays={() => void refreshDisplays()}
-        hdmiActive={hdmiActive}
-        onToggleHdmi={() => void toggleHdmi()}
+        projector={projectors.out1}
       />
       <div className="workspace flex-1 min-h-0">
         <Allotment
@@ -1810,138 +1904,144 @@ function HomeContent({
                 className="workspace-pane"
                 preferredSize={leftSizes ? undefined : "40%"}
               >
-                <SelectedPanel
-                  customSongs={customSongs}
-                  entries={selectedItems}
-                  folders={selectedFolders}
-                  activeKey={activePickKey}
-                  liveKey={livePickKey}
-                  selectedKeys={selectedKeys}
-                  onOpen={(entry, goLive) => void openEntry(entry, goLive)}
-                  onShow={player.sendFirstPart}
-                  onPlay={playItem}
-                  onSelect={selectItem}
-                  onRemove={(rowId) =>
-                    setSelectedItems(
-                      selectedItems.filter(
-                        (entry) => entryRowId(entry) !== rowId,
-                      ),
-                    )
-                  }
-                  onMove={(rowId, folderId, beforeRowId) =>
-                    setSelectedItems(
-                      placeEntry(selectedItems, rowId, folderId, beforeRowId),
-                    )
-                  }
-                  onFoldersChange={setSelectedFolders}
-                  onDuplicateFolder={(id, name) => {
-                    const copy = { ...newFolder(name), open: false };
-                    setSelectedFolders((prev) =>
-                      insertFolderAfter(prev, id, copy),
-                    );
-                    setSelectedItems((prev) =>
-                      copyFolderEntries(prev, id, copy.id),
-                    );
-                  }}
-                  onDeleteFolder={(id) => {
-                    setSelectedFolders(
-                      selectedFolders.filter((folder) => folder.id !== id),
-                    );
-                    setSelectedItems(
-                      selectedItems.filter((entry) => entry.folderId !== id),
-                    );
-                  }}
-                  onClearAll={() => {
-                    setSelectedItems([]);
-                    setSelectedFolders([]);
-                  }}
-                />
+                <PanelBoundary name="selected" resetKey={selectedItems}>
+                  <SelectedPanel
+                    customSongs={customSongs}
+                    entries={selectedItems}
+                    folders={selectedFolders}
+                    activeKey={activePickKey}
+                    liveKey={livePickKey}
+                    selectedKeys={selectedKeys}
+                    blinks={blinks}
+                    onOpen={(entry, goLive) => void openEntry(entry, goLive)}
+                    onShow={player.sendFirstPart}
+                    onPlay={playItem}
+                    onSelect={selectItem}
+                    onRemove={(rowId) =>
+                      setSelectedItems(
+                        selectedItems.filter(
+                          (entry) => entryRowId(entry) !== rowId,
+                        ),
+                      )
+                    }
+                    onMove={(rowId, folderId, beforeRowId) =>
+                      setSelectedItems(
+                        placeEntry(selectedItems, rowId, folderId, beforeRowId),
+                      )
+                    }
+                    onFoldersChange={setSelectedFolders}
+                    onDuplicateFolder={(id, name) => {
+                      const copy = { ...newFolder(name), open: false };
+                      setSelectedFolders((prev) =>
+                        insertFolderAfter(prev, id, copy),
+                      );
+                      setSelectedItems((prev) =>
+                        copyFolderEntries(prev, id, copy.id),
+                      );
+                    }}
+                    onDeleteFolder={(id) => {
+                      setSelectedFolders(
+                        selectedFolders.filter((folder) => folder.id !== id),
+                      );
+                      setSelectedItems(
+                        selectedItems.filter((entry) => entry.folderId !== id),
+                      );
+                    }}
+                    onClearAll={() => {
+                      setSelectedItems([]);
+                      setSelectedFolders([]);
+                    }}
+                    onImportDocument={(file) => void startDocumentImport(file)}
+                  />
+                </PanelBoundary>
               </Allotment.Pane>
 
               <Allotment.Pane className="workspace-pane">
-                <Library
-                  bibles={bibles}
-                  biblesLoaded={biblesLoaded}
-                  onShowBibleChapter={showBibleChapter}
-                  onShowMessage={showMessage}
-                  activeDateKey={
-                    player.currentSong?.ownMeta
-                      ? null
-                      : (player.currentSong?.messageMeta?.dateKey ?? null)
-                  }
-                  activeBibleRef={
-                    player.currentSong?.bibleMeta
-                      ? {
-                          bookName: player.currentSong.bibleMeta.bookName,
-                          chapter: player.currentSong.bibleMeta.chapter,
+                <PanelBoundary name="library" resetKey={dataByBook}>
+                  <Library
+                    bibles={bibles}
+                    biblesLoaded={biblesLoaded}
+                    onShowBibleChapter={showBibleChapter}
+                    onShowMessage={showMessage}
+                    activeDateKey={
+                      player.currentSong?.ownMeta
+                        ? null
+                        : (player.currentSong?.messageMeta?.dateKey ?? null)
+                    }
+                    activeBibleRef={
+                      player.currentSong?.bibleMeta
+                        ? {
+                            bookName: player.currentSong.bibleMeta.bookName,
+                            chapter: player.currentSong.bibleMeta.chapter,
+                          }
+                        : null
+                    }
+                    available={{
+                      songbooks: selection.songbooks.length > 0,
+                      bibles: selection.bibles.length > 0,
+                      messages: selection.messages,
+                      own: true,
+                      graphics: true,
+                    }}
+                    graphicsContent={
+                      <GraphicsBrowser
+                        folders={graphics.folders}
+                        status={graphics.status}
+                        activeId={player.currentSong?.graphicMeta?.folderId ?? null}
+                        liveId={player.liveSong?.graphicMeta?.folderId ?? null}
+                        selectedKeys={selectedKeys}
+                        onShow={(folder) =>
+                          player.sendFirstPart(graphicFolderToApiItem(folder))
                         }
-                      : null
-                  }
-                  available={{
-                    songbooks: selection.songbooks.length > 0,
-                    bibles: selection.bibles.length > 0,
-                    messages: selection.messages,
-                    own: true,
-                    graphics: true,
-                  }}
-                  graphicsContent={
-                    <GraphicsBrowser
-                      folders={graphics.folders}
-                      status={graphics.status}
-                      activeId={player.currentSong?.graphicMeta?.folderId ?? null}
-                      liveId={player.liveSong?.graphicMeta?.folderId ?? null}
-                      selectedKeys={selectedKeys}
-                      onShow={(folder) =>
-                        player.sendFirstPart(graphicFolderToApiItem(folder))
-                      }
-                      onPlay={(folder) =>
-                        playItem(graphicFolderToApiItem(folder))
-                      }
-                      onSelect={(folder) =>
-                        selectItem(graphicFolderToApiItem(folder))
-                      }
-                      onEdit={(folder) => openGraphicsEditor(folder, false)}
-                      onCreate={createGraphicFolder}
-                      onAddFiles={(folder, files) =>
-                        openGraphicsEditor(folder, false, files)
-                      }
-                      onDelete={(folder) => void deleteGraphicFolder(folder)}
-                      onReorder={(fromId, toId) =>
-                        void reorderGraphicFolders(fromId, toId)
-                      }
-                    />
-                  }
-                  ownContent={
-                    <OwnBrowser
-                      items={ownItems}
-                      activeId={player.currentSong?.ownMeta?.id ?? null}
-                      selectedKeys={selectedKeys}
-                      onShow={(item) =>
-                        player.sendFirstPart(ownItemToApiItem(item))
-                      }
-                      onPlay={(item) => playItem(ownItemToApiItem(item))}
-                      onSelect={(item) => selectItem(ownItemToApiItem(item))}
-                      onEdit={(item) => openOwnEditor(item, false)}
-                      onCreate={createOwn}
-                      onDelete={(item) => deleteOwn(item.id)}
-                      onDeleteAll={deleteAllOwn}
-                      onReorder={(fromId, toId) =>
-                        setOwnItems(moveOwnItem(ownItems, fromId, toId))
-                      }
-                    />
-                  }
-                  songbooksContent={
-                    <SongbooksTree
-                      dataByBook={dataByBook}
-                      bookNames={bookNames}
-                      selectedKeys={selectedKeys}
-                      activeItem={player.currentSong}
-                      onShow={player.sendFirstPart}
-                      onPlay={playItem}
-                      onSelect={selectItem}
-                    />
-                  }
-                />
+                        onPlay={(folder) =>
+                          playItem(graphicFolderToApiItem(folder))
+                        }
+                        onSelect={(folder) =>
+                          selectItem(graphicFolderToApiItem(folder))
+                        }
+                        onEdit={(folder) => openGraphicsEditor(folder, false)}
+                        onCreate={createGraphicFolder}
+                        onAddFiles={(folder, files) =>
+                          openGraphicsEditor(folder, false, files)
+                        }
+                        onDelete={(folder) => void deleteGraphicFolder(folder)}
+                        onReorder={(fromId, toId) =>
+                          void reorderGraphicFolders(fromId, toId)
+                        }
+                      />
+                    }
+                    ownContent={
+                      <OwnBrowser
+                        items={ownItems}
+                        activeId={player.currentSong?.ownMeta?.id ?? null}
+                        selectedKeys={selectedKeys}
+                        onShow={(item) =>
+                          player.sendFirstPart(ownItemToApiItem(item))
+                        }
+                        onPlay={(item) => playItem(ownItemToApiItem(item))}
+                        onSelect={(item) => selectItem(ownItemToApiItem(item))}
+                        onEdit={(item) => openOwnEditor(item, false)}
+                        onCreate={createOwn}
+                        onDelete={(item) => deleteOwn(item.id)}
+                        onDeleteAll={deleteAllOwn}
+                        onReorder={(fromId, toId) =>
+                          setOwnItems(moveOwnItem(ownItems, fromId, toId))
+                        }
+                      />
+                    }
+                    songbooksContent={
+                      <SongbooksTree
+                        dataByBook={dataByBook}
+                        bookNames={bookNames}
+                        selectedKeys={selectedKeys}
+                        activeItem={player.currentSong}
+                        onShow={player.sendFirstPart}
+                        onPlay={playItem}
+                        onSelect={selectItem}
+                      />
+                    }
+                  />
+                </PanelBoundary>
               </Allotment.Pane>
             </Allotment>
           </Allotment.Pane>
@@ -1951,202 +2051,210 @@ function HomeContent({
             preferredSize={mainSizes ? undefined : "32%"}
           >
             <div className="h-full flex flex-col bg-surface overflow-hidden">
-              {graphicsEditor ? (
-                <GraphicsEditor
-                  key={graphicsEditor.folder.id}
-                  initial={graphicsEditor.folder}
-                  isEditing={!graphicsEditor.isNew}
-                  incoming={graphicsEditor.incoming}
-                  defaultName={t.graphics.defaultName}
-                  onSave={saveGraphicFolder}
-                  onDelete={
-                    graphicsEditor.isNew
-                      ? undefined
-                      : () => void deleteGraphicFolder(graphicsEditor.folder)
-                  }
-                  onCancel={() => setGraphicsEditor(null)}
-                />
-              ) : ownEditor?.item.kind === "text" ? (
-                <OwnTextEditor
-                  key={ownEditor.item.id}
-                  initial={ownEditor.item}
-                  isEditing={!ownEditor.isNew}
-                  onSave={saveOwn}
-                  onDelete={
-                    ownEditor.isNew
-                      ? undefined
-                      : () => deleteOwn(ownEditor.item.id)
-                  }
-                  onCancel={() => setOwnEditor(null)}
-                />
-              ) : ownEditor?.item.kind === "excerpt" ? (
-                <OwnEditor
-                  key={ownEditor.item.id}
-                  initial={ownEditor.item}
-                  isEditing={!ownEditor.isNew}
-                  onSave={saveOwn}
-                  onDelete={
-                    ownEditor.isNew
-                      ? undefined
-                      : () => deleteOwn(ownEditor.item.id)
-                  }
-                  onCancel={() => setOwnEditor(null)}
-                />
-              ) : editorContext ? (
-                <SongEditor
-                  initial={editorContext.initial}
-                  lockTargetBook={editorContext.lockTargetBook}
-                  isEditing={!!editorContext.editing}
-                  canEditCloud={canEditCloud}
-                  outputConfig={playConfig}
-                  outputs={outputs}
-                  onSave={handleSave}
-                  onDelete={editorContext.editing ? handleDelete : undefined}
-                  onCancel={closeEditor}
-                />
-              ) : (
-                <>
-                  <SelectionHeader
-                    currentSong={player.currentSong}
-                    onUnselect={player.clearSelection}
-                    onRestoreSelection={player.restoreSelection}
-                    canRestoreSelection={player.canRestore}
+              <PanelBoundary
+                name="sections"
+                resetKey={player.currentSong}
+                onRetry={closeEditors}
+              >
+                {graphicsEditor ? (
+                  <GraphicsEditor
+                    key={graphicsEditor.folder.id}
+                    initial={graphicsEditor.folder}
+                    isEditing={!graphicsEditor.isNew}
+                    incoming={graphicsEditor.incoming}
+                    defaultName={t.graphics.defaultName}
+                    onSave={saveGraphicFolder}
+                    onDelete={
+                      graphicsEditor.isNew
+                        ? undefined
+                        : () => void deleteGraphicFolder(graphicsEditor.folder)
+                    }
+                    onCancel={() => setGraphicsEditor(null)}
                   />
-                  {player.currentSong?.isGraphic ? (
-                    <GraphicSlides
+                ) : ownEditor?.item.kind === "text" ? (
+                  <OwnTextEditor
+                    key={ownEditor.item.id}
+                    initial={ownEditor.item}
+                    isEditing={!ownEditor.isNew}
+                    onSave={saveOwn}
+                    onDelete={
+                      ownEditor.isNew
+                        ? undefined
+                        : () => deleteOwn(ownEditor.item.id)
+                    }
+                    onCancel={() => setOwnEditor(null)}
+                  />
+                ) : ownEditor?.item.kind === "excerpt" ? (
+                  <OwnEditor
+                    key={ownEditor.item.id}
+                    initial={ownEditor.item}
+                    isEditing={!ownEditor.isNew}
+                    onSave={saveOwn}
+                    onDelete={
+                      ownEditor.isNew
+                        ? undefined
+                        : () => deleteOwn(ownEditor.item.id)
+                    }
+                    onCancel={() => setOwnEditor(null)}
+                  />
+                ) : editorContext ? (
+                  <SongEditor
+                    initial={editorContext.initial}
+                    lockTargetBook={editorContext.lockTargetBook}
+                    isEditing={!!editorContext.editing}
+                    canEditCloud={canEditCloud}
+                    outputConfig={playConfig}
+                    outputs={outputs}
+                    onSave={handleSave}
+                    onDelete={editorContext.editing ? handleDelete : undefined}
+                    onCancel={closeEditor}
+                  />
+                ) : (
+                  <>
+                    <SelectionHeader
                       currentSong={player.currentSong}
-                      activeStepIndex={player.stepIndex}
-                      liveStepIndex={player.liveStepIndex}
-                      isLive={player.liveSong?.id === player.currentSong.id}
-                      blackout={blackoutActive}
-                      paused={slideshowPaused}
-                      video={
-                        liveVideo &&
-                        player.liveSong?.id === player.currentSong.id
-                          ? {
-                              imageId: liveVideo.id,
-                              view: video,
-                              onToggle: () => videoStore.toggle(),
-                              onSeek: (seconds) => videoStore.seek(seconds),
-                            }
-                          : undefined
-                      }
-                      onTogglePause={() =>
-                        setPausedGraphicId(
-                          slideshowPaused ? null : liveGraphicId,
-                        )
-                      }
-                      onGoToStep={(idx) => {
-                        player.goToStep(idx);
-                        setBlackoutActive(false);
-                      }}
-                      onEdit={
-                        currentGraphicFolder
-                          ? () =>
-                              openGraphicsEditor(currentGraphicFolder, false)
-                          : undefined
-                      }
+                      onUnselect={player.clearSelection}
+                      onRestoreSelection={player.restoreSelection}
+                      canRestoreSelection={player.canRestore}
                     />
-                  ) : player.currentSong?.isText ? (
-                    <TextSlides
-                      currentSong={player.currentSong}
-                      plan={player.plan}
-                      activeStepIndex={player.stepIndex}
-                      liveStepIndex={player.liveStepIndex}
-                      onGoToStep={(idx) => {
-                        player.goToStep(idx);
-                        setBlackoutActive(false);
-                      }}
-                    />
-                  ) : player.currentSong &&
-                    !player.currentSong.isBible &&
-                    !player.currentSong.isMessage ? (
-                    <SongChunks
-                      currentSong={player.currentSong}
-                      plan={player.plan}
-                      activeStepIndex={player.stepIndex}
-                      liveStepIndex={player.liveStepIndex}
-                      onGoToStep={(idx) => {
-                        player.goToStep(idx);
-                        setBlackoutActive(false);
-                      }}
-                    />
-                  ) : (
-                    <>
-                      {ownReturn &&
-                        player.currentSong === ownReturn.sermon && (
-                          <div className="shrink-0 px-4 pt-2 pb-2.5 mb-2.5 border-b border-border">
+                    {player.currentSong?.isGraphic ? (
+                      <GraphicSlides
+                        currentSong={player.currentSong}
+                        activeStepIndex={player.stepIndex}
+                        liveStepIndex={player.liveStepIndex}
+                        isLive={player.liveSong?.id === player.currentSong.id}
+                        blackout={blackoutActive}
+                        paused={slideshowPaused}
+                        video={
+                          liveVideo &&
+                          player.liveSong?.id === player.currentSong.id
+                            ? {
+                                imageId: liveVideo.id,
+                                view: video,
+                                onToggle: () => videoStore.toggle(),
+                                onSeek: (seconds) => videoStore.seek(seconds),
+                              }
+                            : undefined
+                        }
+                        onTogglePause={() =>
+                          setPausedGraphicId(
+                            slideshowPaused ? null : liveGraphicId,
+                          )
+                        }
+                        onGoToStep={(idx) => {
+                          player.goToStep(idx);
+                          setBlackoutActive(false);
+                        }}
+                        onEdit={
+                          currentGraphicFolder
+                            ? () =>
+                                openGraphicsEditor(currentGraphicFolder, false)
+                            : undefined
+                        }
+                      />
+                    ) : player.currentSong?.isText ? (
+                      <TextSlides
+                        currentSong={player.currentSong}
+                        plan={player.plan}
+                        activeStepIndex={player.stepIndex}
+                        liveStepIndex={player.liveStepIndex}
+                        onGoToStep={(idx) => {
+                          player.goToStep(idx);
+                          setBlackoutActive(false);
+                        }}
+                      />
+                    ) : player.currentSong &&
+                      !player.currentSong.isBible &&
+                      !player.currentSong.isMessage ? (
+                      <SongChunks
+                        currentSong={player.currentSong}
+                        plan={player.plan}
+                        activeStepIndex={player.stepIndex}
+                        liveStepIndex={player.liveStepIndex}
+                        onGoToStep={(idx) => {
+                          player.goToStep(idx);
+                          setBlackoutActive(false);
+                        }}
+                      />
+                    ) : (
+                      <>
+                        {ownReturn &&
+                          player.currentSong === ownReturn.sermon && (
+                            <div className="shrink-0 px-4 pt-2 pb-2.5 mb-2.5 border-b border-border">
+                              <button
+                                onClick={returnToOwn}
+                                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded border border-primary/50 bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
+                              >
+                                <Icon name="ArrowLeft" size={13} />
+                                {t.sectionsList.backToExcerpt}
+                              </button>
+                            </div>
+                          )}
+                        {canParallel && (
+                          <div className="shrink-0 flex items-center justify-end px-4 pt-1.5 pb-1">
                             <button
-                              onClick={returnToOwn}
-                              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded border border-primary/50 bg-primary/10 text-primary transition-colors hover:bg-primary hover:text-white"
+                              onClick={() => setBibleParallel(!bibleParallel)}
+                              aria-pressed={bibleParallel}
+                              title={t.sectionsList.bothBiblesHint}
+                              className={`flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold rounded border transition-colors ${
+                                bibleParallel
+                                  ? "bg-primary border-primary text-white hover:bg-primary-hover"
+                                  : "border-border text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+                              }`}
                             >
-                              <Icon name="ArrowLeft" size={13} />
-                              {t.sectionsList.backToExcerpt}
+                              <Icon name="Columns2" size={12} />
+                              {t.sectionsList.bothBibles}
                             </button>
                           </div>
                         )}
-                      {canParallel && (
-                        <div className="shrink-0 flex items-center justify-end px-4 pt-1.5 pb-1">
-                          <button
-                            onClick={() => setBibleParallel(!bibleParallel)}
-                            aria-pressed={bibleParallel}
-                            title={t.sectionsList.bothBiblesHint}
-                            className={`flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-semibold rounded border transition-colors ${
-                              bibleParallel
-                                ? "bg-primary border-primary text-white hover:bg-primary-hover"
-                                : "border-border text-text-secondary hover:bg-surface-hover hover:text-text-primary"
-                            }`}
-                          >
-                            <Icon name="Columns2" size={12} />
-                            {t.sectionsList.bothBibles}
-                          </button>
-                        </div>
-                      )}
-                      {parallelColumns && currentBible ? (
-                        <ParallelBibleList
-                          columns={parallelColumns}
-                          currentKey={currentBible.bibleKey}
-                          activeSectionIndex={activeSectionIndex}
-                          mark={suggestionMark}
-                          live={parallelLive}
-                          onPick={pickParallelVerse}
-                          options={BIBLE_KEYS.map((key) => ({
-                            value: key,
-                            label: availableBibles.includes(key)
-                              ? BIBLE_LABELS[key]
-                              : t.sectionsList.bibleNotDownloaded(
-                                  BIBLE_LABELS[key],
-                                ),
-                            disabled: !availableBibles.includes(key),
-                          }))}
-                          onChangeColumn={changeParallelColumn}
-                        />
-                      ) : (
-                        <SectionsList
-                          currentSong={player.currentSong}
-                          activeSectionIndex={activeSectionIndex}
-                          liveSectionIndex={player.liveSectionIndex}
-                          mark={suggestionMark}
-                          onGoToSection={(idx) => {
-                            player.goToSection(idx);
-                            setBlackoutActive(false);
-                          }}
-                          onOpenSermonParagraph={
-                            ownSermon
-                              ? (pnum) =>
-                                  void openSermonAtParagraph(
-                                    ownSermon.dateKey,
-                                    ownSermon.title,
-                                    pnum,
-                                  )
-                              : undefined
-                          }
-                        />
-                      )}
-                    </>
-                  )}
-                </>
-              )}
+                        {parallelColumns && currentBible ? (
+                          <ParallelBibleList
+                            columns={parallelColumns}
+                            currentKey={currentBible.bibleKey}
+                            activeSectionIndex={activeSectionIndex}
+                            mark={suggestionMark}
+                            quote={shownQuote}
+                            live={parallelLive}
+                            onPick={pickParallelVerse}
+                            options={BIBLE_KEYS.map((key) => ({
+                              value: key,
+                              label: availableBibles.includes(key)
+                                ? BIBLE_LABELS[key]
+                                : t.sectionsList.bibleNotDownloaded(
+                                    BIBLE_LABELS[key],
+                                  ),
+                              disabled: !availableBibles.includes(key),
+                            }))}
+                            onChangeColumn={changeParallelColumn}
+                          />
+                        ) : (
+                          <SectionsList
+                            currentSong={player.currentSong}
+                            activeSectionIndex={activeSectionIndex}
+                            liveSectionIndex={player.liveSectionIndex}
+                            mark={suggestionMark}
+                            quote={shownQuote}
+                            onGoToSection={(idx) => {
+                              player.goToSection(idx);
+                              setBlackoutActive(false);
+                            }}
+                            onOpenSermonParagraph={
+                              ownSermon
+                                ? (pnum) =>
+                                    void openSermonAtParagraph(
+                                      ownSermon.dateKey,
+                                      ownSermon.title,
+                                      pnum,
+                                    )
+                                : undefined
+                            }
+                          />
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+              </PanelBoundary>
               <div className="shrink-0 border-t border-border">
                 <ActionBar
                   hasSong={!!player.currentSong}
@@ -2267,32 +2375,22 @@ function HomeContent({
                 <div className="@container m-auto w-full flex flex-wrap justify-center items-start gap-2">
                   {OUTPUT_IDS.map((id) => (
                     <div key={id} {...previewSlot(id)}>
-                      <OutputPreview
-                        id={id}
-                        def={outputs[id]}
-                        html={previewFrames[id].html}
-                        blackoutActive={previewFrames[id].blackout}
-                        media={previewFrames[id].media}
-                        group={liveGroup}
-                        dividerWidth={dividerWidth}
-                        positionText={id === "out2" ? positionText : undefined}
-                        displays={displays}
-                        displaysRead={displaysRead}
-                        selectedDisplayId={
-                          id === "out1" ? selectedDisplayId : selectedDisplayId2
-                        }
-                        setSelectedDisplayId={
-                          id === "out1"
-                            ? setSelectedDisplayId
-                            : setSelectedDisplayId2
-                        }
-                        hdmiActive={id === "out1" ? hdmiActive : hdmi2Active}
-                        onToggleHdmi={id === "out1" ? toggleHdmi : toggleHdmi2}
-                        onRefreshDisplays={refreshDisplays}
-                        netStatus={netStatus[id]}
-                        netBusy={netBusy}
-                        onToggleNet={() => toggleNet(id)}
-                      />
+                      <PanelBoundary name={id} resetKey={player.liveSong}>
+                        <OutputPreview
+                          id={id}
+                          def={outputs[id]}
+                          html={previewFrames[id].html}
+                          blackoutActive={previewFrames[id].blackout}
+                          media={previewFrames[id].media}
+                          group={liveGroup}
+                          dividerWidth={dividerWidth}
+                          positionText={id === "out2" ? positionText : undefined}
+                          projector={projectors[id]}
+                          netStatus={netStatus[id]}
+                          netBusy={netBusy}
+                          onToggleNet={() => toggleNet(id)}
+                        />
+                      </PanelBoundary>
                     </div>
                   ))}
                 </div>
@@ -2305,16 +2403,27 @@ function HomeContent({
               preferredSize={rightSizes ? undefined : "45%"}
               minSize={160}
             >
-              <LivePanel
-                live={live}
-                bookName={liveBookName}
-                onOpen={openLiveSuggestion}
-              />
+              <PanelBoundary name="live" resetKey={live.listening}>
+                <LivePanel
+                  live={live}
+                  bookName={liveBookName}
+                  onOpen={openLiveSuggestion}
+                />
+              </PanelBoundary>
             </Allotment.Pane>
             </Allotment>
           </Allotment.Pane>
         </Allotment>
       </div>
+      {docImport && (
+        <DocumentImportDialog
+          key={docImport.id}
+          state={docImport}
+          folders={selectedFolders}
+          onCancel={closeDocumentImport}
+          onConfirm={addImportedFolder}
+        />
+      )}
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -2343,31 +2452,80 @@ function HomeContent({
         onChangeRemoteEnabled={setRemoteEnabled}
         remoteStatus={remoteStatus}
       />
-      {freshOffers.length > 0 && !contentPickerOpen && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2.5 rounded-lg bg-surface border border-primary/40 shadow-xl">
-          <Icon name="Sparkles" size={15} className="shrink-0 text-primary" />
-          <span className="text-xs text-text-secondary">
-            {t.offers.newContentAvailable}{" "}
-            <span className="font-semibold text-text-primary">
-              {freshOffers.join(", ")}
-            </span>
-          </span>
-          <button
-            onClick={() => {
-              dismissOffers();
-              setContentPickerOpen(true);
-            }}
-            className="px-2.5 py-1 text-xs font-semibold rounded bg-primary text-white transition-colors hover:bg-primary-hover"
-          >
-            {t.offers.download}
-          </button>
-          <button
-            onClick={dismissOffers}
-            title={t.offers.notNow}
-            className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
-          >
-            <Icon name="X" size={12} />
-          </button>
+      {(showLostScreens ||
+        syncIssues ||
+        showDamaged ||
+        songConflict ||
+        freshOffers.length > 0) &&
+        !contentPickerOpen && (
+        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2">
+          {showLostScreens && (
+            <WarningNotice
+              lines={lostScreens.names.map(t.lostScreen.disconnected)}
+              footnote={t.lostScreen.comesBack}
+              onDismiss={() => setDismissedLossAt(lostScreens.lastLossAt)}
+            />
+          )}
+          {syncIssues && (
+            <DataSyncNotice
+              result={syncIssues}
+              onDismiss={onDismissSyncIssues}
+            />
+          )}
+          {songConflict && (
+            <WarningNotice
+              lines={[t.songSave.changedElsewhere]}
+              footnote={
+                songConflict === "save"
+                  ? t.songSave.saveConflict
+                  : t.songSave.deleteConflict
+              }
+              onDismiss={() => setSongConflict(null)}
+            />
+          )}
+          {showDamaged && (
+            <WarningNotice
+              lines={[
+                t.damagedSongs.skipped(
+                  damagedSongs.slice(0, DAMAGED_NAMES_SHOWN).join(", "),
+                  Math.max(0, damagedSongs.length - DAMAGED_NAMES_SHOWN),
+                ),
+              ]}
+              footnote={t.damagedSongs.kept}
+              onDismiss={() => setDamagedDismissed(true)}
+            />
+          )}
+          {freshOffers.length > 0 && (
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-lg bg-surface border border-primary/40 shadow-xl">
+              <Icon
+                name="Sparkles"
+                size={15}
+                className="shrink-0 text-primary"
+              />
+              <span className="text-xs text-text-secondary">
+                {t.offers.newContentAvailable}{" "}
+                <span className="font-semibold text-text-primary">
+                  {freshOffers.join(", ")}
+                </span>
+              </span>
+              <button
+                onClick={() => {
+                  dismissOffers();
+                  setContentPickerOpen(true);
+                }}
+                className="px-2.5 py-1 text-xs font-semibold rounded bg-primary text-white transition-colors hover:bg-primary-hover"
+              >
+                {t.offers.download}
+              </button>
+              <button
+                onClick={dismissOffers}
+                title={t.offers.notNow}
+                className="w-6 h-6 flex items-center justify-center rounded text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
+              >
+                <Icon name="X" size={12} />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -2393,6 +2551,7 @@ import {
   bootstrap,
   NO_CACHE_ERROR,
   type BootstrapProgress,
+  type SyncResult,
 } from "./lib/cloudData";
 
 type Stage = "checking" | "auth" | "picker" | "booting" | "ready";
@@ -2415,13 +2574,18 @@ export default function Home() {
     ratio: 0,
   });
   const [bootError, setBootError] = useState<string | null>(null);
+  const [syncIssues, setSyncIssues] = useState<SyncResult | null>(null);
 
   const startBoot = (sel: ContentSelection) => {
     setSelection(sel);
     localStorage.setItem(LS_KEYS.contentSelection, JSON.stringify(sel));
     setStage("booting");
     bootstrap((p) => setBootProgress(p), sel)
-      .then(() => setStage("ready"))
+      .then((result) => {
+        const failed = result.stale.length + result.missing.length > 0;
+        setSyncIssues(failed ? result : null);
+        setStage("ready");
+      })
       .catch((err: Error) =>
         setBootError(
           err?.message === NO_CACHE_ERROR
@@ -2560,10 +2724,17 @@ export default function Home() {
   }
 
   return (
-    <HomeContent
-      identity={identity}
-      selection={selection}
-      onChangeSelection={startBoot}
-    />
+    <ErrorBoundary
+      name="app"
+      fallback={(retry) => <AppCrash onContinue={retry} />}
+    >
+      <HomeContent
+        identity={identity}
+        selection={selection}
+        onChangeSelection={startBoot}
+        syncIssues={syncIssues}
+        onDismissSyncIssues={() => setSyncIssues(null)}
+      />
+    </ErrorBoundary>
   );
 }

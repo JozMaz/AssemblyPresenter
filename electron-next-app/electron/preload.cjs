@@ -12,7 +12,12 @@ contextBridge.exposeInMainWorld("api", {
   setLanguage: (lang) => ipcRenderer.send("set-language", lang),
   popupMenu: (items) => ipcRenderer.invoke("popup-menu", items),
   writeClipboard: (text) => ipcRenderer.invoke("write-clipboard", text),
-  getDisplays: () => ipcRenderer.invoke("get-displays"),
+  getScreens: () => ipcRenderer.invoke("get-screens"),
+  onScreens: (cb) => {
+    const listener = (_, screens) => cb(screens);
+    ipcRenderer.on("screens", listener);
+    return () => ipcRenderer.off("screens", listener);
+  },
   openHdmi: (displayId) => ipcRenderer.invoke("open-hdmi", displayId),
   updateHdmi: (html) => ipcRenderer.send("update-hdmi", html),
   closeHdmi: () => ipcRenderer.send("close-hdmi"),
@@ -66,6 +71,8 @@ contextBridge.exposeInMainWorld("api", {
   readSongBook: (book) => ipcRenderer.invoke("read-songbook", book),
   writeSongBook: (book, data) =>
     ipcRenderer.invoke("write-songbook", book, data),
+  changeSong: (book, name, change) =>
+    ipcRenderer.invoke("change-song", book, name, change),
   readBible: (bible) => ipcRenderer.invoke("read-bible", bible),
   readMessageTitles: () => ipcRenderer.invoke("read-message-titles"),
   readMessageText: (dateKey) =>
@@ -117,6 +124,8 @@ contextBridge.exposeInMainWorld("api", {
   liveAudio: (chunk) => ipcRenderer.send("live-audio", chunk),
   liveBible: (key) => ipcRenderer.send("live-bible", key),
   liveClear: () => ipcRenderer.send("live-clear"),
+  analyseDocument: (paragraphs) =>
+    ipcRenderer.invoke("document-analyse", paragraphs),
   onLiveEvent: (cb) => {
     const listener = (_, message) => cb(message);
     ipcRenderer.on("live-event", listener);

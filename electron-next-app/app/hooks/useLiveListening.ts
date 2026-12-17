@@ -129,8 +129,10 @@ export function useLiveListening(preferredBible: string) {
         setState(event.state);
         setReason(event.state === "error" ? (event.reason ?? null) : null);
       } else if (event.type === "transcript") {
+        if (!active.current) return;
         setTranscript({ final: event.final, partial: event.partial, offset: event.offset ?? 0 });
       } else if (event.type === "suggestions") {
+        if (!active.current) return;
         setSuggestions(event.items);
       } else if (event.type === "loaded" && event.part === "sermons") {
         setSermonsReady(true);
@@ -214,7 +216,10 @@ export function useLiveListening(preferredBible: string) {
         });
         source = context.createMediaStreamSource(current.stream);
       }
-      if (capture.current !== current) return;
+      if (capture.current !== current) {
+        current.stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const tap = new AudioWorkletNode(context, "pcm-tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
       const mute = context.createGain();
       mute.gain.value = 0;

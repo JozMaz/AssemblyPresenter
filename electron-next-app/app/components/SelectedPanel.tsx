@@ -9,13 +9,17 @@ import {
   moveFolder,
   newFolder,
   songEntryKey,
+  uniqueName,
   type SelectedEntry,
   type SelectedFolder,
 } from "../lib/selection";
 import { useI18n } from "../lib/i18n/context";
+import { latestBlink, type LiveBlink } from "../lib/liveBlink";
+import LiveBlinkMark from "./LiveBlinkMark";
 import Icon, { type IconName } from "./Icon";
 import SongListRow from "./SongListRow";
 import ConfirmDialog from "./ConfirmDialog";
+import { hasDraggedFiles } from "../lib/graphicsImport";
 
 interface SelectedPanelProps {
   customSongs: ApiItem[];
@@ -24,6 +28,7 @@ interface SelectedPanelProps {
   activeKey: string | null;
   liveKey: string | null;
   selectedKeys: Set<string>;
+  blinks: Map<string, LiveBlink>;
   onOpen: (entry: SelectedEntry, goLive: boolean) => void;
   onShow: (item: ApiItem) => void;
   onPlay: (item: ApiItem) => void;
@@ -38,6 +43,7 @@ interface SelectedPanelProps {
   onDuplicateFolder: (id: string, name: string) => void;
   onDeleteFolder: (id: string) => void;
   onClearAll: () => void;
+  onImportDocument: (file: File) => void;
 }
 
 type Drag =
@@ -109,14 +115,6 @@ const MOUNTAIN_IDLE: MountainTone = {
   body: "bg-surface-secondary border-border-secondary group-hover:bg-surface-hover",
 };
 
-function uniqueName(base: string, folders: SelectedFolder[]): string {
-  const taken = new Set(folders.map((folder) => folder.name));
-  if (!taken.has(base)) return base;
-  let n = 2;
-  while (taken.has(`${base} (${n})`)) n++;
-  return `${base} (${n})`;
-}
-
 function FolderNameInput({
   initial,
   onDone,
@@ -164,6 +162,7 @@ export default function SelectedPanel({
   activeKey,
   liveKey,
   selectedKeys,
+  blinks,
   onOpen,
   onShow,
   onPlay,
@@ -174,6 +173,7 @@ export default function SelectedPanel({
   onDuplicateFolder,
   onDeleteFolder,
   onClearAll,
+  onImportDocument,
 }: SelectedPanelProps) {
   const { t } = useI18n();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -181,6 +181,8 @@ export default function SelectedPanel({
     null,
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [fileOver, setFileOver] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [over, setOver] = useState<string | null>(null);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -334,7 +336,7 @@ export default function SelectedPanel({
         onClick={() => onOpen(entry, false)}
         onDoubleClick={() => onOpen(entry, true)}
         title={t.selectedPanel.openOrGoLive}
-        className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
+        className={`relative flex items-center gap-1.5 px-1.5 py-0.5 rounded border transition-colors cursor-pointer ${
           isDragged ? "opacity-40" : ""
         } ${
           isOver
@@ -346,6 +348,7 @@ export default function SelectedPanel({
                 : "bg-surface-secondary border-border hover:bg-surface-hover"
         }`}
       >
+        <LiveBlinkMark blink={blinks.get(rowId)} className="-inset-px" />
         <Icon
           name="GripVertical"
           size={12}
@@ -407,6 +410,7 @@ export default function SelectedPanel({
       !active && items.some((entry) => keyMatches(entry.key, liveKey));
     const hasActive =
       !active && items.some((entry) => keyMatches(entry.key, activeKey));
+    const blink = active ? null : latestBlink(blinks, items.map(entryRowId));
     return (
       <div
         key={id ?? ""}
@@ -472,6 +476,10 @@ export default function SelectedPanel({
       >
         <Mountain
           tone={isOver ? MOUNTAIN_OVER : active ? MOUNTAIN_ACTIVE : MOUNTAIN_IDLE}
+        />
+        <LiveBlinkMark
+          blink={blink}
+          className="inset-x-2.5 inset-y-0.5 rounded-full"
         />
         {!folder && <Icon name="Inbox" size={11} className="shrink-0" />}
         {editing ? (
@@ -545,7 +553,35 @@ export default function SelectedPanel({
         : t.selectedPanel.pickFolder;
 
   return (
-    <div className="h-full flex flex-col bg-surface overflow-hidden">
+    <div
+      onDragOver={(e) => {
+        if (drag || !hasDraggedFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        if (!fileOver) setFileOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setFileOver(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (drag || !hasDraggedFiles(e)) return;
+        e.preventDefault();
+        setFileOver(false);
+        const file = e.dataTransfer.files[0];
+        if (file) onImportDocument(file);
+      }}
+      className="relative h-full flex flex-col bg-surface overflow-hidden"
+    >
+      {fileOver && (
+        <div className="absolute inset-1 z-20 pointer-events-none rounded-md border-2 border-dashed border-primary bg-primary/10 flex flex-col items-center justify-center gap-2 text-primary">
+          <Icon name="FileUp" size={28} />
+          <span className="text-xs font-semibold px-4 text-center">
+            {t.documentImport.dropHint}
+          </span>
+        </div>
+      )}
       <ConfirmDialog
         open={confirmClear}
         title={t.selectedPanel.confirmClearTitle}
@@ -610,6 +646,25 @@ export default function SelectedPanel({
               {t.selectedPanel.selected}
             </h2>
             <div className="flex items-center gap-1">
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".docx,.docm,.dotx,.dotm,.doc"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) onImportDocument(file);
+                }}
+              />
+              <button
+                onClick={() => fileInput.current?.click()}
+                title={t.documentImport.buttonHint}
+                className="px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary hover:text-white rounded transition-colors flex items-center gap-1"
+              >
+                <Icon name="FileUp" size={11} />
+                {t.documentImport.button}
+              </button>
               <button
                 onClick={createFolder}
                 title={t.selectedPanel.newFolderHint}

@@ -2,7 +2,7 @@ import http from "http";
 import os from "os";
 
 import { graphicsFilePath, graphicsMime } from "./graphics.js";
-import { serveFile, serveImmutable } from "./httpStatic.js";
+import { decodePath, guarded, serveFile, serveImmutable } from "./httpStatic.js";
 
 const GRAPHICS_PREFIX = "/graphics/";
 
@@ -142,7 +142,7 @@ function openStream(inst, req, res) {
 
 function listen(inst, port, root) {
   return new Promise((resolve) => {
-    const srv = http.createServer((req, res) => {
+    const srv = http.createServer(guarded((req, res) => {
       const url = new URL(req.url ?? "/", "http://localhost");
       if (url.pathname === "/events") {
         openStream(inst, req, res);
@@ -153,17 +153,17 @@ function listen(inst, port, root) {
         return;
       }
       if (url.pathname.startsWith(GRAPHICS_PREFIX)) {
-        let name = "";
-        try {
-          name = decodeURIComponent(url.pathname.slice(GRAPHICS_PREFIX.length));
-        } catch {
-          name = "";
-        }
+        const name = decodePath(url.pathname.slice(GRAPHICS_PREFIX.length)) ?? "";
         serveImmutable(req, res, graphicsFilePath(name), graphicsMime(name));
         return;
       }
-      serveFile(res, root, decodeURIComponent(url.pathname).replace(/^\/+/, ""));
-    });
+      const file = decodePath(url.pathname);
+      if (file === null) {
+        res.writeHead(400).end();
+        return;
+      }
+      serveFile(res, root, file.replace(/^\/+/, ""));
+    }));
 
     srv.requestTimeout = 0;
     srv.headersTimeout = 0;

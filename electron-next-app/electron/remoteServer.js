@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import http from "http";
 
-import { CORS, serveFile } from "./httpStatic.js";
+import { CORS, decodePath, guarded, serveFile } from "./httpStatic.js";
 import { localAddresses } from "./netOutput.js";
 
 const HEARTBEAT_MS = 15000;
@@ -197,12 +197,17 @@ function route(req, res) {
     return;
   }
 
-  serveFile(res, staticRoot, decodeURIComponent(p).replace(/^\/+/, ""));
+  const file = decodePath(p);
+  if (file === null) {
+    res.writeHead(400, CORS).end();
+    return;
+  }
+  serveFile(res, staticRoot, file.replace(/^\/+/, ""));
 }
 
 function listen(port) {
   return new Promise((resolve) => {
-    const srv = http.createServer(route);
+    const srv = http.createServer(guarded(route));
     srv.requestTimeout = 0;
     srv.headersTimeout = 0;
     srv.keepAliveTimeout = 0;

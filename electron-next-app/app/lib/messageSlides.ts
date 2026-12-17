@@ -5,7 +5,7 @@ const TEXT_WIDTH = VIEW_WIDTH * (1 - 2 * 0.02 - 2 * 0.04);
 const TEXT_HEIGHT = 860;
 const FULL_FONT = VIEW_WIDTH * 0.04 * 1.2;
 const LINE_HEIGHT = 1.3;
-const PARAGRAPH_GAP = 0.5;
+export const PARAGRAPH_GAP = 0.5;
 const TINY_LINES = 2;
 const TINY_CHARS = 120;
 const GROUP_CHARS = 400;
@@ -141,6 +141,13 @@ export function messageSlideHtml(parts: string[]): string | undefined {
       return `<div${style}>${text}</div>`;
     })
     .join("");
+}
+
+export function messageParagraphStarts(parts: string[]): number[] | undefined {
+  if (parts.length < 2) return undefined;
+  const starts = [0];
+  for (const part of parts.slice(0, -1)) starts.push(starts[starts.length - 1] + part.length + 1);
+  return starts;
 }
 
 export function sectionOfChunk(meta: MessageMeta, chunkIdx: number): number {

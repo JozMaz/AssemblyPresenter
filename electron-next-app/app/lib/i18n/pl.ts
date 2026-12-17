@@ -27,6 +27,7 @@ export const pl: Dict = {
     bibles: "Biblie",
     bible: "Biblia",
     messages: "Kazania",
+    hide: "Ukryj",
     sermons: "Kazania",
     sermonsLower: "kazania",
     songbooks: "Śpiewniki",
@@ -66,6 +67,37 @@ export const pl: Dict = {
     tokenExpired:
       "Token stracił ważność. Poproś administratora o nowy.",
     localDataMode: "Tryb danych lokalnych",
+  },
+
+  dataSync: {
+    stale: (names) =>
+      `Nie udało się zaktualizować: ${names}. Używam wersji zapisanej na tym komputerze.`,
+    missing: (names) =>
+      `Nie udało się pobrać: ${names}. Na razie niedostępne.`,
+    retry: "Aplikacja spróbuje ponownie przy następnym uruchomieniu.",
+    retryLater: "Spróbuj ponownie później.",
+  },
+
+  crash: {
+    appTitle: "Coś poszło nie tak",
+    appDetail:
+      "Projektor pokazuje ostatni obraz, dopóki nie klikniesz „Kontynuuj”. Pieśni, listy i ustawienia są bezpieczne — wystarczy ponownie otworzyć pieśń.",
+    appAction: "Kontynuuj",
+    panelTitle: "Nie można wyświetlić tej części",
+    panelDetail: "Reszta aplikacji działa dalej.",
+    panelAction: "Spróbuj ponownie",
+  },
+
+  lostScreen: {
+    disconnected: (name) => `Ekran „${name}” został odłączony.`,
+    comesBack:
+      "Gdy go podłączysz, obraz wróci sam. Aby użyć innego ekranu, kliknij „Wyłącz” i wybierz go z listy.",
+  },
+
+  damagedSongs: {
+    skipped: (names, more) =>
+      `Pominięto uszkodzone pieśni: ${names}${more > 0 ? ` i jeszcze ${more}` : ""}.`,
+    kept: "Pozostałe pieśni działają. Uszkodzone nie zostały usunięte.",
   },
 
   offers: {
@@ -144,6 +176,13 @@ export const pl: Dict = {
     saveFailed: "Zapis nie powiódł się — nic nie zostało zmienione.",
     saveRefused:
       "Zapis został odrzucony — nic nie zostało zmienione. Sprawdź dane i spróbuj ponownie.",
+    changedElsewhere:
+      "Ta pieśń została w międzyczasie zmieniona na innym komputerze.",
+    saveConflict:
+      "Nic nie zostało nadpisane. Zapisz jeszcze raz, aby zastąpić tamtą wersję, albo zamknij edytor i otwórz pieśń ponownie, aby ją zobaczyć.",
+    deleteConflict:
+      "Pieśń nie została usunięta. Usuń ją jeszcze raz, jeśli na pewno ma zniknąć.",
+    notSaved: "Nie zapisano",
     movedTo: (book) => `Przeniesiono do: ${book}`,
     movedToCloudFailed: (book) =>
       `Przeniesiono do: ${book} na tym urządzeniu, ale zapis w chmurze nie powiódł się.`,
@@ -215,6 +254,39 @@ export const pl: Dict = {
     dropOutOfFolder: "Upuść tutaj, aby wyjąć z folderu",
     liveInFolder: "Coś z tego folderu jest na wyjściu",
     activeInFolder: "Coś z tego folderu jest otwarte",
+  },
+
+  documentImport: {
+    button: "Import",
+    buttonHint:
+      "Importuj dokument Word (.docx): fragmenty Biblii, cytaty z kazań i pieśni trafią do nowego folderu",
+    dropHint: "Upuść tutaj dokument Word, aby go zaimportować",
+    title: "Import z dokumentu",
+    reading: "Czytam dokument…",
+    readingSlow:
+      "Pierwszy import wczytuje Biblię i kazania, może to potrwać kilka sekund",
+    folderName: "Nazwa folderu",
+    notesSkipped: (count) => `Pominięte notatki: ${count}`,
+    selectAll: "Zaznacz wszystko",
+    nothingFound:
+      "W tym dokumencie nie znaleziono niczego z Biblii, kazań ani śpiewników.",
+    statusOptional: "z notatek",
+    statusUnsure: "sprawdź śpiewnik",
+    statusJoined: "dołączone do powyższego",
+    statusDuplicate: "powtórzone",
+    statusMissingQuote: "nie znaleziono w kazaniach",
+    statusMissingSong: "brak w śpiewnikach",
+    statusMissingBible: "nie znaleziono w Biblii",
+    add: (count) => `Dodaj do wybranych (${count})`,
+    errorNotDocx: "Można importować tylko dokumenty Word (.docx).",
+    errorLegacy:
+      "Ten dokument jest w starym formacie Worda (.doc) lub jest chroniony hasłem. Otwórz go w Wordzie i zapisz jako .docx bez hasła.",
+    errorUnreadable: "Nie udało się odczytać dokumentu. Może być uszkodzony.",
+    errorTooLarge: "Dokument jest za duży, aby go zaimportować.",
+    errorNoLibrary:
+      "Biblie i kazania nie są jeszcze pobrane. Poczekaj, aż dane się wczytają, i spróbuj ponownie.",
+    errorDesktopOnly: "Import dokumentów działa tylko w aplikacji na komputer.",
+    errorFailed: "Nie udało się przeanalizować dokumentu.",
   },
 
   songRow: {
@@ -489,6 +561,9 @@ export const pl: Dict = {
   monitorPicker: {
     stopToChange: "Wyłącz wyjście, aby zmienić monitor",
     choose: "Wybierz monitor",
+    waiting: "Odłączony",
+    waitingHint: (name) =>
+      `Ekran „${name}” jest odłączony. Obraz wróci sam, gdy go podłączysz.`,
     noOtherMonitor: "Nie wykryto drugiego monitora.",
     connectProjector: "Podłącz projektor albo drugi ekran.",
     start: "Włącz",
@@ -847,6 +922,8 @@ export const pl: Dict = {
     notValidJson: (file) => `${file} nie jest poprawnym plikiem JSON.`,
     noSongsArray: (file) =>
       `${file} nie zawiera listy „songs” — czy to na pewno ten plik?`,
+    damagedSongs: (file, count, names) =>
+      `Nie zaimportowano ${file}, uszkodzone pieśni (${count}): ${names}.`,
     imported: (count, book) =>
       `Zaimportowano pieśni: ${count} do śpiewnika ${book} i wysłano do chmury.`,
     importedLocalOnly: (count) =>
