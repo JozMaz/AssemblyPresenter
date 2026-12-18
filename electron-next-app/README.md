@@ -102,6 +102,30 @@ to be saved as a plain .docx first.
 a phone on the same network — it browses, searches and advances the same
 player the keyboard drives.
 
+**Speaker controller.** A touch laptop at the front, with Assembly Presenter
+switched to speaker mode (Settings → App → "Use this computer as the speaker
+controller"), shows the speaker every slide of what is on the screen and moves
+it. Gallery pictures and PowerPoint slides come four in a row; the steps of a
+song, Bible passage or sermon are listed one under another. The big ◀ ▶
+buttons, a tap on a slide, a swipe, or the arrow and page keys of a clicker
+plugged into the laptop move the main computer. It follows whatever the
+operator used last: the item live in the main window, or a running PowerPoint
+slideshow. PowerPoint works on Windows only; it is driven through its own
+automation, so the slideshow window does not need to be in front, animation
+steps are shown, hidden slides are skipped, and the slides are exported as
+pictures as soon as a presentation is opened. Clicking into other programs,
+such as AnyDesk, changes nothing. The laptop finds the main computer on the
+local network (UDP port 7799), asks once to be allowed there, and from then on
+connects by itself, also after the main computer's address changes. In speaker
+mode the app starts with the system, opens full screen and keeps the screen
+awake; holding the logo for three seconds opens a menu to pair with another
+computer, install an update or leave speaker mode. On the main computer,
+Settings → App turns the controller on (it is off by default), chooses what the
+speaker may move (gallery, PowerPoint, songs, Bible, sermons, own texts, jumping
+by tap) and lists the paired laptops; a dot in the top bar shows that one is
+connected. While the text is hidden, the speaker sees that the screen is dark
+and cannot move it.
+
 **Editing.** Songs are edited in the app, with sections reordered and inserted
 in place. Edits save locally always; an admin token also syncs them to the
 cloud.
@@ -126,8 +150,10 @@ npm test               # unit tests in tests/ (Node's built-in runner, Node 22.1
 ```
 
 The tests cover the Word import (ZIP reading, document analysis, song matching,
-quote highlights), the checks on stored selections and the static file server
-used by the network outputs. They load the TypeScript sources directly through
+quote highlights), the checks on stored selections, the static file server
+used by the network outputs, and the speaker controller (routing between the
+app and PowerPoint, pairing, network discovery, the PowerPoint bridge against a
+fake helper process). They load the TypeScript sources directly through
 Node's type stripping, so nothing needs to be built first.
 
 ## Build installers
@@ -150,10 +176,12 @@ app/                 the Next.js UI
   hooks/             song player, remote control, delayed output, persistence
   lib/               outputs, slide splitting, search, access, i18n
   mobile/            the phone remote page
+  podium/            the speaker controller page
 electron/
   main.js            windows, IPC, data cache, config
   netOutput.js       IP output servers (from port 7777, +10 per output)
-  remoteServer.js    the phone remote (from port 7800)
+  remoteServer.js    the phone remote and the speaker controller (from port 7800)
+  podium/            speaker controller: pairing, discovery, routing, PowerPoint
   httpStatic.js      shared static serving
   atomicFile.js      write-then-rename for config and data files
   live/              the worker: live suggestions and Word document analysis

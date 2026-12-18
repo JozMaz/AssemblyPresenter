@@ -3,6 +3,7 @@ import {
   BrowserWindow,
   clipboard,
   dialog,
+  powerSaveBlocker,
   safeStorage,
   screen,
   shell,
@@ -10,12 +11,14 @@ import {
 } from "electron";
 import crypto from "crypto";
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { writeAtomic } from "./atomicFile.js";
 import { createDataLedger } from "./dataLedger.js";
 import { attachEditMenu, popupMenu } from "./editMenu.js";
 import {
+  graphicsFilePath,
   handleGraphicsProtocol,
   initGraphics,
   registerGraphicsScheme,
@@ -28,6 +31,16 @@ import { changeSong, readChange, replaceSongs } from "./songMerge.js";
 import { createSongbookStore } from "./songbookStore.js";
 import { initUpdater } from "./updater.js";
 import { initLive, shutdownLive } from "./liveMain.js";
+import {
+  createBeacon,
+  discover,
+  parseAddress,
+  probe,
+  requestPairing,
+} from "./podium/discovery.js";
+import { createPodiumHost } from "./podium/host.js";
+import { createPodiumLink } from "./podium/link.js";
+import { createPowerPointBridge } from "./podium/powerpoint.js";
 
 const CLOUD_DATA_URL =
   process.env.CHOIRPRESENTER_DATA_URL ||
@@ -45,6 +58,16 @@ const NET_ROOT = () =>
   app.isPackaged
     ? path.join(__dirname, "..", "out")
     : path.join(__dirname, "..", "public");
+
+const PODIUM_VIEW = () =>
+  path.join(__dirname, "..", "out", "podium.html");
+
+const POWERPOINT_SCRIPT = () =>
+  path
+    .join(__dirname, "podium", "powerpoint.ps1")
+    .replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+
+const PODIUM_SLIDES_DIR = () => path.join(app.getPath("userData"), "podium-ppt");
 
 const NET_BASE_PORT = 7777;
 
@@ -121,6 +144,9 @@ const LOCAL_DATA_MODE =
         fs.existsSync(path.join(API_BASE, "SongBooks", "new-song.json"));
 
 let mainWindow = null;
+let role = "main";
+let podiumHost = null;
+let podiumLink = null;
 
 const hdmiState = {
   1: { html: null, blackout: true, media: null, config: {} },
@@ -241,6 +267,57 @@ function createWindow() {
     );
     win.loadURL(devUrl);
   }
+}
+
+function createPodiumWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    title: "Assembly Presenter",
+    backgroundColor: TITLE_BAR.dark.color,
+    fullscreen: true,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      backgroundThrottling: false,
+    },
+  });
+  mainWindow = win;
+  attachEditMenu(win, L);
+  win.on("closed", () => {
+    mainWindow = null;
+  });
+  win.webContents.on("render-process-gone", (_, details) => {
+    console.error("[podium-window] renderer gone:", details.reason);
+    if (details.reason !== "clean-exit" && !win.isDestroyed()) {
+      win.webContents.reload();
+    }
+  });
+
+  if (app.isPackaged) {
+    win.loadFile(PODIUM_VIEW());
+  } else {
+    const devUrl = `http://localhost:${DEV_SERVER_PORT}/podium`;
+    win.webContents.on("did-fail-load", () =>
+      setTimeout(() => !win.isDestroyed() && win.loadURL(devUrl), 1000),
+    );
+    win.loadURL(devUrl);
+  }
+}
+
+async function startPodiumRole() {
+  podiumLink = createPodiumLink({
+    load: loadPodiumLink,
+    save: savePodiumLink,
+    device: await podiumDevice(),
+    discover,
+    probe,
+    requestPairing,
+  });
+  createPodiumWindow();
+  powerSaveBlocker.start("prevent-display-sleep");
+  setOpenAtLogin(true);
+  initUpdater(() => mainWindow);
 }
 
 function createHdmiWindow(targetBounds) {
@@ -414,20 +491,48 @@ ipcMain.on("net-media", (_, id, media) => netOutput.pushMedia(id, media));
 async function remoteAccessKey() {
   const cfg = await readConfig();
   if (typeof cfg.remoteKey === "string" && cfg.remoteKey) return cfg.remoteKey;
-  cfg.remoteKey = crypto.randomBytes(12).toString("base64url");
-  await writeConfig(cfg);
-  return cfg.remoteKey;
+  return updateConfig((fresh) => {
+    if (typeof fresh.remoteKey !== "string" || !fresh.remoteKey) {
+      fresh.remoteKey = crypto.randomBytes(12).toString("base64url");
+    }
+    return fresh.remoteKey;
+  });
 }
 
-ipcMain.handle("remote-start", async () =>
-  remoteServer.start(
-    REMOTE_BASE_PORT,
-    NET_ROOT(),
-    app.isPackaged ? null : DEV_SERVER_PORT,
-    await remoteAccessKey(),
-  ),
-);
-ipcMain.handle("remote-stop", () => remoteServer.stop());
+const remoteWants = { mobile: false, podium: false };
+let remoteError = null;
+let remoteSync = Promise.resolve();
+
+function syncRemoteServer() {
+  const run = remoteSync.then(async () => {
+    remoteServer.setMobileEnabled(remoteWants.mobile);
+    if (!remoteWants.mobile && !remoteWants.podium) {
+      remoteError = null;
+      return remoteServer.stop();
+    }
+    const result = await remoteServer.start(
+      REMOTE_BASE_PORT,
+      NET_ROOT(),
+      app.isPackaged ? null : DEV_SERVER_PORT,
+      await remoteAccessKey(),
+    );
+    remoteError = result.error ?? null;
+    return result;
+  });
+  remoteSync = run.catch((err) => {
+    console.error("[remote] server change failed:", err);
+  });
+  return run;
+}
+
+ipcMain.handle("remote-start", () => {
+  remoteWants.mobile = true;
+  return syncRemoteServer();
+});
+ipcMain.handle("remote-stop", () => {
+  remoteWants.mobile = false;
+  return syncRemoteServer();
+});
 ipcMain.handle("remote-status", () => remoteServer.status());
 ipcMain.on("remote-state", (_, state) => remoteServer.pushState(state));
 
@@ -448,6 +553,158 @@ remoteServer.onAsk((request) => {
 ipcMain.on("remote-answer", (_, id, payload) =>
   remoteServer.resolveAsk(id, payload),
 );
+
+function sendToApp(channel, payload) {
+  if (role !== "main" || !mainWindow || mainWindow.isDestroyed()) return false;
+  mainWindow.webContents.send(channel, payload);
+  return true;
+}
+
+function createHost() {
+  return createPodiumHost({
+    loadConfig: async () => (await readConfig()).podium,
+    saveConfig: (podium) =>
+      updateConfig((cfg) => {
+        cfg.podium = podium;
+      }),
+    server: {
+      setHandler: remoteServer.setPodiumHandler,
+      want: (on) => {
+        remoteWants.podium = on === true;
+        return syncRemoteServer();
+      },
+      status: () => ({ ...remoteServer.status(), error: remoteError }),
+    },
+    createBeacon: (getInfo) => createBeacon({ getInfo }),
+    createPowerPoint: (onState) =>
+      process.platform === "win32"
+        ? createPowerPointBridge({
+            scriptPath: POWERPOINT_SCRIPT(),
+            cacheDir: PODIUM_SLIDES_DIR(),
+            onState,
+          })
+        : null,
+    mediaPath: graphicsFilePath,
+    slidePath: (deck, n) => path.join(PODIUM_SLIDES_DIR(), deck, `${n}.png`),
+    sendToApp,
+  });
+}
+
+ipcMain.on("podium-feed", (_, feed) => podiumHost?.feed(feed));
+ipcMain.on("podium-pair-answer", (_, id, ok) => podiumHost?.answerPair(id, ok));
+ipcMain.handle("podium-settings", () => podiumHost?.settings() ?? null);
+ipcMain.handle(
+  "podium-set-enabled",
+  (_, enabled) => podiumHost?.setEnabled(enabled === true) ?? null,
+);
+ipcMain.handle(
+  "podium-set-permissions",
+  (_, permissions) => podiumHost?.setPermissions(permissions) ?? null,
+);
+ipcMain.handle("podium-remove-device", (_, id) =>
+  typeof id === "string" ? (podiumHost?.removeDevice(id) ?? null) : null,
+);
+ipcMain.handle("podium-become", () => switchRole("podium"));
+
+async function readRole() {
+  return (await readConfig()).role === "podium" ? "podium" : "main";
+}
+
+async function switchRole(next) {
+  await updateConfig((cfg) => {
+    if (next === "podium") cfg.role = "podium";
+    else delete cfg.role;
+  });
+  setOpenAtLogin(next === "podium");
+  app.relaunch();
+  app.quit();
+  return true;
+}
+
+function setOpenAtLogin(enabled) {
+  if (!app.isPackaged || process.platform === "linux") return;
+  try {
+    app.setLoginItemSettings({ openAtLogin: enabled });
+  } catch (err) {
+    console.error("[podium] start with the computer failed:", err);
+  }
+}
+
+async function loadPodiumLink() {
+  const raw = (await readConfig()).podiumLink;
+  if (!raw || typeof raw !== "object") return null;
+  let token = null;
+  if (typeof raw.tokenEnc === "string" && canEncrypt()) {
+    try {
+      token = safeStorage.decryptString(Buffer.from(raw.tokenEnc, "base64"));
+    } catch (err) {
+      console.error("[podium] stored pairing could not be read:", err);
+    }
+  } else if (typeof raw.token === "string") {
+    token = raw.token;
+  }
+  if (!token) return null;
+  return {
+    serverId: raw.serverId,
+    serverName: raw.serverName,
+    address: raw.address,
+    port: raw.port,
+    token,
+  };
+}
+
+function savePodiumLink(link) {
+  return updateConfig((cfg) => {
+    if (!link) {
+      delete cfg.podiumLink;
+      return;
+    }
+    const { token, ...rest } = link;
+    cfg.podiumLink = canEncrypt()
+      ? { ...rest, tokenEnc: safeStorage.encryptString(token).toString("base64") }
+      : { ...rest, token };
+  });
+}
+
+function podiumDevice() {
+  return updateConfig((cfg) => {
+    if (
+      typeof cfg.podiumDeviceId !== "string" ||
+      !/^[A-Za-z0-9_-]{8,64}$/.test(cfg.podiumDeviceId)
+    ) {
+      cfg.podiumDeviceId = crypto.randomBytes(12).toString("base64url");
+    }
+    return { id: cfg.podiumDeviceId, name: os.hostname() || "Laptop" };
+  });
+}
+
+const EMPTY_LINK_STATUS = { paired: false, serverName: "" };
+
+ipcMain.handle("podium-role", () => role);
+ipcMain.handle(
+  "podium-link-status",
+  () => podiumLink?.status() ?? EMPTY_LINK_STATUS,
+);
+ipcMain.handle("podium-link-find", () => podiumLink?.find() ?? []);
+ipcMain.handle("podium-link-pair", (_, where) => {
+  if (!podiumLink) return { ok: false, error: "unreachable" };
+  const target =
+    typeof where === "string"
+      ? parseAddress(where)
+      : parseAddress(`${where?.address}:${where?.port}`);
+  if (!target) return { ok: false, error: "address" };
+  return podiumLink.pair(target);
+});
+ipcMain.handle("podium-link-cancel", () => {
+  podiumLink?.cancelPairing();
+  return true;
+});
+ipcMain.handle("podium-link-resolve", () => podiumLink?.resolve() ?? null);
+ipcMain.handle("podium-link-forget", async () => {
+  await podiumLink?.forget();
+  return true;
+});
+ipcMain.handle("podium-exit", () => switchRole("main"));
 
 ipcMain.on("hdmi-set-config", (_, variant, config) => {
   const state = hdmiState[variant];
@@ -675,6 +932,19 @@ async function writeConfig(cfg) {
   await writeAtomic(CONFIG_PATH(), JSON.stringify(cfg, null, 2), "utf8");
 }
 
+let configQueue = Promise.resolve();
+
+function updateConfig(mutate) {
+  const run = configQueue.then(async () => {
+    const cfg = await readConfig();
+    const result = await mutate(cfg);
+    await writeConfig(cfg);
+    return result;
+  });
+  configQueue = run.catch(() => undefined);
+  return run;
+}
+
 function canEncrypt() {
   try {
     return safeStorage.isEncryptionAvailable();
@@ -704,18 +974,18 @@ async function readWriteTokenFromDisk() {
 }
 
 async function writeWriteTokenToDisk(token) {
-  const cfg = await readConfig();
-  delete cfg.writeToken;
-  delete cfg.tokenEnc;
+  await updateConfig((cfg) => {
+    delete cfg.writeToken;
+    delete cfg.tokenEnc;
 
-  if (token) {
-    if (canEncrypt()) {
-      cfg.tokenEnc = safeStorage.encryptString(token).toString("base64");
-    } else {
-      cfg.writeToken = token;
+    if (token) {
+      if (canEncrypt()) {
+        cfg.tokenEnc = safeStorage.encryptString(token).toString("base64");
+      } else {
+        cfg.writeToken = token;
+      }
     }
-  }
-  await writeConfig(cfg);
+  });
 }
 
 ipcMain.handle("get-write-token", async () => {
@@ -1063,12 +1333,13 @@ function pinOutputs(pinned) {
 
 let unpinTimer = null;
 
-app.on("browser-window-focus", () => {
+app.on("browser-window-focus", (_, win) => {
   if (unpinTimer) {
     clearTimeout(unpinTimer);
     unpinTimer = null;
   }
   pinOutputs(true);
+  if (win === mainWindow) podiumHost?.apFocused();
 });
 
 app.on("browser-window-blur", () => {
@@ -1093,6 +1364,7 @@ function closeOutputWindows() {
 }
 
 app.on("before-quit", () => {
+  podiumHost?.shutdown();
   closeOutputWindows();
   shutdownLive();
 });
@@ -1209,13 +1481,20 @@ async function migrateDataEpoch() {
   if (!wiped) return;
 
   try {
-    await writeConfig({ ...cfg, dataEpoch: DATA_EPOCH });
+    await updateConfig((fresh) => {
+      fresh.dataEpoch = DATA_EPOCH;
+    });
   } catch (err) {
     console.error("[data-epoch] config write failed:", err);
   }
 }
 
 app.whenReady().then(async () => {
+  role = await readRole();
+  if (role === "podium") {
+    await startPodiumRole();
+    return;
+  }
   await migrateDataEpoch();
   handleGraphicsProtocol();
   initGraphics(path.join(app.getPath("userData"), "graphics"));
@@ -1228,4 +1507,6 @@ app.whenReady().then(async () => {
     getKey: liveSpeechKey,
     confirm: liveConfirm,
   });
+  podiumHost = createHost();
+  void podiumHost.init();
 });

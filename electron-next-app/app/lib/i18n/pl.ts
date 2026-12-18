@@ -671,6 +671,98 @@ export const pl: Dict = {
       count === 1 ? "1 telefon połączony" : `Telefony połączone: ${count}`,
   },
 
+  podium: {
+    title: "Pilot dla mówcy",
+    hint: "Laptop z przodu z Assembly Presenterem w trybie mówcy pokazuje slajdy i pozwala mówcy je przesuwać: w galerii, w PowerPoincie albo w tym, co jest właśnie na ekranie.",
+    enable: "Zezwól na pilota dla mówcy",
+    permissions: "Czym mówca może sterować",
+    permissionLabels: {
+      gallery: "Galeria",
+      powerpoint: "PowerPoint",
+      song: "Pieśni",
+      bible: "Biblia",
+      message: "Kazania",
+      text: "Własne teksty",
+      jump: "Przejście do slajdu przez dotknięcie",
+    },
+    powerpointUnavailable: "PowerPointem można sterować tylko w systemie Windows.",
+    devices: "Sparowane laptopy",
+    noDevices:
+      "Żaden laptop nie jest jeszcze sparowany. Na laptopie z przodu otwórz Assembly Presentera, przełącz go na pilota dla mówcy i potwierdź tutaj.",
+    connected: "połączony",
+    notConnected: "niepołączony",
+    remove: "Usuń",
+    removeTitle: "Usunąć ten laptop?",
+    removeConfirm: (name) =>
+      `„${name}” nie będzie już sterować slajdami, dopóki nie zostanie ponownie sparowany.`,
+    serverError: (error) => `Nie udało się uruchomić: ${error}`,
+    speakerConnected: (count) =>
+      count === 1
+        ? "Pilot dla mówcy połączony"
+        : `Połączone piloty dla mówcy: ${count}`,
+    thisComputer: "Ten komputer jako pilot dla mówcy",
+    thisComputerHint:
+      "Zamienia ten komputer w pilota z przodu: uruchamia się razem z komputerem, otwiera się na pełnym ekranie i pokazuje tylko slajdy z przyciskami ◀ ▶.",
+    become: "Użyj tego komputera jako pilota dla mówcy",
+    becomeTitle: "Przełączyć na pilota dla mówcy?",
+    becomeConfirm:
+      "Assembly Presenter uruchomi się ponownie jako pilot dla mówcy. Aby wrócić, przytrzymaj logo w lewym górnym rogu przez 3 sekundy.",
+    pairTitle: "Sparować pilota dla mówcy?",
+    pairMessage: (name) =>
+      `„${name}” chce przesuwać slajdy z przodu. Zezwolić? To pytanie pojawi się tylko raz.`,
+    allow: "Zezwól",
+    deny: "Odmów",
+    searching: "Szukam komputera z tyłu…",
+    found: "Wybierz komputer z tyłu",
+    noneFound:
+      "Nie znaleziono jeszcze komputera. Na komputerze z tyłu musi działać Assembly Presenter z włączonym pilotem dla mówcy (Ustawienia → Aplikacja), w tej samej sieci.",
+    manual: "Albo wpisz jego adres",
+    manualPlaceholder: "np. 192.168.1.20",
+    connect: "Połącz",
+    waitingApproval: (name) => `Potwierdź na „${name}”…`,
+    waitingApprovalHint: "Na komputerze z tyłu pojawiło się pytanie.",
+    pairErrors: {
+      unreachable: "Nie można połączyć się z komputerem.",
+      refused: "Komputer z tyłu odmówił.",
+      busy: "Komputer z tyłu odpowiada właśnie innemu laptopowi. Spróbuj ponownie.",
+      timeout: "Nikt nie potwierdził na czas.",
+      cancelled: "Anulowano.",
+      address: "To nie jest prawidłowy adres.",
+    },
+    connecting: (name) => `Łączenie z ${name}…`,
+    lost: "Utracono połączenie, łączę ponownie…",
+    revoked: "Ten laptop został usunięty na komputerze z tyłu.",
+    pairAgain: "Sparuj ponownie",
+    nothing: "Nic nie jest na ekranie",
+    blackout: "Ekran jest wygaszony",
+    locked: "Tym steruje obsługa",
+    ended: "Koniec prezentacji",
+    preparing: "Przygotowuję podgląd…",
+    animation: (n, total) => `animacja ${n}/${total}`,
+    sources: {
+      none: "",
+      gallery: "Galeria",
+      powerpoint: "PowerPoint",
+      song: "Pieśń",
+      bible: "Biblia",
+      message: "Kazanie",
+      text: "Tekst",
+    },
+    menu: "Menu",
+    changeComputer: "Sparuj z innym komputerem",
+    changeTitle: "Sparować z innym komputerem?",
+    changeConfirm:
+      "Ten laptop zapomni komputer z tyłu i poszuka go ponownie.",
+    exitMode: "Wyłącz tryb pilota dla mówcy",
+    exitTitle: "Wyłączyć tryb pilota dla mówcy?",
+    exitConfirm: "Assembly Presenter uruchomi się ponownie jako zwykła aplikacja.",
+    installUpdate: (version) => `Zainstaluj aktualizację ${version}`,
+    close: "Zamknij",
+    holdHint: "Przytrzymaj przez 3 sekundy",
+    previous: "Poprzedni",
+    next: "Następny",
+  },
+
   outputPreview: {
     boxModePadding: "Według tekstu",
     boxModePaddingHint:

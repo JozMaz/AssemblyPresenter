@@ -54,6 +54,7 @@ import Checkbox from "./Checkbox";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon, { type IconName } from "./Icon";
 import LanguageSwitch from "./LanguageSwitch";
+import PodiumSettings from "./PodiumSettings";
 
 const footerFields = (
   t: Dict,
@@ -74,7 +75,7 @@ const footerSourceLabels = (t: Dict): Record<SongSource, string> => ({
 
 const SONG_SCOPES: SongSource[] = FOOTER_SOURCE_ORDER;
 
-type SettingsTab = "outputs" | "songbooks" | "bible" | "messages" | "app";
+export type SettingsTab = "outputs" | "songbooks" | "bible" | "messages" | "app";
 
 const settingsTabs = (
   t: Dict,
@@ -903,6 +904,7 @@ interface SettingsModalProps {
   remoteEnabled: boolean;
   onChangeRemoteEnabled: (enabled: boolean) => void;
   remoteStatus: RemoteStatus | null;
+  initialTab?: SettingsTab;
   identity: Identity | null;
   onOpenContentPicker: () => void;
   selection: ContentSelection;
@@ -929,6 +931,7 @@ export default function SettingsModal({
   remoteEnabled,
   onChangeRemoteEnabled,
   remoteStatus,
+  initialTab,
   identity,
   onOpenContentPicker,
   selection,
@@ -937,7 +940,12 @@ export default function SettingsModal({
   const { t } = useI18n();
   const THEME_OPTIONS = themeOptions(t);
   const TABS = settingsTabs(t);
-  const [tab, setTab] = useState<SettingsTab>("outputs");
+  const [tab, setTab] = useState<SettingsTab>(initialTab ?? "outputs");
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (open && initialTab) setTab(initialTab);
+  }
   const [songbook, setSongbook] = useState<SongSource>(SONG_SCOPES[0]);
   const [token, setToken] = useState("");
   const [savedToken, setSavedToken] = useState<string | null>(null);
@@ -1354,6 +1362,7 @@ export default function SettingsModal({
                   </p>
                 )}
               </div>
+              <PodiumSettings open={open && tab === "app"} card={card} />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="space-y-4">
                   <div className={card}>

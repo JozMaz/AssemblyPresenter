@@ -6,6 +6,7 @@ import { sectionLabel } from "../lib/songSchema";
 import type { SectionTypeLabels } from "../lib/songSchema";
 import type { OutputConfig } from "../lib/outputConfig";
 import { EMPTY_TEXT, planFor, type SongPlan } from "../lib/outputPlan";
+import { nextLiveStep } from "../lib/podium";
 import type { ApiItem } from "../lib/types";
 
 interface LivePosition {
@@ -331,6 +332,24 @@ export function useSongPlayer(config: OutputConfig) {
     });
   };
 
+  const stepLive = (itemId: string, move: "next" | "prev" | number) => {
+    setState((prev) => {
+      const live = prev.live;
+      if (!live || live.song.id !== itemId) return prev;
+      const plan = planFor(live.song, config);
+      const target = nextLiveStep(live.stepIndex, plan.steps.length, move);
+      if (target === null) return prev;
+      const following =
+        prev.currentSong?.id === live.song.id &&
+        prev.stepIndex === live.stepIndex;
+      return {
+        ...prev,
+        stepIndex: following ? target : prev.stepIndex,
+        live: moveLive(live, live.song, plan, target),
+      };
+    });
+  };
+
   const refreshItem = (
     item: ApiItem,
     mapStep?: (index: number, previous: ApiItem) => number,
@@ -456,6 +475,7 @@ export function useSongPlayer(config: OutputConfig) {
     goToSection,
     goToStep,
     advanceLive,
+    stepLive,
     refreshItem,
     dropItem,
     clearSelection,

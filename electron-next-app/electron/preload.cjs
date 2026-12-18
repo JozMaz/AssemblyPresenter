@@ -55,6 +55,45 @@ contextBridge.exposeInMainWorld("api", {
   },
   remoteAnswer: (id, payload) =>
     ipcRenderer.send("remote-answer", id, payload),
+
+  podiumFeed: (feed) => ipcRenderer.send("podium-feed", feed),
+  onPodiumCmd: (cb) => {
+    const listener = (_, cmd) => cb(cmd);
+    ipcRenderer.on("podium-cmd", listener);
+    return () => ipcRenderer.off("podium-cmd", listener);
+  },
+  onPodiumPairRequest: (cb) => {
+    const listener = (_, request) => cb(request);
+    ipcRenderer.on("podium-pair-request", listener);
+    return () => ipcRenderer.off("podium-pair-request", listener);
+  },
+  onPodiumPairClose: (cb) => {
+    const listener = (_, request) => cb(request);
+    ipcRenderer.on("podium-pair-close", listener);
+    return () => ipcRenderer.off("podium-pair-close", listener);
+  },
+  podiumPairAnswer: (id, ok) => ipcRenderer.send("podium-pair-answer", id, ok),
+  onPodiumStatus: (cb) => {
+    const listener = (_, status) => cb(status);
+    ipcRenderer.on("podium-status", listener);
+    return () => ipcRenderer.off("podium-status", listener);
+  },
+  podiumSettings: () => ipcRenderer.invoke("podium-settings"),
+  podiumSetEnabled: (enabled) =>
+    ipcRenderer.invoke("podium-set-enabled", enabled),
+  podiumSetPermissions: (permissions) =>
+    ipcRenderer.invoke("podium-set-permissions", permissions),
+  podiumRemoveDevice: (id) => ipcRenderer.invoke("podium-remove-device", id),
+  podiumBecome: () => ipcRenderer.invoke("podium-become"),
+
+  podiumRole: () => ipcRenderer.invoke("podium-role"),
+  podiumLinkStatus: () => ipcRenderer.invoke("podium-link-status"),
+  podiumLinkFind: () => ipcRenderer.invoke("podium-link-find"),
+  podiumLinkPair: (where) => ipcRenderer.invoke("podium-link-pair", where),
+  podiumLinkCancel: () => ipcRenderer.invoke("podium-link-cancel"),
+  podiumLinkResolve: () => ipcRenderer.invoke("podium-link-resolve"),
+  podiumLinkForget: () => ipcRenderer.invoke("podium-link-forget"),
+  podiumExit: () => ipcRenderer.invoke("podium-exit"),
   setHdmiConfig: (variant, config) =>
     ipcRenderer.send("hdmi-set-config", variant, config),
 

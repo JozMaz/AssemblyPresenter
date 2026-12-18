@@ -50,7 +50,7 @@ interface Options {
   ) => void;
 }
 
-const stepLabel = (
+export const stepLabel = (
   item: ApiItem,
   plan: SongPlan,
   index: number,
@@ -60,6 +60,14 @@ const stepLabel = (
   item.isText || item.isGraphic
     ? `${slide} ${(plan.steps[index]?.sectionIndex ?? index) + 1}`
     : sectionLabelFor(item, plan, index, types);
+
+export const stepLines = (
+  item: ApiItem,
+  step: SongPlan["steps"][number],
+): string[] =>
+  item.isText
+    ? richTextLines(step.preview.primary.join(""))
+    : step.preview.primary;
 
 const coarseMove = (player: Player, dir: "next" | "prev") => {
   if (player.currentSong?.isMessage) player.navigateParagraph(dir);
@@ -84,9 +92,7 @@ export function useRemoteControl({
     const plan = planFor(song, config);
     return plan.steps.map((step, index) => ({
       label: stepLabel(song, plan, index, t.remote.slide, t.sectionTypes),
-      lines: song.isText
-        ? richTextLines(step.preview.primary.join(""))
-        : step.preview.primary,
+      lines: stepLines(song, step),
       sectionIndex: step.sectionIndex,
       sectionStart: plan.sectionStart[step.sectionIndex] === index,
     }));

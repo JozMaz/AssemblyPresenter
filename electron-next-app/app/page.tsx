@@ -126,6 +126,8 @@ import {
 import { watchSystemTheme } from "./lib/theme";
 import { useSongPlayer } from "./hooks/useSongPlayer";
 import { useRemoteControl } from "./hooks/useRemoteControl";
+import { usePodiumFeed } from "./hooks/usePodiumFeed";
+import { usePodiumStatus } from "./hooks/usePodiumStatus";
 import { useLiveListening } from "./hooks/useLiveListening";
 import LivePanel from "./components/LivePanel";
 import { type LiveSuggestion, liveTone, type SuggestionMark } from "./lib/live";
@@ -172,7 +174,8 @@ import SectionsList from "./components/SectionsList";
 import ParallelBibleList, {
   type ParallelColumn,
 } from "./components/ParallelBibleList";
-import SettingsModal from "./components/SettingsModal";
+import SettingsModal, { type SettingsTab } from "./components/SettingsModal";
+import PodiumPairPrompt from "./components/PodiumPairPrompt";
 import OwnBrowser from "./components/OwnBrowser";
 import OwnEditor from "./components/OwnEditor";
 import OwnTextEditor from "./components/OwnTextEditor";
@@ -473,6 +476,7 @@ function HomeContent({
   const showLostScreens = lostScreens.lastLossAt > dismissedLossAt;
   const [blackoutActive, setBlackoutActive] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | undefined>();
   const [remoteEnabled, setRemoteEnabled] = usePersistedState<boolean>(
     LS_KEYS.remoteEnabled,
     false,
@@ -652,6 +656,9 @@ function HomeContent({
       });
     },
   });
+
+  usePodiumFeed({ player, config: playConfig, blackout: blackoutActive });
+  const podiumStatus = usePodiumStatus();
 
   const [livePanelOpen, setLivePanelOpen] = usePersistedState<boolean>(
     LS_KEYS.livePanel,
@@ -1887,9 +1894,18 @@ function HomeContent({
         <LoadingScreen progress={loadingProgress} leaving={!splashVisible} />
       )}
       <TopBar
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          setSettingsTab(undefined);
+          setSettingsOpen(true);
+        }}
         onOpenGuide={() => setGuideOpen(true)}
+        podiumConnected={podiumStatus.enabled ? podiumStatus.connected : 0}
+        onOpenPodium={() => {
+          setSettingsTab("app");
+          setSettingsOpen(true);
+        }}
       />
+      <PodiumPairPrompt />
       <GuideDialog
         open={guideOpen}
         onClose={closeGuide}
@@ -2462,6 +2478,7 @@ function HomeContent({
         remoteEnabled={remoteEnabled}
         onChangeRemoteEnabled={setRemoteEnabled}
         remoteStatus={remoteStatus}
+        initialTab={settingsTab}
       />
       {(showLostScreens ||
         syncIssues ||

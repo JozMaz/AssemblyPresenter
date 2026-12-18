@@ -10,9 +10,16 @@ import ShortcutsHelp from "./ShortcutsHelp";
 interface TopBarProps {
   onOpenSettings: () => void;
   onOpenGuide: () => void;
+  podiumConnected?: number;
+  onOpenPodium?: () => void;
 }
 
-export default function TopBar({ onOpenSettings, onOpenGuide }: TopBarProps) {
+export default function TopBar({
+  onOpenSettings,
+  onOpenGuide,
+  podiumConnected = 0,
+  onOpenPodium,
+}: TopBarProps) {
   const { t } = useI18n();
   const update = useAppUpdate();
 
@@ -44,6 +51,17 @@ export default function TopBar({ onOpenSettings, onOpenGuide }: TopBarProps) {
             <span className="text-xs font-semibold">
               {t.appUpdate.install(update.state.version ?? "")}
             </span>
+          </button>
+        )}
+        {podiumConnected > 0 && (
+          <button
+            onClick={onOpenPodium}
+            className="flex items-center gap-1.5 px-2 py-1 rounded-md text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-colors"
+            title={t.podium.speakerConnected(podiumConnected)}
+            aria-label={t.podium.speakerConnected(podiumConnected)}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-success" />
+            <Icon name="Presentation" size={16} />
           </button>
         )}
         <ShortcutsHelp onOpenGuide={onOpenGuide} />

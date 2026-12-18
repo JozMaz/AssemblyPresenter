@@ -15,6 +15,18 @@ import type {
   RemoteCommand,
   RemoteState,
 } from "./remoteTypes";
+import type {
+  PodiumAppCommand,
+  PodiumFeed,
+  PodiumFound,
+  PodiumLinkStatus,
+  PodiumPairRequest,
+  PodiumPairResult,
+  PodiumPermissions,
+  PodiumSettings,
+  PodiumStatus,
+  PodiumTarget,
+} from "./podium";
 
 export interface DisplayInfo {
   id: number;
@@ -199,6 +211,31 @@ declare global {
       onLiveEvent: (cb: (event: LiveEvent) => void) => () => void;
       onRemoteAsk: (cb: (ask: RemoteAsk) => void) => () => void;
       remoteAnswer: (id: number, payload: RemoteAnswer | null) => void;
+      podiumFeed: (feed: PodiumFeed) => void;
+      onPodiumCmd: (cb: (cmd: PodiumAppCommand) => void) => () => void;
+      onPodiumPairRequest: (
+        cb: (request: PodiumPairRequest) => void,
+      ) => () => void;
+      onPodiumPairClose: (cb: (request: { id: number }) => void) => () => void;
+      podiumPairAnswer: (id: number, ok: boolean) => void;
+      onPodiumStatus: (cb: (status: PodiumStatus) => void) => () => void;
+      podiumSettings: () => Promise<PodiumSettings | null>;
+      podiumSetEnabled: (enabled: boolean) => Promise<PodiumSettings | null>;
+      podiumSetPermissions: (
+        permissions: Partial<PodiumPermissions>,
+      ) => Promise<PodiumSettings | null>;
+      podiumRemoveDevice: (id: string) => Promise<PodiumSettings | null>;
+      podiumBecome: () => Promise<boolean>;
+      podiumRole: () => Promise<"main" | "podium">;
+      podiumLinkStatus: () => Promise<PodiumLinkStatus>;
+      podiumLinkFind: () => Promise<PodiumFound[]>;
+      podiumLinkPair: (
+        where: string | { address: string; port: number },
+      ) => Promise<PodiumPairResult>;
+      podiumLinkCancel: () => Promise<boolean>;
+      podiumLinkResolve: () => Promise<PodiumTarget | null>;
+      podiumLinkForget: () => Promise<boolean>;
+      podiumExit: () => Promise<boolean>;
       setHdmiConfig: (
         variant: 1 | 2,
         config: {

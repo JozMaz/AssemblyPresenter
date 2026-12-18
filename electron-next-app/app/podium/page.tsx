@@ -1,0 +1,398 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import AppLogo from "../components/AppLogo";
+import ConfirmDialog from "../components/ConfirmDialog";
+import Icon from "../components/Icon";
+import { useAppUpdate } from "../hooks/useAppUpdate";
+import { isLang } from "../lib/i18n";
+import { useI18n } from "../lib/i18n/context";
+import { keyToStep, swipeToStep, type PodiumState } from "../lib/podium";
+import PodiumGrid from "./PodiumGrid";
+import PodiumSetup from "./PodiumSetup";
+import { usePodiumConnection } from "./usePodiumConnection";
+
+const HOLD_MS = 3000;
+const REFUSED_FLASH_MS = 1200;
+
+type Confirm = "change" | "exit" | null;
+
+function blockedReason(state: PodiumState, t: ReturnType<typeof useI18n>["t"]): string | null {
+  if (state.source === "none") return t.podium.nothing;
+  if (!state.allowed) return t.podium.locked;
+  if (state.blackout) return t.podium.blackout;
+  return null;
+}
+
+export default function PodiumPage() {
+  const { t, lang, setLang } = useI18n();
+  const connection = usePodiumConnection();
+  const { phase, state, link, target, send } = connection;
+  const update = useAppUpdate();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [refused, setRefused] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const swipeStart = useRef<{ x: number; y: number; id: number } | null>(null);
+  const swiped = useRef(false);
+  const refusedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.remote = "1";
+    return () => {
+      delete document.documentElement.dataset.remote;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isLang(state.lang) && state.lang !== lang) setLang(state.lang);
+  }, [state.lang, lang, setLang]);
+
+  const blocked = blockedReason(state, t);
+  const live = phase === "connected" && link === "open";
+  const canStep = live && blocked === null;
+
+  const flashRefused = () => {
+    setRefused(true);
+    if (refusedTimer.current) clearTimeout(refusedTimer.current);
+    refusedTimer.current = setTimeout(() => setRefused(false), REFUSED_FLASH_MS);
+  };
+
+  const step = (dir: "next" | "prev") => {
+    if (!canStep) return;
+    if (dir === "next" && state.ended) return;
+    void send({ type: "step", dir }).then((ok) => {
+      if (!ok) flashRefused();
+    });
+  };
+
+  const jump = (index: number) => {
+    if (!canStep || !state.canJump || swiped.current) return;
+    void send({ type: "goto", index, deck: state.deck }).then((ok) => {
+      if (!ok) flashRefused();
+    });
+  };
+
+  const stepRef = useRef(step);
+  useEffect(() => {
+    stepRef.current = step;
+  });
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest("input, textarea, [contenteditable='true']")) return;
+      if (document.querySelector("[data-modal]")) return;
+      const dir = keyToStep(e.key);
+      if (!dir) return;
+      e.preventDefault();
+      if (!e.repeat) stepRef.current(dir);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (holdTimer.current) clearTimeout(holdTimer.current);
+      if (refusedTimer.current) clearTimeout(refusedTimer.current);
+    },
+    [],
+  );
+
+  const startHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(() => {
+      holdTimer.current = null;
+      setMenuOpen(true);
+    }, HOLD_MS);
+  };
+  const stopHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  };
+
+  const sourceLabel = t.podium.sources[state.source];
+  const total = state.tiles.length;
+  const position =
+    state.index >= 0 && total > 0 ? `${state.index + 1} / ${total}` : total > 0 ? `– / ${total}` : "";
+
+  const headline =
+    phase === "setup"
+      ? t.podium.title
+      : phase === "pairing"
+        ? t.podium.waitingApproval(connection.pairingWith)
+        : link === "revoked"
+          ? t.podium.revoked
+          : link !== "open"
+            ? target || link === "lost"
+              ? t.podium.lost
+              : t.podium.connecting(connection.serverName)
+            : state.title || blocked || "";
+
+  return (
+    <div className="fixed inset-0 flex flex-col bg-background text-text-primary select-none overscroll-none">
+      <header className="shrink-0 h-16 px-4 flex items-center gap-3 border-b border-border bg-surface">
+        <button
+          onPointerDown={startHold}
+          onPointerUp={stopHold}
+          onPointerLeave={stopHold}
+          onPointerCancel={stopHold}
+          onContextMenu={(e) => e.preventDefault()}
+          title={t.podium.holdHint}
+          aria-label={t.podium.menu}
+          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-lg touch-none"
+        >
+          <AppLogo className="w-9 h-9" />
+        </button>
+        <div className="flex-1 min-w-0">
+          {phase === "connected" && link === "open" && sourceLabel && (
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+              {sourceLabel}
+            </div>
+          )}
+          <h1 className="text-lg font-semibold truncate leading-tight">{headline}</h1>
+        </div>
+        {phase === "connected" && (
+          <div className="shrink-0 flex items-center gap-2 text-xs text-text-muted">
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                link === "open" ? "bg-success" : "bg-danger animate-pulse"
+              }`}
+            />
+            <span className="max-w-[14rem] truncate">{connection.serverName}</span>
+          </div>
+        )}
+      </header>
+
+      {phase === "setup" && (
+        <PodiumSetup error={connection.pairError} onPair={connection.pair} />
+      )}
+
+      {phase === "pairing" && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
+          <Icon name="Loader" size={36} className="animate-spin text-primary" />
+          <p className="text-lg font-semibold">
+            {t.podium.waitingApproval(connection.pairingWith)}
+          </p>
+          <p className="text-sm text-text-muted">{t.podium.waitingApprovalHint}</p>
+          <button
+            onClick={connection.cancelPairing}
+            className="mt-4 h-11 px-6 rounded-lg border border-border text-sm font-semibold text-text-secondary"
+          >
+            {t.common.cancel}
+          </button>
+        </div>
+      )}
+
+      {phase === "connected" && link === "revoked" && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
+          <Icon name="Link2Off" size={36} className="text-danger" />
+          <p className="text-lg font-semibold">{t.podium.revoked}</p>
+          <button
+            onClick={() => void connection.forget()}
+            className="mt-2 h-12 px-6 rounded-lg bg-primary text-white text-sm font-semibold"
+          >
+            {t.podium.pairAgain}
+          </button>
+        </div>
+      )}
+
+      {phase === "connected" && link !== "revoked" && (
+        <>
+          <main
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 touch-pan-y"
+            onPointerDown={(e) => {
+              swiped.current = false;
+              swipeStart.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+            }}
+            onPointerUp={(e) => {
+              const start = swipeStart.current;
+              swipeStart.current = null;
+              if (!start || start.id !== e.pointerId) return;
+              const dir = swipeToStep(e.clientX - start.x, e.clientY - start.y);
+              if (!dir) return;
+              swiped.current = true;
+              setTimeout(() => {
+                swiped.current = false;
+              }, 300);
+              step(dir);
+            }}
+            onPointerCancel={() => {
+              swipeStart.current = null;
+            }}
+          >
+            {target && state.tiles.length > 0 ? (
+              <>
+                {state.preparing && (
+                  <p className="mb-3 flex items-center gap-2 text-xs text-text-muted">
+                    <Icon name="Loader" size={13} className="animate-spin" />
+                    {t.podium.preparing}
+                  </p>
+                )}
+                <PodiumGrid state={state} target={target} onJump={jump} />
+              </>
+            ) : (
+              <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-text-muted">
+                {link === "open" ? (
+                  <>
+                    <Icon name="Presentation" size={44} />
+                    <p className="text-lg">{blocked ?? t.podium.nothing}</p>
+                  </>
+                ) : (
+                  <>
+                    <Icon name="Loader" size={36} className="animate-spin" />
+                    <p className="text-lg">
+                      {target || link === "lost"
+                        ? t.podium.lost
+                        : t.podium.connecting(connection.serverName)}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+          </main>
+
+          <footer className="shrink-0 flex items-stretch gap-3 p-3 border-t border-border bg-surface">
+            <button
+              onPointerDown={(e) => {
+                e.preventDefault();
+                step("prev");
+              }}
+              disabled={!canStep}
+              aria-label={t.podium.previous}
+              className="flex-1 h-28 rounded-2xl border-2 border-border flex items-center justify-center text-text-primary active:scale-[0.97] transition-transform disabled:opacity-30"
+            >
+              <Icon name="ChevronLeft" size={64} />
+            </button>
+            <div
+              className={`w-52 shrink-0 flex flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center transition-colors ${
+                refused ? "bg-danger/20" : ""
+              }`}
+            >
+              {blocked && link === "open" ? (
+                <>
+                  <Icon
+                    name={
+                      state.source === "none"
+                        ? "Presentation"
+                        : !state.allowed
+                          ? "Lock"
+                          : "Square"
+                    }
+                    size={20}
+                    className="text-text-muted"
+                  />
+                  <span className="text-sm font-semibold text-text-secondary leading-tight">
+                    {blocked}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="text-3xl font-semibold tabular-nums">{position}</span>
+                  {state.source === "powerpoint" && state.clickCount > 0 && (
+                    <span className="text-xs text-text-muted">
+                      {t.podium.animation(state.clickIndex, state.clickCount)}
+                    </span>
+                  )}
+                  {state.ended && (
+                    <span className="text-xs text-text-muted">{t.podium.ended}</span>
+                  )}
+                </>
+              )}
+            </div>
+            <button
+              onPointerDown={(e) => {
+                e.preventDefault();
+                step("next");
+              }}
+              disabled={!canStep || state.ended}
+              aria-label={t.podium.next}
+              className="flex-[1.6] h-28 rounded-2xl bg-primary text-white flex items-center justify-center active:scale-[0.97] transition-transform disabled:opacity-30"
+            >
+              <Icon name="ChevronRight" size={72} />
+            </button>
+          </footer>
+        </>
+      )}
+
+      {menuOpen && (
+        <div
+          data-modal
+          className="fixed inset-0 z-40 bg-black/60 flex items-center justify-center p-6"
+          onClick={() => setMenuOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-surface rounded-xl border border-border shadow-xl p-3 space-y-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {update.state?.status === "ready" && (
+              <MenuButton
+                icon="Download"
+                label={t.podium.installUpdate(update.state.version ?? "")}
+                onClick={() => void update.install()}
+              />
+            )}
+            {phase !== "setup" && (
+              <MenuButton
+                icon="RefreshCw"
+                label={t.podium.changeComputer}
+                onClick={() => setConfirm("change")}
+              />
+            )}
+            <MenuButton
+              icon="LogOut"
+              label={t.podium.exitMode}
+              onClick={() => setConfirm("exit")}
+            />
+            <MenuButton icon="X" label={t.podium.close} onClick={() => setMenuOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={confirm === "change"}
+        title={t.podium.changeTitle}
+        message={t.podium.changeConfirm}
+        confirmLabel={t.podium.changeComputer}
+        onConfirm={() => {
+          setConfirm(null);
+          setMenuOpen(false);
+          void connection.forget();
+        }}
+        onCancel={() => setConfirm(null)}
+      />
+      <ConfirmDialog
+        open={confirm === "exit"}
+        title={t.podium.exitTitle}
+        message={t.podium.exitConfirm}
+        confirmLabel={t.podium.exitMode}
+        onConfirm={() => {
+          setConfirm(null);
+          void window.api?.podiumExit?.();
+        }}
+        onCancel={() => setConfirm(null)}
+      />
+    </div>
+  );
+}
+
+function MenuButton({
+  icon,
+  label,
+  onClick,
+}: {
+  icon: "Download" | "RefreshCw" | "LogOut" | "X";
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="w-full h-14 px-4 flex items-center gap-3 rounded-lg border border-border text-left text-sm font-semibold text-text-primary hover:bg-surface-hover"
+    >
+      <Icon name={icon} size={20} className="text-text-secondary" />
+      {label}
+    </button>
+  );
+}

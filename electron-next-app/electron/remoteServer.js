@@ -17,6 +17,8 @@ let devPort = null;
 let accessKey = null;
 let handler = () => {};
 let asker = () => {};
+let podiumHandler = null;
+let mobileEnabled = true;
 
 const clients = new Set();
 
@@ -31,6 +33,23 @@ export function onCommand(fn) {
 
 export function onAsk(fn) {
   asker = fn;
+}
+
+export function setPodiumHandler(fn) {
+  podiumHandler = fn;
+}
+
+export function setMobileEnabled(enabled) {
+  mobileEnabled = enabled === true;
+  if (mobileEnabled) return;
+  for (const res of clients) {
+    try {
+      res.end();
+    } catch {
+      /* already gone */
+    }
+  }
+  clients.clear();
 }
 
 export function resolveAsk(id, payload) {
@@ -161,9 +180,14 @@ function route(req, res) {
     return;
   }
 
+  if (p.startsWith("/podium/")) {
+    if (!podiumHandler?.(req, res, url)) res.writeHead(404, CORS).end();
+    return;
+  }
+
   const isApi =
     p === `${PREFIX}/events` || p === `${PREFIX}/cmd` || p === `${PREFIX}/ask`;
-  if (isApi && !authorized(url)) {
+  if (isApi && (!mobileEnabled || !authorized(url))) {
     res.writeHead(401, CORS).end();
     return;
   }
@@ -266,6 +290,7 @@ export function stop() {
   }
   pending.clear();
   server?.close();
+  server?.closeAllConnections();
   server = null;
   activePort = null;
   return status();

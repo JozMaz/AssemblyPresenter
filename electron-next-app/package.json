@@ -1,6 +1,6 @@
 {
   "name": "choirpresenter",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
@@ -56,6 +56,9 @@
       "!**/*.map"
     ],
     "asar": true,
+    "asarUnpack": [
+      "electron/podium/powerpoint.ps1"
+    ],
     "mac": {
       "category": "public.app-category.utilities",
       "target": [
