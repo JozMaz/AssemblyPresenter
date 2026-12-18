@@ -4,7 +4,7 @@ export const PODIUM_PREFIX = "/podium/";
 export const APP_ID = "assembly-presenter";
 
 const MAX_BODY = 16 * 1024;
-const HEARTBEAT_MS = 15000;
+export const HEARTBEAT_MS = 5000;
 const DEVICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const MEDIA_NAME = /^[a-f0-9]{64}(?:-thumb)?\.(?:jpg|png|webp|gif|avif)$/;
 const DECK = /^[a-f0-9]{40}$/;
@@ -59,6 +59,7 @@ export function createPodiumService({
   mediaPath,
   slidePath,
   onClientsChange = () => {},
+  heartbeatMs = HEARTBEAT_MS,
 }) {
   const clients = new Map();
   let state = null;
@@ -83,7 +84,7 @@ export function createPodiumService({
         }
       }
       if (clients.size === 0) stopHeartbeat();
-    }, HEARTBEAT_MS);
+    }, heartbeatMs);
   }
 
   function stopHeartbeat() {

@@ -1,3 +1,58 @@
+import type { PodiumLinkReason } from "../podium";
+
+interface ReasonText {
+  title: (name: string, address: string) => string;
+  hints: (name: string) => string[];
+}
+
+const reasons: Record<PodiumLinkReason, ReasonText> = {
+  offline: {
+    title: () => "This laptop is not connected to any network.",
+    hints: (name) => [`Connect it to the same Wi-Fi or cable as “${name}”.`],
+  },
+  notRunning: {
+    title: (name) =>
+      `“${name}” is on, but Assembly Presenter is not accepting the controller.`,
+    hints: () => [
+      "Start Assembly Presenter on that computer.",
+      "Then allow the speaker controller there: Settings → App.",
+    ],
+  },
+  disabled: {
+    title: (name) => `The speaker controller is turned off on “${name}”.`,
+    hints: () => [
+      "Turn it on there: Settings → App → Allow a speaker controller.",
+      "If the setting is missing, update Assembly Presenter on that computer.",
+    ],
+  },
+  unreachable: {
+    title: (name, address) => `“${name}” does not answer (${address}).`,
+    hints: () => [
+      "Check that it is switched on and Assembly Presenter is running.",
+      "Both computers must be on the same network (Wi-Fi or cable).",
+      "On a Windows computer the firewall must allow Assembly Presenter.",
+    ],
+  },
+  blocked: {
+    title: (name, address) => `“${name}” cannot be reached (${address}).`,
+    hints: () => [
+      "macOS may be blocking it: System Settings → Privacy & Security → Local Network → turn on Assembly Presenter, then start it again.",
+      "Check that the other computer is on and on the same network.",
+    ],
+  },
+  notFound: {
+    title: (name) => `“${name}” was not found on this network.`,
+    hints: () => [
+      "Check that it is switched on and Assembly Presenter is running with the speaker controller allowed.",
+      "Both computers must be on the same network (Wi-Fi or cable).",
+    ],
+  },
+  server: {
+    title: (name) => `“${name}” answered with an error.`,
+    hints: () => ["Update Assembly Presenter on both computers to the latest version."],
+  },
+};
+
 export const en = {
   common: {
     cancel: "Cancel",
@@ -705,17 +760,28 @@ export const en = {
     waitingApproval: (name: string) => `Confirm on “${name}”…`,
     waitingApprovalHint: "A question has appeared on the computer at the back.",
     pairErrors: {
-      unreachable: "The computer could not be reached.",
+      unreachable:
+        "The computer could not be reached. Both computers must be on the same network, and on Windows the firewall must allow Assembly Presenter.",
       refused: "The computer at the back refused.",
       busy: "The computer at the back is answering another laptop. Try again.",
       timeout: "Nobody confirmed in time.",
       cancelled: "Cancelled.",
       address: "That is not a valid address.",
+      offline: "This laptop is not connected to any network.",
+      notRunning:
+        "That computer is on, but Assembly Presenter is not accepting the controller. Start it there and allow the speaker controller (Settings → App).",
+      disabled:
+        "The speaker controller is turned off on that computer. Turn it on there: Settings → App.",
+      blocked:
+        "macOS is blocking the connection: System Settings → Privacy & Security → Local Network → turn on Assembly Presenter.",
+      server: "That computer answered with an error. Update Assembly Presenter on both computers.",
     },
     connecting: (name: string) => `Connecting to ${name}…`,
     lost: "Connection lost, reconnecting…",
     revoked: "This laptop was removed on the computer at the back.",
     pairAgain: "Pair again",
+    retrying: "Trying again…",
+    reasons,
     nothing: "Nothing is on the screen",
     blackout: "The screen is black",
     locked: "The operator controls this",

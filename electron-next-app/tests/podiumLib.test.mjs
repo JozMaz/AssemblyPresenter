@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  applyFrontMessage,
   EMPTY_PODIUM_STATE,
   feedKindOf,
+  frontState,
+  INITIAL_FRONT_VIEW,
   keyToStep,
-  mergePodiumState,
   nextLiveStep,
   PODIUM_PERMISSION_KEYS,
   swipeToStep,
@@ -59,25 +61,39 @@ describe("speaker input", () => {
 });
 
 describe("state from the computer at the back", () => {
-  it("keeps the tiles when an update leaves them out", () => {
-    const first = mergePodiumState(EMPTY_PODIUM_STATE, {
-      source: "gallery",
-      deck: "d",
-      tiles: [{ label: "1" }, { label: "2" }],
-      index: 0,
-    });
-    const moved = mergePodiumState(first, { index: 1 });
-    assert.equal(moved.index, 1);
-    assert.deepEqual(moved.tiles, [{ label: "1" }, { label: "2" }]);
-    const emptied = mergePodiumState(moved, { tiles: [], source: "none" });
-    assert.deepEqual(emptied.tiles, []);
+  it("fills in whatever the computer at the back left out", () => {
+    assert.deepEqual(frontState(null), EMPTY_PODIUM_STATE);
+    assert.deepEqual(frontState(undefined), EMPTY_PODIUM_STATE);
+    const state = frontState({ source: "gallery", deck: "d", index: 1 });
+    assert.equal(state.source, "gallery");
+    assert.equal(state.index, 1);
+    assert.deepEqual(state.tiles, []);
+    assert.equal(state.canJump, false);
   });
 
-  it("builds picture addresses with the token", () => {
-    assert.equal(
-      tileUrl({ base: "http://10.0.0.2:7800", token: "a+b/c", serverName: "" }, "ppt/abc/3.png"),
-      "http://10.0.0.2:7800/podium/ppt/abc/3.png?k=a%2Bb%2Fc",
-    );
+  it("applies messages from the app in order and never drops the opening snapshot", () => {
+    const open = { state: "open", serverName: "Back", address: "10.0.0.2:7800", reason: null };
+    const lost = { ...open, state: "lost" };
+    let view = INITIAL_FRONT_VIEW;
+    view = applyFrontMessage(view, { seq: 5, state: { source: "gallery", index: 2 } });
+    assert.equal(view.link.state, "loading");
+    assert.equal(view.state.index, 2);
+    view = applyFrontMessage(view, { seq: 5, link: open, state: { source: "gallery", index: 2 } }, true);
+    assert.equal(view.link.state, "open");
+    assert.equal(view.state.index, 2);
+    assert.equal(applyFrontMessage(view, { seq: 5, link: lost }), view);
+    assert.equal(applyFrontMessage(view, { seq: 4, link: lost }, true), view);
+    view = applyFrontMessage(view, { seq: 6, link: lost });
+    assert.equal(view.link.state, "lost");
+    assert.equal(view.state.index, 2);
+    view = applyFrontMessage(view, { seq: 7, state: null });
+    assert.deepEqual(view.state, EMPTY_PODIUM_STATE);
+    assert.equal(view.link.state, "lost");
+  });
+
+  it("loads pictures through the app, never straight from the network", () => {
+    assert.equal(tileUrl("ppt/abc/3.png"), "apmedia://podium/ppt/abc/3.png");
+    assert.equal(tileUrl("media/x-thumb.jpg", 2), "apmedia://podium/media/x-thumb.jpg?try=2");
   });
 
   it("names the kind of item", () => {

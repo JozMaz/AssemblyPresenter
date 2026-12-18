@@ -17,15 +17,16 @@ import type {
 } from "./remoteTypes";
 import type {
   PodiumAppCommand,
+  PodiumCommand,
   PodiumFeed,
   PodiumFound,
-  PodiumLinkStatus,
+  PodiumFrontMessage,
+  PodiumFrontSnapshot,
   PodiumPairRequest,
   PodiumPairResult,
   PodiumPermissions,
   PodiumSettings,
   PodiumStatus,
-  PodiumTarget,
 } from "./podium";
 
 export interface DisplayInfo {
@@ -227,13 +228,14 @@ declare global {
       podiumRemoveDevice: (id: string) => Promise<PodiumSettings | null>;
       podiumBecome: () => Promise<boolean>;
       podiumRole: () => Promise<"main" | "podium">;
-      podiumLinkStatus: () => Promise<PodiumLinkStatus>;
+      podiumFrontCurrent: () => Promise<PodiumFrontSnapshot>;
+      onPodiumFront: (cb: (message: PodiumFrontMessage) => void) => () => void;
+      podiumFrontSend: (cmd: PodiumCommand) => Promise<boolean>;
       podiumLinkFind: () => Promise<PodiumFound[]>;
       podiumLinkPair: (
         where: string | { address: string; port: number },
       ) => Promise<PodiumPairResult>;
       podiumLinkCancel: () => Promise<boolean>;
-      podiumLinkResolve: () => Promise<PodiumTarget | null>;
       podiumLinkForget: () => Promise<boolean>;
       podiumExit: () => Promise<boolean>;
       setHdmiConfig: (

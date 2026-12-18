@@ -6,7 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { guarded } from "../electron/httpStatic.js";
-import { createBeacon, discover, probe, requestPairing } from "../electron/podium/discovery.js";
+import {
+  createBeacon,
+  discover,
+  probe,
+  requestPairing,
+  serverBase,
+} from "../electron/podium/discovery.js";
 import { createPodiumHost, normalizeHostConfig } from "../electron/podium/host.js";
 import { createPodiumLink } from "../electron/podium/link.js";
 
@@ -176,6 +182,11 @@ afterEach(() => {
 const base = () => `http://127.0.0.1:${serverPort}`;
 const sentOn = (channel) => sent.filter((m) => m.channel === channel).map((m) => m.payload);
 
+async function reach(link) {
+  const target = await link.stored();
+  return { url: serverBase(target), token: target.token };
+}
+
 function frontLink() {
   let link = null;
   return createPodiumLink({
@@ -262,7 +273,7 @@ describe("the front laptop and the computer at the back", () => {
 
   it("finds, pairs once and connects again without asking", async () => {
     const link = frontLink();
-    assert.deepEqual(await link.status(), { paired: false, serverName: "" });
+    assert.equal(await link.stored(), null);
 
     const [found] = await link.find();
     assert.equal(found.name, "Back PC");
@@ -275,12 +286,16 @@ describe("the front laptop and the computer at the back", () => {
     assert.deepEqual(settings.devices, [
       { id: "front-laptop-1", name: "Front laptop", pairedAt: 1234, connected: false },
     ]);
-    assert.equal(JSON.stringify(stored).includes((await link.resolve()).token), false);
+    assert.equal(JSON.stringify(stored).includes((await link.stored()).token), false);
 
-    const target = await link.resolve();
-    assert.equal(target.base, base());
-    const stream = await events(`${target.base}/podium/events?k=${target.token}`);
+    const { url, token } = await reach(link);
+    assert.equal(url, base());
+    assert.equal(await link.locate(await link.stored()), await link.stored());
+    const stream = await events(`${url}/podium/events?k=${token}`);
     assert.equal(stream.status, 200);
+    await until(() => stream.list.length === 1, "opening state even with nothing on the screen");
+    assert.equal(stream.list[0].source, "none");
+    assert.deepEqual(stream.list[0].tiles, []);
     await until(async () => (await host.settings()).devices[0].connected, "connected");
     assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, connected: 1 });
     stream.close();
@@ -293,7 +308,7 @@ describe("the front laptop and the computer at the back", () => {
     const [found] = await link.find();
     assert.deepEqual(await link.pair(found), { ok: false, error: "refused" });
     assert.deepEqual((await host.settings()).devices, []);
-    assert.equal(await link.resolve(), null);
+    assert.equal(await link.stored(), null);
   });
 
   it("refuses pairing when the app window cannot ask", async () => {
@@ -355,7 +370,7 @@ describe("the front laptop and the computer at the back", () => {
   it("carries the live item, commands and permissions", async () => {
     const link = frontLink();
     await link.pair((await link.find())[0]);
-    const { base: url, token } = await link.resolve();
+    const { url, token } = await reach(link);
 
     host.feed(galleryFeed());
     const stream = await events(`${url}/podium/events?k=${token}`);
@@ -396,7 +411,7 @@ describe("the front laptop and the computer at the back", () => {
   it("hands control to PowerPoint and back", async () => {
     const link = frontLink();
     await link.pair((await link.find())[0]);
-    const { base: url, token } = await link.resolve();
+    const { url, token } = await reach(link);
     host.feed(galleryFeed());
     const deck = "f".repeat(40);
     bridge.onState({ running: true, title: "Talk.pptx", deck, slides: [1, 2, 3], current: 2, foreground: true, ready: true });
@@ -421,7 +436,7 @@ describe("the front laptop and the computer at the back", () => {
   it("cuts off a removed laptop for good", async () => {
     const link = frontLink();
     await link.pair((await link.find())[0]);
-    const { base: url, token } = await link.resolve();
+    const { url, token } = await reach(link);
     const stream = await events(`${url}/podium/events?k=${token}`);
     await until(async () => (await host.settings()).devices[0].connected, "connected");
 
@@ -442,8 +457,11 @@ describe("the front laptop and the computer at the back", () => {
       probe: (where) => probe(where, { timeoutMs: 500 }),
       requestPairing,
     });
-    const target = await moved.resolve();
-    assert.equal(target.base, base());
+    const target = await moved.locate(await moved.stored());
+    assert.equal(serverBase(target), base());
+    assert.equal(target.token, "t");
+    assert.equal(moved.saved, undefined);
+    await moved.keep(target);
     assert.equal(moved.saved.port, serverPort);
     assert.equal(moved.saved.serverName, "Back PC");
   });
@@ -457,13 +475,13 @@ describe("the front laptop and the computer at the back", () => {
       probe: (where) => probe(where, { timeoutMs: 500 }),
       requestPairing,
     });
-    assert.equal(await lost.resolve(), null);
+    assert.equal(await lost.locate(await lost.stored()), null);
   });
 
   it("forgets the pairing", async () => {
     const link = frontLink();
     await link.pair((await link.find())[0]);
     await link.forget();
-    assert.deepEqual(await link.status(), { paired: false, serverName: "" });
+    assert.equal(await link.stored(), null);
   });
 });

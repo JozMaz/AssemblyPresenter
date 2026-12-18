@@ -1,5 +1,3 @@
-import { serverBase } from "./discovery.js";
-
 const validLink = (link) =>
   !!link &&
   typeof link.serverId === "string" &&
@@ -11,12 +9,6 @@ const validLink = (link) =>
 export function createPodiumLink({ load, save, device, discover, probe, requestPairing }) {
   let pairing = null;
 
-  const target = (link) => ({
-    base: serverBase(link),
-    token: link.token,
-    serverName: link.serverName ?? "",
-  });
-
   async function stored() {
     try {
       const link = await load();
@@ -27,10 +19,7 @@ export function createPodiumLink({ load, save, device, discover, probe, requestP
   }
 
   return {
-    async status() {
-      const link = await stored();
-      return { paired: link !== null, serverName: link?.serverName ?? "" };
-    },
+    stored,
 
     find: () => discover(),
 
@@ -62,23 +51,20 @@ export function createPodiumLink({ load, save, device, discover, probe, requestP
       pairing?.abort();
     },
 
-    async resolve() {
-      const link = await stored();
-      if (!link) return null;
-      const hello = await probe(link);
-      if (hello?.id === link.serverId) return target(link);
+    async locate(link) {
       const found = await discover();
       const match = found.find((entry) => entry.id === link.serverId);
       if (!match) return null;
-      const moved = {
+      if (match.address === link.address && match.port === link.port) return link;
+      return {
         ...link,
         address: match.address,
         port: match.port,
         serverName: match.name || link.serverName,
       };
-      await save(moved);
-      return target(moved);
     },
+
+    keep: (moved) => save(moved),
 
     async forget() {
       pairing?.abort();

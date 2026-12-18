@@ -107,16 +107,48 @@ export interface PodiumFound {
   port: number;
 }
 
-export interface PodiumTarget {
-  base: string;
-  token: string;
+export type PodiumLinkState =
+  | "loading"
+  | "unpaired"
+  | "connecting"
+  | "open"
+  | "lost"
+  | "revoked";
+
+export type PodiumLinkReason =
+  | "offline"
+  | "notRunning"
+  | "disabled"
+  | "unreachable"
+  | "blocked"
+  | "notFound"
+  | "server";
+
+export interface PodiumLinkInfo {
+  state: PodiumLinkState;
   serverName: string;
+  address: string;
+  reason: PodiumLinkReason | null;
 }
 
-export interface PodiumLinkStatus {
-  paired: boolean;
-  serverName: string;
+export interface PodiumFrontSnapshot {
+  seq: number;
+  link: PodiumLinkInfo;
+  state: PodiumState | null;
 }
+
+export interface PodiumFrontMessage {
+  seq: number;
+  link?: PodiumLinkInfo;
+  state?: PodiumState | null;
+}
+
+export const LOADING_LINK: PodiumLinkInfo = {
+  state: "loading",
+  serverName: "",
+  address: "",
+  reason: null,
+};
 
 export type PodiumPairError =
   | "unreachable"
@@ -124,7 +156,12 @@ export type PodiumPairError =
   | "busy"
   | "timeout"
   | "cancelled"
-  | "address";
+  | "address"
+  | "offline"
+  | "notRunning"
+  | "disabled"
+  | "blocked"
+  | "server";
 
 export type PodiumPairResult =
   | { ok: true; serverName: string }
@@ -162,11 +199,33 @@ export function nextLiveStep(
   return target === current ? null : target;
 }
 
-export function mergePodiumState(
-  prev: PodiumState,
-  patch: Partial<PodiumState>,
-): PodiumState {
-  return { ...prev, ...patch, tiles: patch.tiles ?? prev.tiles };
+export function frontState(raw: Partial<PodiumState> | null | undefined): PodiumState {
+  return raw ? { ...EMPTY_PODIUM_STATE, ...raw, tiles: raw.tiles ?? [] } : EMPTY_PODIUM_STATE;
+}
+
+export interface PodiumFrontView {
+  seq: number;
+  link: PodiumLinkInfo;
+  state: PodiumState;
+}
+
+export const INITIAL_FRONT_VIEW: PodiumFrontView = {
+  seq: -1,
+  link: LOADING_LINK,
+  state: EMPTY_PODIUM_STATE,
+};
+
+export function applyFrontMessage(
+  view: PodiumFrontView,
+  message: PodiumFrontMessage,
+  snapshot = false,
+): PodiumFrontView {
+  if (snapshot ? message.seq < view.seq : message.seq <= view.seq) return view;
+  return {
+    seq: message.seq,
+    link: message.link ?? view.link,
+    state: message.state !== undefined ? frontState(message.state) : view.state,
+  };
 }
 
 const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"]);
@@ -187,5 +246,5 @@ export function swipeToStep(dx: number, dy: number): "next" | "prev" | null {
   return dx < 0 ? "next" : "prev";
 }
 
-export const tileUrl = (target: PodiumTarget, image: string): string =>
-  `${target.base}/podium/${image}?k=${encodeURIComponent(target.token)}`;
+export const tileUrl = (image: string, attempt = 0): string =>
+  `apmedia://podium/${image}${attempt > 0 ? `?try=${attempt}` : ""}`;

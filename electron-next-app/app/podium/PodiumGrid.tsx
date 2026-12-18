@@ -1,29 +1,67 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef } from "react";
-import { tileUrl, type PodiumState, type PodiumTarget } from "../lib/podium";
+import { useEffect, useRef, useState } from "react";
+import { tileUrl, type PodiumState } from "../lib/podium";
+
+const IMAGE_RETRY_MS = 1500;
+const IMAGE_TRIES = 40;
 
 interface PodiumGridProps {
   state: PodiumState;
-  target: PodiumTarget;
   onJump: (index: number) => void;
 }
 
-export default function PodiumGrid({ state, target, onJump }: PodiumGridProps) {
+function TileImage({ image }: { image: string }) {
+  const [attempt, setAttempt] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  return (
+    <Image
+      src={tileUrl(image, attempt)}
+      alt=""
+      fill
+      unoptimized
+      sizes="25vw"
+      loading="lazy"
+      draggable={false}
+      onError={() => {
+        if (attempt >= IMAGE_TRIES || timer.current) return;
+        timer.current = setTimeout(() => {
+          timer.current = null;
+          setAttempt((n) => n + 1);
+        }, IMAGE_RETRY_MS);
+      }}
+      className="object-contain select-none"
+    />
+  );
+}
+
+export default function PodiumGrid({ state, onJump }: PodiumGridProps) {
   const activeRef = useRef<HTMLButtonElement>(null);
   const pictures = state.source === "gallery" || state.source === "powerpoint";
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView({
-      block: pictures ? "nearest" : "center",
+    const el = activeRef.current;
+    if (!el) return;
+    const view = el.closest("[data-podium-scroll]");
+    const taller = view !== null && el.offsetHeight > view.clientHeight - 32;
+    el.scrollIntoView({
+      block: pictures ? "nearest" : taller ? "start" : "center",
       behavior: "smooth",
     });
   }, [state.index, state.deck, pictures]);
 
   if (!pictures) {
     return (
-      <div className="max-w-5xl mx-auto flex flex-col gap-2">
+      <div className="max-w-6xl mx-auto flex flex-col gap-3">
         {state.tiles.map((tile, index) => {
           const active = index === state.index;
           const lines = tile.lines ?? [];
@@ -35,12 +73,12 @@ export default function PodiumGrid({ state, target, onJump }: PodiumGridProps) {
               aria-current={active ? "true" : undefined}
               disabled={!state.canJump || active}
               onClick={() => onJump(index)}
-              className={`w-full flex items-start gap-4 rounded-xl border-2 px-4 py-3 text-left transition-[border-color,background-color,transform] active:scale-[0.99] disabled:active:scale-100 ${
-                active ? "border-primary bg-primary/10" : "border-border bg-surface"
+              className={`w-full scroll-my-4 flex items-start gap-5 rounded-2xl border-[3px] px-5 py-4 text-left transition-[border-color,background-color,transform] active:scale-[0.99] disabled:active:scale-100 ${
+                active ? "border-primary bg-primary/15" : "border-border bg-surface"
               }`}
             >
               <span
-                className={`shrink-0 w-32 pt-0.5 text-xs font-semibold uppercase tracking-wide break-words ${
+                className={`shrink-0 w-40 pt-1 text-lg font-bold uppercase tracking-wide leading-tight break-words ${
                   active ? "text-primary" : "text-text-muted"
                 }`}
               >
@@ -51,15 +89,15 @@ export default function PodiumGrid({ state, target, onJump }: PodiumGridProps) {
                   lines.map((line, n) => (
                     <span
                       key={n}
-                      className={`text-[17px] leading-snug line-clamp-2 break-words ${
-                        active ? "text-text-primary" : "text-text-secondary"
+                      className={`text-[28px] leading-snug line-clamp-2 break-words ${
+                        active ? "text-text-primary font-medium" : "text-text-secondary"
                       }`}
                     >
                       {line}
                     </span>
                   ))
                 ) : (
-                  <span className="block text-[17px] leading-snug text-text-muted">…</span>
+                  <span className="block text-[28px] leading-snug text-text-muted">…</span>
                 )}
               </span>
             </button>
@@ -89,18 +127,9 @@ export default function PodiumGrid({ state, target, onJump }: PodiumGridProps) {
           >
             {tile.image ? (
               <>
-                <Image
-                  src={tileUrl(target, tile.image)}
-                  alt=""
-                  fill
-                  unoptimized
-                  sizes="25vw"
-                  loading="lazy"
-                  draggable={false}
-                  className="object-contain select-none"
-                />
+                <TileImage key={tile.image} image={tile.image} />
                 <span
-                  className={`absolute left-1.5 bottom-1.5 max-w-[85%] truncate px-1.5 py-0.5 rounded text-[11px] font-semibold ${
+                  className={`absolute left-2 bottom-2 max-w-[85%] truncate px-2.5 py-0.5 rounded-md text-lg font-bold ${
                     active ? "bg-primary text-white" : "bg-black/60 text-white"
                   }`}
                 >
@@ -108,7 +137,7 @@ export default function PodiumGrid({ state, target, onJump }: PodiumGridProps) {
                 </span>
               </>
             ) : (
-              <span className="absolute inset-0 flex items-center justify-center text-2xl font-semibold text-text-muted">
+              <span className="absolute inset-0 flex items-center justify-center text-5xl font-semibold text-text-muted">
                 {tile.label}
               </span>
             )}

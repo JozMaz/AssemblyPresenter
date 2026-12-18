@@ -116,7 +116,11 @@ steps are shown, hidden slides are skipped, and the slides are exported as
 pictures as soon as a presentation is opened. Clicking into other programs,
 such as AnyDesk, changes nothing. The laptop finds the main computer on the
 local network (UDP port 7799), asks once to be allowed there, and from then on
-connects by itself, also after the main computer's address changes. In speaker
+connects by itself, also after the main computer's address changes. All of its
+network traffic goes through the app itself, not the page, so macOS and Windows
+treat it the same; when it cannot connect it says why (no network, the app not
+running at the back, the controller turned off there, no answer, macOS blocking
+the local network) and keeps trying. In speaker
 mode the app starts with the system, opens full screen and keeps the screen
 awake; holding the logo for three seconds opens a menu to pair with another
 computer, install an update or leave speaker mode. On the main computer,
@@ -181,7 +185,7 @@ electron/
   main.js            windows, IPC, data cache, config
   netOutput.js       IP output servers (from port 7777, +10 per output)
   remoteServer.js    the phone remote and the speaker controller (from port 7800)
-  podium/            speaker controller: pairing, discovery, routing, PowerPoint
+  podium/            speaker controller: pairing, discovery, the laptop's connection, routing, PowerPoint
   httpStatic.js      shared static serving
   atomicFile.js      write-then-rename for config and data files
   live/              the worker: live suggestions and Word document analysis

@@ -7,7 +7,12 @@ import Icon from "../components/Icon";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { isLang } from "../lib/i18n";
 import { useI18n } from "../lib/i18n/context";
-import { keyToStep, swipeToStep, type PodiumState } from "../lib/podium";
+import {
+  keyToStep,
+  swipeToStep,
+  type PodiumLinkReason,
+  type PodiumState,
+} from "../lib/podium";
 import PodiumGrid from "./PodiumGrid";
 import PodiumSetup from "./PodiumSetup";
 import { usePodiumConnection } from "./usePodiumConnection";
@@ -16,6 +21,16 @@ const HOLD_MS = 3000;
 const REFUSED_FLASH_MS = 1200;
 
 type Confirm = "change" | "exit" | null;
+
+const REASON_ICONS = {
+  offline: "WifiOff",
+  notRunning: "MonitorOff",
+  disabled: "ToggleLeft",
+  unreachable: "Unplug",
+  blocked: "ShieldAlert",
+  notFound: "SearchX",
+  server: "CircleAlert",
+} as const satisfies Record<PodiumLinkReason, string>;
 
 function blockedReason(state: PodiumState, t: ReturnType<typeof useI18n>["t"]): string | null {
   if (state.source === "none") return t.podium.nothing;
@@ -27,7 +42,7 @@ function blockedReason(state: PodiumState, t: ReturnType<typeof useI18n>["t"]): 
 export default function PodiumPage() {
   const { t, lang, setLang } = useI18n();
   const connection = usePodiumConnection();
-  const { phase, state, link, target, send } = connection;
+  const { phase, state, link, send } = connection;
   const update = useAppUpdate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -49,7 +64,12 @@ export default function PodiumPage() {
   }, [state.lang, lang, setLang]);
 
   const blocked = blockedReason(state, t);
-  const live = phase === "connected" && link === "open";
+  const live = phase === "connected" && link.state === "open";
+  const trouble =
+    phase === "connected" && link.state !== "open" && link.state !== "revoked"
+      ? link.reason
+      : null;
+  const serverName = link.serverName || link.address;
   const canStep = live && blocked === null;
 
   const flashRefused = () => {
@@ -122,17 +142,19 @@ export default function PodiumPage() {
       ? t.podium.title
       : phase === "pairing"
         ? t.podium.waitingApproval(connection.pairingWith)
-        : link === "revoked"
-          ? t.podium.revoked
-          : link !== "open"
-            ? target || link === "lost"
-              ? t.podium.lost
-              : t.podium.connecting(connection.serverName)
-            : state.title || blocked || "";
+        : phase === "loading"
+          ? ""
+          : link.state === "revoked"
+            ? t.podium.revoked
+            : link.state === "open"
+              ? state.title || blocked || ""
+              : link.state === "lost"
+                ? t.podium.lost
+                : t.podium.connecting(serverName);
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background text-text-primary select-none overscroll-none">
-      <header className="shrink-0 h-16 px-4 flex items-center gap-3 border-b border-border bg-surface">
+      <header className="shrink-0 h-20 px-4 flex items-center gap-4 border-b border-border bg-surface">
         <button
           onPointerDown={startHold}
           onPointerUp={stopHold}
@@ -141,66 +163,73 @@ export default function PodiumPage() {
           onContextMenu={(e) => e.preventDefault()}
           title={t.podium.holdHint}
           aria-label={t.podium.menu}
-          className="shrink-0 w-11 h-11 flex items-center justify-center rounded-lg touch-none"
+          className="shrink-0 w-14 h-14 flex items-center justify-center rounded-lg touch-none"
         >
-          <AppLogo className="w-9 h-9" />
+          <AppLogo className="w-11 h-11" />
         </button>
         <div className="flex-1 min-w-0">
-          {phase === "connected" && link === "open" && sourceLabel && (
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+          {live && sourceLabel && (
+            <div className="text-sm font-semibold uppercase tracking-wide text-primary">
               {sourceLabel}
             </div>
           )}
-          <h1 className="text-lg font-semibold truncate leading-tight">{headline}</h1>
+          <h1 className="text-2xl font-semibold truncate leading-tight">{headline}</h1>
         </div>
         {phase === "connected" && (
-          <div className="shrink-0 flex items-center gap-2 text-xs text-text-muted">
+          <div className="shrink-0 flex items-center gap-2.5 text-base text-text-muted">
             <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                link === "open" ? "bg-success" : "bg-danger animate-pulse"
+              className={`w-3.5 h-3.5 rounded-full ${
+                live ? "bg-success" : "bg-danger animate-pulse"
               }`}
             />
-            <span className="max-w-[14rem] truncate">{connection.serverName}</span>
+            <span className="max-w-[18rem] truncate">{serverName}</span>
           </div>
         )}
       </header>
+
+      {phase === "loading" && (
+        <div className="flex-1 flex items-center justify-center text-text-muted">
+          <Icon name="Loader" size={48} className="animate-spin" />
+        </div>
+      )}
 
       {phase === "setup" && (
         <PodiumSetup error={connection.pairError} onPair={connection.pair} />
       )}
 
       {phase === "pairing" && (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
-          <Icon name="Loader" size={36} className="animate-spin text-primary" />
-          <p className="text-lg font-semibold">
+        <div className="flex-1 flex flex-col items-center justify-center gap-5 px-6 text-center">
+          <Icon name="Loader" size={56} className="animate-spin text-primary" />
+          <p className="text-3xl font-semibold">
             {t.podium.waitingApproval(connection.pairingWith)}
           </p>
-          <p className="text-sm text-text-muted">{t.podium.waitingApprovalHint}</p>
+          <p className="text-xl text-text-secondary">{t.podium.waitingApprovalHint}</p>
           <button
             onClick={connection.cancelPairing}
-            className="mt-4 h-11 px-6 rounded-lg border border-border text-sm font-semibold text-text-secondary"
+            className="mt-4 h-14 px-8 rounded-xl border border-border text-lg font-semibold text-text-secondary"
           >
             {t.common.cancel}
           </button>
         </div>
       )}
 
-      {phase === "connected" && link === "revoked" && (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
-          <Icon name="Link2Off" size={36} className="text-danger" />
-          <p className="text-lg font-semibold">{t.podium.revoked}</p>
+      {phase === "connected" && link.state === "revoked" && (
+        <div className="flex-1 flex flex-col items-center justify-center gap-5 px-6 text-center">
+          <Icon name="Link2Off" size={56} className="text-danger" />
+          <p className="max-w-3xl text-3xl font-semibold">{t.podium.revoked}</p>
           <button
             onClick={() => void connection.forget()}
-            className="mt-2 h-12 px-6 rounded-lg bg-primary text-white text-sm font-semibold"
+            className="mt-2 h-14 px-8 rounded-xl bg-primary text-white text-lg font-semibold"
           >
             {t.podium.pairAgain}
           </button>
         </div>
       )}
 
-      {phase === "connected" && link !== "revoked" && (
+      {phase === "connected" && link.state !== "revoked" && (
         <>
           <main
+            data-podium-scroll
             className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 touch-pan-y"
             onPointerDown={(e) => {
               swiped.current = false;
@@ -222,30 +251,35 @@ export default function PodiumPage() {
               swipeStart.current = null;
             }}
           >
-            {target && state.tiles.length > 0 ? (
-              <>
+            {trouble ? (
+              <PodiumTrouble
+                reason={trouble}
+                name={serverName}
+                address={link.address}
+                onChange={() => setConfirm("change")}
+              />
+            ) : state.tiles.length > 0 ? (
+              <div className={live ? "" : "opacity-50 pointer-events-none"}>
                 {state.preparing && (
-                  <p className="mb-3 flex items-center gap-2 text-xs text-text-muted">
-                    <Icon name="Loader" size={13} className="animate-spin" />
+                  <p className="mb-3 flex items-center gap-2 text-lg text-text-muted">
+                    <Icon name="Loader" size={20} className="animate-spin" />
                     {t.podium.preparing}
                   </p>
                 )}
-                <PodiumGrid state={state} target={target} onJump={jump} />
-              </>
+                <PodiumGrid state={state} onJump={jump} />
+              </div>
             ) : (
-              <div className="h-full flex flex-col items-center justify-center gap-3 text-center text-text-muted">
-                {link === "open" ? (
+              <div className="h-full flex flex-col items-center justify-center gap-4 text-center text-text-muted">
+                {live ? (
                   <>
-                    <Icon name="Presentation" size={44} />
-                    <p className="text-lg">{blocked ?? t.podium.nothing}</p>
+                    <Icon name="Presentation" size={72} />
+                    <p className="text-3xl font-semibold">{blocked ?? t.podium.nothing}</p>
                   </>
                 ) : (
                   <>
-                    <Icon name="Loader" size={36} className="animate-spin" />
-                    <p className="text-lg">
-                      {target || link === "lost"
-                        ? t.podium.lost
-                        : t.podium.connecting(connection.serverName)}
+                    <Icon name="Loader" size={56} className="animate-spin" />
+                    <p className="text-3xl font-semibold">
+                      {link.state === "lost" ? t.podium.lost : t.podium.connecting(serverName)}
                     </p>
                   </>
                 )}
@@ -266,11 +300,11 @@ export default function PodiumPage() {
               <Icon name="ChevronLeft" size={64} />
             </button>
             <div
-              className={`w-52 shrink-0 flex flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center transition-colors ${
+              className={`w-72 shrink-0 flex flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center transition-colors ${
                 refused ? "bg-danger/20" : ""
               }`}
             >
-              {blocked && link === "open" ? (
+              {blocked && live ? (
                 <>
                   <Icon
                     name={
@@ -280,23 +314,23 @@ export default function PodiumPage() {
                           ? "Lock"
                           : "Square"
                     }
-                    size={20}
+                    size={32}
                     className="text-text-muted"
                   />
-                  <span className="text-sm font-semibold text-text-secondary leading-tight">
+                  <span className="text-xl font-semibold text-text-secondary leading-tight">
                     {blocked}
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-3xl font-semibold tabular-nums">{position}</span>
+                  <span className="text-5xl font-semibold tabular-nums">{position}</span>
                   {state.source === "powerpoint" && state.clickCount > 0 && (
-                    <span className="text-xs text-text-muted">
+                    <span className="text-lg font-semibold text-text-secondary">
                       {t.podium.animation(state.clickIndex, state.clickCount)}
                     </span>
                   )}
                   {state.ended && (
-                    <span className="text-xs text-text-muted">{t.podium.ended}</span>
+                    <span className="text-lg font-semibold text-text-secondary">{t.podium.ended}</span>
                   )}
                 </>
               )}
@@ -323,7 +357,7 @@ export default function PodiumPage() {
           onClick={() => setMenuOpen(false)}
         >
           <div
-            className="w-full max-w-sm bg-surface rounded-xl border border-border shadow-xl p-3 space-y-2"
+            className="w-full max-w-md bg-surface rounded-xl border border-border shadow-xl p-3 space-y-2"
             onClick={(e) => e.stopPropagation()}
           >
             {update.state?.status === "ready" && (
@@ -377,6 +411,47 @@ export default function PodiumPage() {
   );
 }
 
+function PodiumTrouble({
+  reason,
+  name,
+  address,
+  onChange,
+}: {
+  reason: PodiumLinkReason;
+  name: string;
+  address: string;
+  onChange: () => void;
+}) {
+  const { t } = useI18n();
+  const text = t.podium.reasons[reason];
+  return (
+    <div
+      data-podium-trouble={reason}
+      className="h-full flex flex-col items-center justify-center gap-5 px-6 text-center"
+    >
+      <Icon name={REASON_ICONS[reason]} size={64} className="text-danger" />
+      <p className="max-w-4xl text-3xl font-semibold leading-tight text-text-primary">
+        {text.title(name, address)}
+      </p>
+      <ul className="max-w-4xl space-y-2 text-xl text-text-secondary leading-snug">
+        {text.hints(name).map((hint) => (
+          <li key={hint}>{hint}</li>
+        ))}
+      </ul>
+      <p className="flex items-center gap-2 text-lg text-text-muted">
+        <Icon name="Loader" size={20} className="animate-spin" />
+        {t.podium.retrying}
+      </p>
+      <button
+        onClick={onChange}
+        className="mt-2 h-14 px-8 rounded-xl border border-border text-lg font-semibold text-text-secondary"
+      >
+        {t.podium.changeComputer}
+      </button>
+    </div>
+  );
+}
+
 function MenuButton({
   icon,
   label,
@@ -389,9 +464,9 @@ function MenuButton({
   return (
     <button
       onClick={onClick}
-      className="w-full h-14 px-4 flex items-center gap-3 rounded-lg border border-border text-left text-sm font-semibold text-text-primary hover:bg-surface-hover"
+      className="w-full h-16 px-5 flex items-center gap-4 rounded-xl border border-border text-left text-lg font-semibold text-text-primary hover:bg-surface-hover"
     >
-      <Icon name={icon} size={20} className="text-text-secondary" />
+      <Icon name={icon} size={26} className="text-text-secondary" />
       {label}
     </button>
   );

@@ -3,9 +3,11 @@ import {
   BrowserWindow,
   clipboard,
   dialog,
+  powerMonitor,
   powerSaveBlocker,
   safeStorage,
   screen,
+  session,
   shell,
   ipcMain,
 } from "electron";
@@ -38,6 +40,7 @@ import {
   probe,
   requestPairing,
 } from "./podium/discovery.js";
+import { createPodiumFront, wirePodiumFront } from "./podium/front.js";
 import { createPodiumHost } from "./podium/host.js";
 import { createPodiumLink } from "./podium/link.js";
 import { createPowerPointBridge } from "./podium/powerpoint.js";
@@ -146,7 +149,6 @@ const LOCAL_DATA_MODE =
 let mainWindow = null;
 let role = "main";
 let podiumHost = null;
-let podiumLink = null;
 
 const hdmiState = {
   1: { html: null, blackout: true, media: null, config: {} },
@@ -306,7 +308,7 @@ function createPodiumWindow() {
 }
 
 async function startPodiumRole() {
-  podiumLink = createPodiumLink({
+  const link = createPodiumLink({
     load: loadPodiumLink,
     save: savePodiumLink,
     device: await podiumDevice(),
@@ -314,6 +316,23 @@ async function startPodiumRole() {
     probe,
     requestPairing,
   });
+  const front = createPodiumFront({
+    link,
+    emit: (payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("podium-front", payload);
+      }
+    },
+  });
+  wirePodiumFront({
+    ipcMain,
+    protocol: session.defaultSession.protocol,
+    front,
+    link,
+    parseAddress,
+  });
+  front.start();
+  powerMonitor.on("resume", () => front.wake());
   createPodiumWindow();
   powerSaveBlocker.start("prevent-display-sleep");
   setOpenAtLogin(true);
@@ -678,32 +697,7 @@ function podiumDevice() {
   });
 }
 
-const EMPTY_LINK_STATUS = { paired: false, serverName: "" };
-
 ipcMain.handle("podium-role", () => role);
-ipcMain.handle(
-  "podium-link-status",
-  () => podiumLink?.status() ?? EMPTY_LINK_STATUS,
-);
-ipcMain.handle("podium-link-find", () => podiumLink?.find() ?? []);
-ipcMain.handle("podium-link-pair", (_, where) => {
-  if (!podiumLink) return { ok: false, error: "unreachable" };
-  const target =
-    typeof where === "string"
-      ? parseAddress(where)
-      : parseAddress(`${where?.address}:${where?.port}`);
-  if (!target) return { ok: false, error: "address" };
-  return podiumLink.pair(target);
-});
-ipcMain.handle("podium-link-cancel", () => {
-  podiumLink?.cancelPairing();
-  return true;
-});
-ipcMain.handle("podium-link-resolve", () => podiumLink?.resolve() ?? null);
-ipcMain.handle("podium-link-forget", async () => {
-  await podiumLink?.forget();
-  return true;
-});
 ipcMain.handle("podium-exit", () => switchRole("main"));
 
 ipcMain.on("hdmi-set-config", (_, variant, config) => {

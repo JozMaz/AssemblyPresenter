@@ -224,6 +224,7 @@ export function createPodiumHost({
         }
         config = normalizeHostConfig(raw);
         router.setPermissions(config.permissions);
+        service.pushState(router.state());
         if (raw?.serverId !== config.serverId) await persist();
         if (config.enabled) await activate();
       })();

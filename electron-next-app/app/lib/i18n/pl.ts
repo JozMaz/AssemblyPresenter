@@ -722,17 +722,74 @@ export const pl: Dict = {
     waitingApproval: (name) => `Potwierdź na „${name}”…`,
     waitingApprovalHint: "Na komputerze z tyłu pojawiło się pytanie.",
     pairErrors: {
-      unreachable: "Nie można połączyć się z komputerem.",
+      unreachable:
+        "Nie można połączyć się z komputerem. Oba komputery muszą być w tej samej sieci, a w systemie Windows zapora musi zezwalać na Assembly Presentera.",
       refused: "Komputer z tyłu odmówił.",
       busy: "Komputer z tyłu odpowiada właśnie innemu laptopowi. Spróbuj ponownie.",
       timeout: "Nikt nie potwierdził na czas.",
       cancelled: "Anulowano.",
       address: "To nie jest prawidłowy adres.",
+      offline: "Ten laptop nie jest podłączony do żadnej sieci.",
+      notRunning:
+        "Ten komputer jest włączony, ale Assembly Presenter nie przyjmuje pilota. Uruchom go tam i zezwól na pilota dla mówcy (Ustawienia → Aplikacja).",
+      disabled:
+        "Pilot dla mówcy jest wyłączony na tamtym komputerze. Włącz go tam: Ustawienia → Aplikacja.",
+      blocked:
+        "macOS blokuje połączenie: Ustawienia systemowe → Prywatność i ochrona → Sieć lokalna → włącz Assembly Presenter.",
+      server: "Tamten komputer odpowiedział błędem. Zaktualizuj Assembly Presentera na obu komputerach.",
     },
     connecting: (name) => `Łączenie z ${name}…`,
     lost: "Utracono połączenie, łączę ponownie…",
     revoked: "Ten laptop został usunięty na komputerze z tyłu.",
     pairAgain: "Sparuj ponownie",
+    retrying: "Ponawiam próbę…",
+    reasons: {
+      offline: {
+        title: () => "Ten laptop nie jest podłączony do żadnej sieci.",
+        hints: (name) => [`Podłącz go do tej samej sieci Wi-Fi lub kabla co „${name}”.`],
+      },
+      notRunning: {
+        title: (name) =>
+          `„${name}” jest włączony, ale Assembly Presenter nie przyjmuje pilota.`,
+        hints: () => [
+          "Uruchom Assembly Presentera na tamtym komputerze.",
+          "Następnie zezwól tam na pilota dla mówcy: Ustawienia → Aplikacja.",
+        ],
+      },
+      disabled: {
+        title: (name) => `Pilot dla mówcy jest wyłączony na „${name}”.`,
+        hints: () => [
+          "Włącz go tam: Ustawienia → Aplikacja → Zezwól na pilota dla mówcy.",
+          "Jeśli brakuje tego ustawienia, zaktualizuj Assembly Presentera na tamtym komputerze.",
+        ],
+      },
+      unreachable: {
+        title: (name, address) => `„${name}” nie odpowiada (${address}).`,
+        hints: () => [
+          "Sprawdź, czy jest włączony i czy działa na nim Assembly Presenter.",
+          "Oba komputery muszą być w tej samej sieci (Wi-Fi lub kabel).",
+          "Na komputerze z Windows zapora musi zezwalać na Assembly Presentera.",
+        ],
+      },
+      blocked: {
+        title: (name, address) => `Nie można połączyć się z „${name}” (${address}).`,
+        hints: () => [
+          "macOS może to blokować: Ustawienia systemowe → Prywatność i ochrona → Sieć lokalna → włącz Assembly Presenter, a potem uruchom go ponownie.",
+          "Sprawdź, czy drugi komputer jest włączony i w tej samej sieci.",
+        ],
+      },
+      notFound: {
+        title: (name) => `Nie znaleziono „${name}” w tej sieci.`,
+        hints: () => [
+          "Sprawdź, czy jest włączony i czy działa na nim Assembly Presenter z włączonym pilotem dla mówcy.",
+          "Oba komputery muszą być w tej samej sieci (Wi-Fi lub kabel).",
+        ],
+      },
+      server: {
+        title: (name) => `„${name}” odpowiedział błędem.`,
+        hints: () => ["Zaktualizuj Assembly Presentera na obu komputerach do najnowszej wersji."],
+      },
+    },
     nothing: "Nic nie jest na ekranie",
     blackout: "Ekran jest wygaszony",
     locked: "Tym steruje obsługa",

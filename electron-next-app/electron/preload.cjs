@@ -87,11 +87,16 @@ contextBridge.exposeInMainWorld("api", {
   podiumBecome: () => ipcRenderer.invoke("podium-become"),
 
   podiumRole: () => ipcRenderer.invoke("podium-role"),
-  podiumLinkStatus: () => ipcRenderer.invoke("podium-link-status"),
+  podiumFrontCurrent: () => ipcRenderer.invoke("podium-front-current"),
+  onPodiumFront: (cb) => {
+    const listener = (_, payload) => cb(payload);
+    ipcRenderer.on("podium-front", listener);
+    return () => ipcRenderer.off("podium-front", listener);
+  },
+  podiumFrontSend: (cmd) => ipcRenderer.invoke("podium-front-send", cmd),
   podiumLinkFind: () => ipcRenderer.invoke("podium-link-find"),
   podiumLinkPair: (where) => ipcRenderer.invoke("podium-link-pair", where),
   podiumLinkCancel: () => ipcRenderer.invoke("podium-link-cancel"),
-  podiumLinkResolve: () => ipcRenderer.invoke("podium-link-resolve"),
   podiumLinkForget: () => ipcRenderer.invoke("podium-link-forget"),
   podiumExit: () => ipcRenderer.invoke("podium-exit"),
   setHdmiConfig: (variant, config) =>
