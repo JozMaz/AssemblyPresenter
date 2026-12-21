@@ -740,11 +740,11 @@ export const en = {
         : `${count} speaker controllers connected`,
     thisComputer: "This computer as the speaker controller",
     thisComputerHint:
-      "Turns this computer into the controller at the front: it starts with the computer, opens full screen and only shows the slides with ◀ ▶.",
+      "Turns this computer into the controller at the front: it starts with the computer, fills the screen and only shows the slides with ◀ ▶.",
     become: "Use this computer as the speaker controller",
     becomeTitle: "Switch to the speaker controller?",
     becomeConfirm:
-      "Assembly Presenter restarts as the speaker controller. To come back, hold the logo in the top left corner for 3 seconds.",
+      "Assembly Presenter restarts as the speaker controller. To come back, hold the logo in the top left corner for a moment.",
     pairTitle: "Pair the speaker controller?",
     pairMessage: (name: string) =>
       `“${name}” wants to move the slides from the front. Allow it? You are only asked once.`,
@@ -807,7 +807,15 @@ export const en = {
     exitConfirm: "Assembly Presenter restarts as the normal app.",
     installUpdate: (version: string) => `Install update ${version}`,
     close: "Close",
-    holdHint: "Hold for 3 seconds",
+    holdHint: "Hold for a moment",
+    enterFullscreen: "Full screen (F11)",
+    leaveFullscreen: "Back to a window (F11)",
+    lockSetting: "Lock the controller at the front (black screen)",
+    lockHint:
+      "The laptop at the front shows a black screen and reacts to nothing until you unlock it.",
+    lockFront: "Lock controller",
+    unlockFront: "Unlock the speaker controller",
+    frontLocked: "Controller locked",
     previous: "Previous",
     next: "Next",
   },

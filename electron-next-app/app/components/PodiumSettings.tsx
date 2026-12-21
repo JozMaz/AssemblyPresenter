@@ -83,6 +83,19 @@ export default function PodiumSettings({ open, card }: PodiumSettingsProps) {
         )}
         {settings.enabled && (
           <>
+            <div className="mt-2">
+              <Checkbox
+                checked={settings.locked}
+                onChange={(locked) => {
+                  setSettings({ ...settings, locked });
+                  apply(window.api?.podiumSetLocked?.(locked));
+                }}
+                label={t.podium.lockSetting}
+              />
+              <p className="mt-1 text-[10px] text-text-muted leading-snug">
+                {t.podium.lockHint}
+              </p>
+            </div>
             <div className="mt-3 text-[11px] font-semibold text-text-secondary">
               {t.podium.permissions}
             </div>

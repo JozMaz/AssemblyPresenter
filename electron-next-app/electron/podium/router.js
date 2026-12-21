@@ -107,9 +107,15 @@ const EMPTY_STATE = {
   allowed: false,
   canJump: false,
   preparing: false,
+  locked: false,
 };
 
-export function buildState({ active, feed, ppt, permissions }) {
+export function buildState({ active, feed, ppt, permissions, locked = false }) {
+  const state = sourceState({ active, feed, ppt, permissions });
+  return locked ? { ...state, locked: true, allowed: false, canJump: false } : state;
+}
+
+function sourceState({ active, feed, ppt, permissions }) {
   const perms = normalizePermissions(permissions);
   const lang = feed?.lang ?? "";
   if (active === "ppt" && ppt.running) {
@@ -152,7 +158,7 @@ export function buildState({ active, feed, ppt, permissions }) {
 
 export function resolveCommand(state, ppt, cmd) {
   if (!state || !cmd || typeof cmd !== "object") return null;
-  if (!state.allowed || state.blackout || state.source === "none") return null;
+  if (state.locked || !state.allowed || state.blackout || state.source === "none") return null;
   const toPpt = state.source === "powerpoint";
 
   if (cmd.type === "step") {
@@ -185,11 +191,12 @@ export function createPodiumRouter({ onState, onAp, onPowerPoint }) {
   let feed = null;
   let ppt = NO_POWERPOINT;
   let permissions = { ...DEFAULT_PERMISSIONS };
-  let state = buildState({ active, feed, ppt, permissions });
+  let locked = false;
+  let state = buildState({ active, feed, ppt, permissions, locked });
   let published = JSON.stringify(state);
 
   const publish = () => {
-    state = buildState({ active, feed, ppt, permissions });
+    state = buildState({ active, feed, ppt, permissions, locked });
     const encoded = JSON.stringify(state);
     if (encoded === published) return;
     published = encoded;
@@ -214,6 +221,10 @@ export function createPodiumRouter({ onState, onAp, onPowerPoint }) {
     },
     setPermissions(raw) {
       permissions = normalizePermissions(raw);
+      publish();
+    },
+    setLocked(value) {
+      locked = value === true;
       publish();
     },
     command(cmd) {

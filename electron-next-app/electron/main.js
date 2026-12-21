@@ -10,6 +10,7 @@ import {
   session,
   shell,
   ipcMain,
+  nativeTheme,
 } from "electron";
 import crypto from "crypto";
 import fs from "fs";
@@ -44,6 +45,7 @@ import { createPodiumFront, wirePodiumFront } from "./podium/front.js";
 import { createPodiumHost } from "./podium/host.js";
 import { createPodiumLink } from "./podium/link.js";
 import { createPowerPointBridge } from "./podium/powerpoint.js";
+import { createStartupDelay } from "./podium/startupDelay.js";
 
 const CLOUD_DATA_URL =
   process.env.CHOIRPRESENTER_DATA_URL ||
@@ -271,13 +273,14 @@ function createWindow() {
   }
 }
 
-function createPodiumWindow() {
+function createPodiumWindow(fullscreen) {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
+    show: false,
     title: "Assembly Presenter",
     backgroundColor: TITLE_BAR.dark.color,
-    fullscreen: true,
+    fullscreen,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -285,7 +288,21 @@ function createPodiumWindow() {
     },
   });
   mainWindow = win;
+  if (process.platform !== "darwin") win.setMenu(null);
   attachEditMenu(win, L);
+  const sendFullscreen = () =>
+    win.webContents.send("fullscreen", win.isFullScreen());
+  const fullscreenChanged = () => {
+    sendFullscreen();
+    const full = win.isFullScreen();
+    if (!full) win.maximize();
+    updateConfig((cfg) => {
+      cfg.podiumFullscreen = full;
+    }).catch((err) => console.error("[podium] saving full screen failed:", err));
+  };
+  win.on("enter-full-screen", fullscreenChanged);
+  win.on("leave-full-screen", fullscreenChanged);
+  win.webContents.on("did-finish-load", sendFullscreen);
   win.on("closed", () => {
     mainWindow = null;
   });
@@ -305,13 +322,15 @@ function createPodiumWindow() {
     );
     win.loadURL(devUrl);
   }
+  if (!fullscreen) win.maximize();
+  win.show();
 }
 
-async function startPodiumRole() {
+function startPodiumRole(config) {
   const link = createPodiumLink({
     load: loadPodiumLink,
     save: savePodiumLink,
-    device: await podiumDevice(),
+    device: podiumDevice,
     discover,
     probe,
     requestPairing,
@@ -331,11 +350,13 @@ async function startPodiumRole() {
     link,
     parseAddress,
   });
+  nativeTheme.themeSource = "dark";
+  createPodiumWindow(config.podiumFullscreen === true);
   front.start();
   powerMonitor.on("resume", () => front.wake());
-  createPodiumWindow();
   powerSaveBlocker.start("prevent-display-sleep");
   setOpenAtLogin(true);
+  void setQuickLogin(true);
   initUpdater(() => mainWindow);
 }
 
@@ -620,14 +641,14 @@ ipcMain.handle(
   "podium-set-permissions",
   (_, permissions) => podiumHost?.setPermissions(permissions) ?? null,
 );
+ipcMain.handle(
+  "podium-set-locked",
+  (_, locked) => podiumHost?.setLocked(locked === true) ?? null,
+);
 ipcMain.handle("podium-remove-device", (_, id) =>
   typeof id === "string" ? (podiumHost?.removeDevice(id) ?? null) : null,
 );
 ipcMain.handle("podium-become", () => switchRole("podium"));
-
-async function readRole() {
-  return (await readConfig()).role === "podium" ? "podium" : "main";
-}
 
 async function switchRole(next) {
   await updateConfig((cfg) => {
@@ -635,6 +656,7 @@ async function switchRole(next) {
     else delete cfg.role;
   });
   setOpenAtLogin(next === "podium");
+  if (next !== "podium") await setQuickLogin(false);
   app.relaunch();
   app.quit();
   return true;
@@ -646,6 +668,30 @@ function setOpenAtLogin(enabled) {
     app.setLoginItemSettings({ openAtLogin: enabled });
   } catch (err) {
     console.error("[podium] start with the computer failed:", err);
+  }
+}
+
+async function setQuickLogin(on) {
+  if (!app.isPackaged || process.platform !== "win32") return;
+  const delay = createStartupDelay();
+  try {
+    if (on) {
+      const added = await delay.remove();
+      if (!added.length) return;
+      await updateConfig((cfg) => {
+        const known = Array.isArray(cfg.podiumStartupValues) ? cfg.podiumStartupValues : [];
+        cfg.podiumStartupValues = [...new Set([...known, ...added])];
+      });
+      return;
+    }
+    const names = (await readConfig()).podiumStartupValues;
+    if (!Array.isArray(names) || names.length === 0) return;
+    await delay.restore(names);
+    await updateConfig((cfg) => {
+      delete cfg.podiumStartupValues;
+    });
+  } catch (err) {
+    console.error("[podium] Windows startup delay could not be changed:", err);
   }
 }
 
@@ -698,6 +744,12 @@ function podiumDevice() {
 }
 
 ipcMain.handle("podium-role", () => role);
+ipcMain.handle("podium-set-fullscreen", (event, on) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (role !== "podium" || !win || win.isDestroyed()) return false;
+  win.setFullScreen(on === true);
+  return true;
+});
 ipcMain.handle("podium-exit", () => switchRole("main"));
 
 ipcMain.on("hdmi-set-config", (_, variant, config) => {
@@ -1484,9 +1536,10 @@ async function migrateDataEpoch() {
 }
 
 app.whenReady().then(async () => {
-  role = await readRole();
+  const config = (await readConfig()) ?? {};
+  role = config.role === "podium" ? "podium" : "main";
   if (role === "podium") {
-    await startPodiumRole();
+    startPodiumRole(config);
     return;
   }
   await migrateDataEpoch();

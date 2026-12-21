@@ -182,6 +182,24 @@ describe("state sent to the speaker", () => {
     assert.equal(noJump.allowed, true);
     assert.equal(noJump.canJump, false);
   });
+  it("keeps the item but allows nothing while the operator has locked the laptop", () => {
+    const open = buildState({ active: "ap", feed: normalizeFeed(galleryFeed()), ppt: NO_POWERPOINT });
+    assert.equal(open.locked, false);
+    const black = buildState({
+      active: "ppt",
+      feed: null,
+      ppt: show(),
+      locked: true,
+    });
+    assert.equal(black.locked, true);
+    assert.equal(black.allowed, false);
+    assert.equal(black.canJump, false);
+    assert.equal(black.source, "powerpoint");
+    assert.equal(black.tiles.length, 4);
+    const nothing = buildState({ active: "ap", feed: null, ppt: NO_POWERPOINT, locked: true });
+    assert.equal(nothing.locked, true);
+    assert.equal(nothing.source, "none");
+  });
 });
 
 describe("commands from the speaker", () => {
@@ -226,6 +244,12 @@ describe("commands from the speaker", () => {
       resolveCommand(appState({ canJump: false }), NO_POWERPOINT, { type: "goto", index: 0, deck: "gfx:1" }),
       null,
     );
+  });
+
+  it("refuses everything while the laptop is locked, even with permissions forced on", () => {
+    const state = appState({ locked: true, allowed: true, canJump: true });
+    assert.equal(resolveCommand(state, NO_POWERPOINT, { type: "step", dir: "next" }), null);
+    assert.equal(resolveCommand(state, NO_POWERPOINT, { type: "goto", index: 0, deck: "gfx:1" }), null);
   });
 
   it("refuses everything while the screen is black or nothing is live", () => {
@@ -326,5 +350,26 @@ describe("router", () => {
     router.setPermissions({ gallery: true });
     assert.equal(router.command({ type: "step", dir: "next" }), true);
     assert.equal(toApp.length, 1);
+  });
+  it("locks the laptop at the front and lets it go again", () => {
+    router.setFeed(galleryFeed());
+    router.setPowerPoint({ running: true, deck: DECK, slides: [1, 2], current: 1, foreground: true, ready: true });
+    const before = states.length;
+    router.setLocked(true);
+    assert.equal(states.length, before + 1);
+    assert.equal(router.state().locked, true);
+    assert.equal(router.command({ type: "step", dir: "next" }), false);
+    assert.equal(router.command({ type: "goto", index: 1, deck: DECK }), false);
+    router.apFocused();
+    assert.equal(router.state().source, "gallery");
+    assert.equal(router.state().locked, true);
+    assert.equal(router.command({ type: "step", dir: "next" }), false);
+    router.setLocked(true);
+    assert.equal(states.length, before + 2);
+    router.setLocked(false);
+    assert.equal(router.state().locked, false);
+    assert.equal(router.command({ type: "step", dir: "next" }), true);
+    assert.deepEqual(toApp, [{ target: "ap", action: "next", deck: "gfx:1" }]);
+    assert.deepEqual(toPpt, []);
   });
 });

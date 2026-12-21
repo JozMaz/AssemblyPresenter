@@ -31,7 +31,9 @@ export function createPodiumLink({ load, save, device, discover, probe, requestP
         const hello = await probe(where);
         if (controller.signal.aborted) return { ok: false, error: "cancelled" };
         if (!hello) return { ok: false, error: "unreachable" };
-        const result = await requestPairing(where, device, { signal: controller.signal });
+        const who = typeof device === "function" ? await device() : device;
+        if (controller.signal.aborted) return { ok: false, error: "cancelled" };
+        const result = await requestPairing(where, who, { signal: controller.signal });
         if (!result.ok) return result;
         const link = {
           serverId: typeof result.serverId === "string" ? result.serverId : hello.id,

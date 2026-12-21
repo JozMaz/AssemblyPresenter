@@ -21,6 +21,7 @@ export interface PodiumState {
   allowed: boolean;
   canJump: boolean;
   preparing: boolean;
+  locked: boolean;
   lang: string;
 }
 
@@ -37,6 +38,7 @@ export const EMPTY_PODIUM_STATE: PodiumState = {
   allowed: false,
   canJump: false,
   preparing: false,
+  locked: false,
   lang: "",
 };
 
@@ -84,6 +86,7 @@ export interface PodiumDevice {
 
 export interface PodiumSettings {
   enabled: boolean;
+  locked: boolean;
   permissions: PodiumPermissions;
   devices: PodiumDevice[];
   server: { running: boolean; port: number | null; error: string | null };
@@ -92,6 +95,7 @@ export interface PodiumSettings {
 
 export interface PodiumStatus {
   enabled: boolean;
+  locked: boolean;
   connected: number;
 }
 

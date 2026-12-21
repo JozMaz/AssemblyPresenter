@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -26,6 +27,8 @@ const FAST = {
   connectMs: 400,
   idleMs: 300,
   retryMs: 60,
+  refusedMs: 60,
+  netPollMs: 20,
   reopenMs: 20,
   steadyMs: 1500,
   firstStateMs: 100,
@@ -326,9 +329,9 @@ describe("the connection to the computer at the back", () => {
     assert.equal(f.link().reason, null);
   });
 
-  it("says when Assembly Presenter is not running there, and connects once it is", async () => {
+  it("says when Assembly Presenter is not running there, and connects soon after it starts", async () => {
     const port = await freePort();
-    const f = makeFront(linkTo(port), { timing: { connectMs: 3000 } });
+    const f = makeFront(linkTo(port), { timing: { connectMs: 3000, retryMs: 5000, refusedMs: 150 } });
     void f.front.start();
     await until(() => f.link().reason === "notRunning", "reason");
     assert.equal(f.link().state, "connecting");
@@ -336,8 +339,44 @@ describe("the connection to the computer at the back", () => {
 
     const back = makeBack();
     await back.listen(port);
+    const started = Date.now();
     await f.opened();
+    assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
     assert.equal(f.link().reason, null);
+  });
+
+  it("connects the moment the network comes up instead of waiting for the next try", async () => {
+    const back = makeBack();
+    const port = await back.listen();
+    let up = false;
+    const tries = [];
+    const request = (url, options, onResponse) => {
+      tries.push(up);
+      if (up) return http.request(url.replace("192.0.2.10", "127.0.0.1"), options, onResponse);
+      const req = new EventEmitter();
+      req.end = () =>
+        setImmediate(() =>
+          req.emit("error", Object.assign(new Error("no network"), { code: "ENETUNREACH" })),
+        );
+      req.destroy = () => {};
+      return req;
+    };
+    const f = makeFront(linkTo(port, { address: "192.0.2.10" }), {
+      timing: { retryMs: 60000 },
+      online: () => up,
+      request,
+    });
+    void f.front.start();
+    await until(() => f.link().reason === "offline", "offline");
+    assert.equal(f.located.length, 0);
+    await sleep(100);
+    assert.equal(tries.length, 1);
+
+    up = true;
+    const started = Date.now();
+    await f.opened();
+    assert.ok(Date.now() - started < 1000, `took ${Date.now() - started} ms`);
+    assert.deepEqual(tries, [false, true]);
   });
 
   it("says when the speaker controller is turned off there", async () => {

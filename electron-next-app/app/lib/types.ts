@@ -225,9 +225,11 @@ declare global {
       podiumSetPermissions: (
         permissions: Partial<PodiumPermissions>,
       ) => Promise<PodiumSettings | null>;
+      podiumSetLocked: (locked: boolean) => Promise<PodiumSettings | null>;
       podiumRemoveDevice: (id: string) => Promise<PodiumSettings | null>;
       podiumBecome: () => Promise<boolean>;
       podiumRole: () => Promise<"main" | "podium">;
+      podiumSetFullscreen: (on: boolean) => Promise<boolean>;
       podiumFrontCurrent: () => Promise<PodiumFrontSnapshot>;
       onPodiumFront: (cb: (message: PodiumFrontMessage) => void) => () => void;
       podiumFrontSend: (cmd: PodiumCommand) => Promise<boolean>;

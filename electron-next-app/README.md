@@ -120,15 +120,22 @@ connects by itself, also after the main computer's address changes. All of its
 network traffic goes through the app itself, not the page, so macOS and Windows
 treat it the same; when it cannot connect it says why (no network, the app not
 running at the back, the controller turned off there, no answer, macOS blocking
-the local network) and keeps trying. In speaker
-mode the app starts with the system, opens full screen and keeps the screen
-awake; holding the logo for three seconds opens a menu to pair with another
-computer, install an update or leave speaker mode. On the main computer,
-Settings → App turns the controller on (it is off by default), chooses what the
-speaker may move (gallery, PowerPoint, songs, Bible, sermons, own texts, jumping
-by tap) and lists the paired laptops; a dot in the top bar shows that one is
-connected. While the text is hidden, the speaker sees that the screen is dark
-and cannot move it.
+the local network) and keeps trying. In speaker mode the app starts with the
+system and opens straight away without loading the rest of the app, in a
+maximized window next to the taskbar so the laptop can still be used for other
+programs; a button in its header (or F11) switches to full screen and back, and
+the choice is kept. It connects to the remembered computer as soon as the
+network is up and keeps the screen awake; on Windows it also turns off the
+delay Windows puts on apps that start after sign-in (and puts it back when
+speaker mode is left). Holding the logo for a moment opens a menu to pair with
+another computer, install an update or leave speaker mode. On the main
+computer, Settings → App turns the controller on (it is off by default),
+chooses what the speaker may move (gallery, PowerPoint, songs, Bible, sermons,
+own texts, jumping by tap) and lists the paired laptops; a dot in the top bar
+shows that one is connected. The lock button next to it, also in Settings →
+App, fades the speaker controller to black over 1.5 s and ignores everything on
+it until it is unlocked; the lock is remembered across restarts. While the text
+is hidden, the speaker sees that the screen is dark and cannot move it.
 
 **Editing.** Songs are edited in the app, with sections reordered and inserted
 in place. Edits save locally always; an admin token also syncs them to the

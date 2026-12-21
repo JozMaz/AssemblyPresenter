@@ -1904,6 +1904,11 @@ function HomeContent({
           setSettingsTab("app");
           setSettingsOpen(true);
         }}
+        podiumEnabled={podiumStatus.enabled}
+        podiumLocked={podiumStatus.locked}
+        onTogglePodiumLock={() =>
+          void window.api?.podiumSetLocked?.(!podiumStatus.locked)
+        }
       />
       <PodiumPairPrompt />
       <GuideDialog

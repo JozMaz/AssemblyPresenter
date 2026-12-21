@@ -215,11 +215,13 @@ describe("settings", () => {
   it("repairs damaged stored settings", () => {
     const config = normalizeHostConfig({
       enabled: "yes",
+      locked: "yes",
       serverId: "../../",
       permissions: { song: false },
       devices: [{ id: "a", tokenHash: "zz" }, null, { id: "b", name: 5, tokenHash: "f".repeat(64) }],
     });
     assert.equal(config.enabled, false);
+    assert.equal(config.locked, false);
     assert.match(config.serverId, /^[a-f0-9]{32}$/);
     assert.equal(config.permissions.song, false);
     assert.deepEqual(config.devices, [{ id: "b", name: "b", tokenHash: "f".repeat(64), pairedAt: 0 }]);
@@ -250,7 +252,7 @@ describe("settings", () => {
     assert.deepEqual(wants, [true, false]);
     assert.equal(bridge.started, 0);
     assert.equal((await fetch(`${base()}/podium/hello`)).status, 404);
-    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: false, connected: 0 });
+    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: false, locked: false, connected: 0 });
   });
 
   it("saves permissions", async () => {
@@ -297,9 +299,31 @@ describe("the front laptop and the computer at the back", () => {
     assert.equal(stream.list[0].source, "none");
     assert.deepEqual(stream.list[0].tiles, []);
     await until(async () => (await host.settings()).devices[0].connected, "connected");
-    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, connected: 1 });
+    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, locked: false, connected: 1 });
     stream.close();
     assert.equal(sentOn("podium-pair-request").length, 1);
+  });
+
+  it("works out the laptop's name only when it pairs", async () => {
+    let asked = 0;
+    let link = null;
+    const lazy = createPodiumLink({
+      load: async () => link,
+      save: async (next) => (link = next),
+      device: async () => {
+        asked += 1;
+        return { id: "front-laptop-2", name: "Lazy laptop" };
+      },
+      discover: () => discover({ port: beaconPort, targets: ["127.0.0.1"], timeoutMs: 250 }),
+      probe,
+      requestPairing,
+    });
+    assert.equal(await lazy.stored(), null);
+    assert.equal(asked, 0);
+    assert.deepEqual(await lazy.pair((await lazy.find())[0]), { ok: true, serverName: "Back PC" });
+    assert.equal(asked, 1);
+    assert.deepEqual(sentOn("podium-pair-request"), [{ id: 1, name: "Lazy laptop" }]);
+    assert.equal((await host.settings()).devices[0].id, "front-laptop-2");
   });
 
   it("refuses a laptop the operator did not allow", async () => {
@@ -406,6 +430,59 @@ describe("the front laptop and the computer at the back", () => {
     assert.deepEqual(await cmd({ type: "step", dir: "next" }), { ok: false });
     assert.equal(sentOn("podium-cmd").length, 2);
     stream.close();
+  });
+
+  it("blacks out the laptop at the front until the operator lets it go", async () => {
+    const link = frontLink();
+    await link.pair((await link.find())[0]);
+    const { url, token } = await reach(link);
+    host.feed(galleryFeed());
+    const stream = await events(`${url}/podium/events?k=${token}`);
+    await until(() => stream.list.length === 1, "first state");
+    assert.equal(stream.list[0].locked, false);
+
+    const cmd = (body) =>
+      fetch(`${url}/podium/cmd?k=${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).then((res) => res.json());
+
+    const settings = await host.setLocked(true);
+    assert.equal(settings.locked, true);
+    assert.equal(stored.locked, true);
+    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, locked: true, connected: 1 });
+    await until(() => stream.list.length === 2, "lock");
+    assert.equal(stream.list[1].locked, true);
+    assert.equal(stream.list[1].allowed, false);
+    assert.equal(stream.list[1].canJump, false);
+    assert.deepEqual(await cmd({ type: "step", dir: "next" }), { ok: false });
+    assert.deepEqual(await cmd({ type: "goto", index: 1, deck: "gfx:1" }), { ok: false });
+    assert.deepEqual(sentOn("podium-cmd"), []);
+
+    const late = await events(`${url}/podium/events?k=${token}`);
+    await until(() => late.list.length === 1, "state for a laptop that joins while locked");
+    assert.equal(late.list[0].locked, true);
+    assert.equal(late.list[0].tiles.length, 2);
+    late.close();
+
+    await host.setLocked(false);
+    assert.equal(stored.locked, false);
+    await until(() => stream.list.length === 3, "unlock");
+    assert.equal(stream.list[2].locked, false);
+    assert.equal(stream.list[2].allowed, true);
+    assert.deepEqual(await cmd({ type: "step", dir: "next" }), { ok: true });
+    stream.close();
+  });
+
+  it("stays locked after the computer at the back restarts", async () => {
+    host.shutdown();
+    host = makeHost({ enabled: true, locked: true });
+    await host.init();
+    assert.equal((await host.settings()).locked, true);
+    host.feed(galleryFeed());
+    assert.equal(host.state().locked, true);
+    assert.equal(host.state().allowed, false);
   });
 
   it("hands control to PowerPoint and back", async () => {

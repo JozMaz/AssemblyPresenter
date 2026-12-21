@@ -83,10 +83,12 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("podium-set-enabled", enabled),
   podiumSetPermissions: (permissions) =>
     ipcRenderer.invoke("podium-set-permissions", permissions),
+  podiumSetLocked: (locked) => ipcRenderer.invoke("podium-set-locked", locked),
   podiumRemoveDevice: (id) => ipcRenderer.invoke("podium-remove-device", id),
   podiumBecome: () => ipcRenderer.invoke("podium-become"),
 
   podiumRole: () => ipcRenderer.invoke("podium-role"),
+  podiumSetFullscreen: (on) => ipcRenderer.invoke("podium-set-fullscreen", on),
   podiumFrontCurrent: () => ipcRenderer.invoke("podium-front-current"),
   onPodiumFront: (cb) => {
     const listener = (_, payload) => cb(payload);

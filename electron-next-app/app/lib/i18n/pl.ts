@@ -702,11 +702,11 @@ export const pl: Dict = {
         : `Połączone piloty dla mówcy: ${count}`,
     thisComputer: "Ten komputer jako pilot dla mówcy",
     thisComputerHint:
-      "Zamienia ten komputer w pilota z przodu: uruchamia się razem z komputerem, otwiera się na pełnym ekranie i pokazuje tylko slajdy z przyciskami ◀ ▶.",
+      "Zamienia ten komputer w pilota z przodu: uruchamia się razem z komputerem, wypełnia cały ekran i pokazuje tylko slajdy z przyciskami ◀ ▶.",
     become: "Użyj tego komputera jako pilota dla mówcy",
     becomeTitle: "Przełączyć na pilota dla mówcy?",
     becomeConfirm:
-      "Assembly Presenter uruchomi się ponownie jako pilot dla mówcy. Aby wrócić, przytrzymaj logo w lewym górnym rogu przez 3 sekundy.",
+      "Assembly Presenter uruchomi się ponownie jako pilot dla mówcy. Aby wrócić, przytrzymaj chwilę logo w lewym górnym rogu.",
     pairTitle: "Sparować pilota dla mówcy?",
     pairMessage: (name) =>
       `„${name}” chce przesuwać slajdy z przodu. Zezwolić? To pytanie pojawi się tylko raz.`,
@@ -815,7 +815,15 @@ export const pl: Dict = {
     exitConfirm: "Assembly Presenter uruchomi się ponownie jako zwykła aplikacja.",
     installUpdate: (version) => `Zainstaluj aktualizację ${version}`,
     close: "Zamknij",
-    holdHint: "Przytrzymaj przez 3 sekundy",
+    holdHint: "Przytrzymaj chwilę",
+    enterFullscreen: "Pełny ekran (F11)",
+    leaveFullscreen: "Wróć do okna (F11)",
+    lockSetting: "Zablokuj pilota z przodu (czarny ekran)",
+    lockHint:
+      "Laptop z przodu pokaże czarny ekran i na nic nie zareaguje, dopóki go nie odblokujesz.",
+    lockFront: "Zablokuj pilota",
+    unlockFront: "Odblokuj pilota dla mówcy",
+    frontLocked: "Pilot zablokowany",
     previous: "Poprzedni",
     next: "Następny",
   },

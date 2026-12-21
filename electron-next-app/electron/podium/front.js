@@ -7,6 +7,8 @@ export const FRONT_TIMING = {
   connectMs: 5000,
   idleMs: 20000,
   retryMs: 2000,
+  refusedMs: 1000,
+  netPollMs: 500,
   reopenMs: 250,
   steadyMs: 1500,
   firstStateMs: 3000,
@@ -151,13 +153,15 @@ const LOADING = { state: "loading", serverName: "", address: "", reason: null };
 export function createPodiumFront({
   link,
   emit,
-  timing = FRONT_TIMING,
+  timing: custom = FRONT_TIMING,
   platform = process.platform,
   online = hasNetwork,
-  probe = (target) => probeServer(target, { timeoutMs: timing.helloMs }),
+  probe = null,
   request = http.request,
   log = console,
 }) {
+  const timing = { ...FRONT_TIMING, ...custom };
+  const hello = probe ?? ((target) => probeServer(target, { timeoutMs: timing.helloMs }));
   let info = { ...LOADING };
   let state = null;
   let seq = 0;
@@ -193,21 +197,26 @@ export function createPodiumFront({
     if (next?.tiles) prefetch(next.tiles);
   }
 
-  function wait(ms, gen) {
+  function wait(ms, gen, untilOnline = false) {
     return new Promise((resolve) => {
       if (gen !== generation) {
         resolve();
         return;
       }
-      const timer = setTimeout(() => {
-        sleeper = null;
-        resolve();
-      }, ms);
-      sleeper = () => {
+      let poll = null;
+      const done = () => {
         clearTimeout(timer);
+        clearInterval(poll);
         sleeper = null;
         resolve();
       };
+      const timer = setTimeout(done, ms);
+      if (untilOnline) {
+        poll = setInterval(() => {
+          if (online()) done();
+        }, timing.netPollMs);
+      }
+      sleeper = done;
     });
   }
 
@@ -333,20 +342,23 @@ export function createPodiumFront({
     }
     let reason = outcome.reason;
     if (outcome.kind === "unauthorized") {
-      const hello = await probe(target);
+      const answer = await hello(target);
       if (gen !== generation) return false;
-      if (hello?.id === target.serverId) {
+      if (answer?.id === target.serverId) {
         active = null;
         update({ state: "revoked", reason: null });
         return false;
       }
-      reason = hello ? "notFound" : "unreachable";
+      reason = answer ? "notFound" : "unreachable";
     }
+    const offline = reason === "offline";
     let found = null;
-    try {
-      found = await link.locate(target);
-    } catch (err) {
-      log.error("[podium] looking for the computer failed:", err?.message ?? err);
+    if (!offline) {
+      try {
+        found = await link.locate(target);
+      } catch (err) {
+        log.error("[podium] looking for the computer failed:", err?.message ?? err);
+      }
     }
     if (gen !== generation) return false;
     if (found && hostOf(found) !== hostOf(target)) {
@@ -357,7 +369,7 @@ export function createPodiumFront({
       return true;
     }
     update({ state: memory.wasOpen ? "lost" : "connecting", reason });
-    await wait(timing.retryMs, gen);
+    await wait(reason === "notRunning" ? timing.refusedMs : timing.retryMs, gen, offline);
     return true;
   }
 

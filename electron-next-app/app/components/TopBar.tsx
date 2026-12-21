@@ -12,6 +12,9 @@ interface TopBarProps {
   onOpenGuide: () => void;
   podiumConnected?: number;
   onOpenPodium?: () => void;
+  podiumEnabled?: boolean;
+  podiumLocked?: boolean;
+  onTogglePodiumLock?: () => void;
 }
 
 export default function TopBar({
@@ -19,6 +22,9 @@ export default function TopBar({
   onOpenGuide,
   podiumConnected = 0,
   onOpenPodium,
+  podiumEnabled = false,
+  podiumLocked = false,
+  onTogglePodiumLock,
 }: TopBarProps) {
   const { t } = useI18n();
   const update = useAppUpdate();
@@ -62,6 +68,24 @@ export default function TopBar({
           >
             <span className="w-1.5 h-1.5 rounded-full bg-success" />
             <Icon name="Presentation" size={16} />
+          </button>
+        )}
+        {podiumEnabled && (
+          <button
+            onClick={onTogglePodiumLock}
+            aria-pressed={podiumLocked}
+            data-podium-lock={podiumLocked ? "on" : "off"}
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md transition-colors ${
+              podiumLocked
+                ? "bg-danger text-white hover:opacity-90"
+                : "text-text-secondary hover:bg-surface-hover hover:text-text-primary"
+            }`}
+            title={podiumLocked ? t.podium.unlockFront : t.podium.lockHint}
+          >
+            <Icon name={podiumLocked ? "Lock" : "LockOpen"} size={16} />
+            <span className="text-xs font-semibold">
+              {podiumLocked ? t.podium.frontLocked : t.podium.lockFront}
+            </span>
           </button>
         )}
         <ShortcutsHelp onOpenGuide={onOpenGuide} />

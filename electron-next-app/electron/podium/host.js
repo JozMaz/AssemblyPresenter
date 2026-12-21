@@ -33,6 +33,7 @@ export function normalizeHostConfig(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   return {
     enabled: src.enabled === true,
+    locked: src.locked === true,
     permissions: normalizePermissions(src.permissions),
     serverId:
       typeof src.serverId === "string" && SERVER_ID.test(src.serverId)
@@ -74,6 +75,7 @@ export function createPodiumHost({
   const notify = () =>
     sendToApp("podium-status", {
       enabled: config.enabled,
+      locked: config.locked,
       connected: service.connectedDevices().size,
     });
 
@@ -197,6 +199,7 @@ export function createPodiumHost({
     const status = server.status();
     return {
       enabled: config.enabled,
+      locked: config.locked,
       permissions: { ...config.permissions },
       devices: config.devices.map(({ id, name, pairedAt }) => ({
         id,
@@ -224,6 +227,7 @@ export function createPodiumHost({
         }
         config = normalizeHostConfig(raw);
         router.setPermissions(config.permissions);
+        router.setLocked(config.locked);
         service.pushState(router.state());
         if (raw?.serverId !== config.serverId) await persist();
         if (config.enabled) await activate();
@@ -248,6 +252,14 @@ export function createPodiumHost({
       config.permissions = normalizePermissions({ ...config.permissions, ...raw });
       router.setPermissions(config.permissions);
       await persist();
+      return settings();
+    },
+    async setLocked(locked) {
+      await ready;
+      config.locked = locked === true;
+      router.setLocked(config.locked);
+      await persist();
+      notify();
       return settings();
     },
     async removeDevice(id) {
