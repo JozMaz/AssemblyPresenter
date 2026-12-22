@@ -9,6 +9,12 @@ to a web address over IP that streaming software picks up as a browser source,
 and each shows either a fullscreen slide or a lower third over video. What the
 congregation sees and what the stream sees are configured separately.
 
+- 🎵 **Songs, Bible and sermons** from one library, in several languages
+- 🖥️ **Two outputs at once**: a second screen over HDMI, or a browser source for streaming
+- 🎙️ **Live transcript** that hears the speaker and highlights the verse or song being read
+- 💻 **Speaker controller**: a laptop at the front shows the slides and moves the gallery, PowerPoint, songs, Bible and sermons
+- 🔄 **Updates itself** on Windows and macOS
+
 ## Download
 
 Installers for macOS (`.dmg`) and Windows (`.exe`) are on the
@@ -81,7 +87,7 @@ in `cloud-data-worker/scripts/manage-tokens.mjs`.
 Pushing a `v*.*.*` tag triggers
 [`.github/workflows/release.yml`](.github/workflows/release.yml): macOS and
 Windows runners build the installers and a GitHub Release is published with
-both attached. The code stays private: releases go to the public
+both attached. Releases go to the
 [JozMaz/AssemblyPresenter](https://github.com/JozMaz/AssemblyPresenter) repo,
 which holds only a README, and the release notes are the tagged commit's
 message.
@@ -96,3 +102,7 @@ only.
 - [electron-next-app/BUILD.md](electron-next-app/BUILD.md) — packaging, installers, code signing, phone remote protocol
 - [cloud-data-worker/README.md](cloud-data-worker/README.md) — Worker setup, API, token registry
 - [docs/](docs/) — schema and multi-tenancy notes
+
+## License
+
+© 2026 Jozue Mazur. All rights reserved. The code is public to read, not licensed for reuse.
