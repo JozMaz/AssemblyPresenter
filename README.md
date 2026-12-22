@@ -87,14 +87,11 @@ in `cloud-data-worker/scripts/manage-tokens.mjs`.
 Pushing a `v*.*.*` tag triggers
 [`.github/workflows/release.yml`](.github/workflows/release.yml): macOS and
 Windows runners build the installers and a GitHub Release is published with
-both attached. Releases go to the
-[JozMaz/AssemblyPresenter](https://github.com/JozMaz/AssemblyPresenter) repo,
-which holds only a README, and the release notes are the tagged commit's
+both attached to this repository. The release notes are the tagged commit's
 message.
 
-The workflow writes to that repo with the `RELEASES_TOKEN` secret: a
-fine-grained token with Contents read and write on `JozMaz/AssemblyPresenter`
-only.
+The workflow publishes with the built-in `GITHUB_TOKEN`, so no extra token is
+needed.
 
 ## Further reading
 
