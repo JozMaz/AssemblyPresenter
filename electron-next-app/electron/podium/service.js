@@ -48,6 +48,9 @@ function readJson(req, res, onDone) {
   });
 }
 
+const stamped = (state) =>
+  state.video ? { ...state, video: { ...state.video, now: Date.now() } } : state;
+
 const tilesKey = (state) =>
   state ? `${state.deck}\n${JSON.stringify(state.tiles)}` : "";
 
@@ -109,7 +112,7 @@ export function createPodiumService({
     state = next;
     sentTiles = key;
     if (clients.size === 0) return;
-    const { tiles, ...rest } = next;
+    const { tiles, ...rest } = stamped(next);
     const payload = frame("state", full ? { ...rest, tiles } : rest);
     for (const res of [...clients.keys()]) send(res, payload);
   }
@@ -123,7 +126,7 @@ export function createPodiumService({
       ...CORS,
     });
     res.write("retry: 1000\n\n");
-    if (state) res.write(frame("state", state));
+    if (state) res.write(frame("state", stamped(state)));
     clients.set(res, deviceId);
     ensureHeartbeat();
     devicesChanged();

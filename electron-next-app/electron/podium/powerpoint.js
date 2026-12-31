@@ -9,6 +9,7 @@ const RESTART_MS = 3000;
 const RETRY_FAILED_MS = 30000;
 const KEEP_DECKS = 30;
 const READY_FILE = "ready.json";
+const VIDEO_DRIFT_S = 0.4;
 const STATE_BLACK = 3;
 const STATE_WHITE = 4;
 const STATE_DONE = 5;
@@ -51,6 +52,8 @@ export function createPowerPointBridge({
   let wanted = false;
   let restartTimer = null;
   let latest = null;
+  let latestAt = 0;
+  let video = null;
   let published = "";
   const decks = new Map();
   const queue = [];
@@ -141,6 +144,30 @@ export function createPowerPointBridge({
     pump();
   }
 
+  function videoFrom(raw, slide) {
+    const shape = toInt(raw?.id, 0);
+    if (shape < 1) return null;
+    const next = {
+      id: `${slide}:${shape}`,
+      playing: raw.playing === true,
+      position: Math.max(0, toInt(raw.position, 0)) / 1000,
+      duration: Math.max(0, toInt(raw.length, 0)) / 1000,
+      at: latestAt,
+    };
+    if (
+      !video ||
+      video.id !== next.id ||
+      video.playing !== next.playing ||
+      video.duration !== next.duration
+    ) {
+      return next;
+    }
+    const expected = video.playing
+      ? video.position + (latestAt - video.at) / 1000
+      : video.position;
+    return Math.abs(expected - next.position) > VIDEO_DRIFT_S ? next : video;
+  }
+
   function stateFrom(message) {
     const open = asArray(message.open);
     const ids = new Map();
@@ -150,6 +177,7 @@ export function createPowerPointBridge({
     }
     const show = message.show;
     if (!show || typeof show !== "object") {
+      video = null;
       pump();
       return { running: false };
     }
@@ -163,6 +191,7 @@ export function createPowerPointBridge({
     if (deck) prioritise(deck);
     pump();
     const viewState = toInt(show.state, 0);
+    video = videoFrom(show.video, toInt(show.current, 0));
     return {
       running: true,
       title: typeof show.name === "string" ? show.name : "",
@@ -175,6 +204,7 @@ export function createPowerPointBridge({
       ended: viewState === STATE_DONE,
       foreground: message.foreground === true,
       ready: deck ? isReady(deck) : false,
+      video,
     };
   }
 
@@ -196,6 +226,7 @@ export function createPowerPointBridge({
     }
     if (message?.type === "state") {
       latest = message;
+      latestAt = now();
       publish();
     } else if (message?.type === "exported") {
       finishExport(message);
@@ -219,6 +250,7 @@ export function createPowerPointBridge({
     }
     for (const job of queue.splice(0)) decks.delete(job.id);
     latest = null;
+    video = null;
     if (published !== JSON.stringify({ running: false })) {
       published = JSON.stringify({ running: false });
       onState({ running: false });
@@ -321,6 +353,11 @@ export function createPowerPointBridge({
     prev: () => send({ cmd: "prev" }),
     goto: (slide) =>
       Number.isInteger(slide) && slide > 0 ? send({ cmd: "goto", slide }) : false,
+    video(action, id) {
+      if (!video || video.id !== id) return false;
+      const [slide, shape] = id.split(":").map(Number);
+      return send({ cmd: action, slide, shape });
+    },
     running: () => child !== null,
   };
 }

@@ -150,6 +150,13 @@ export function createSseParser(onEvent) {
 
 const LOADING = { state: "loading", serverName: "", address: "", reason: null };
 
+function onLocalClock(video) {
+  if (!video || typeof video !== "object") return null;
+  const { now, ...rest } = video;
+  const offset = Number.isFinite(now) ? Date.now() - now : 0;
+  return { ...rest, at: rest.at + offset };
+}
+
 export function createPodiumFront({
   link,
   emit,
@@ -267,7 +274,12 @@ export function createPodiumFront({
         const base = fresh ? {} : (state ?? {});
         fresh = false;
         clearTimeout(firstTimer);
-        setState({ ...base, ...patch, tiles: patch.tiles ?? base.tiles ?? [] });
+        setState({
+          ...base,
+          ...patch,
+          tiles: patch.tiles ?? base.tiles ?? [],
+          video: onLocalClock(patch.video),
+        });
       });
 
       const url = `${serverBase(target)}/podium/events?k=${encodeURIComponent(target.token)}`;

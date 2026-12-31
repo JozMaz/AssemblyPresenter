@@ -134,6 +134,9 @@ function makeHost(initialConfig) {
         goto(n) {
           this.calls.push(`goto ${n}`);
         },
+        video(action, id) {
+          this.calls.push(`${action} ${id}`);
+        },
       };
       return bridge;
     },
@@ -491,7 +494,7 @@ describe("the front laptop and the computer at the back", () => {
     const { url, token } = await reach(link);
     host.feed(galleryFeed());
     const deck = "f".repeat(40);
-    bridge.onState({ running: true, title: "Talk.pptx", deck, slides: [1, 2, 3], current: 2, foreground: true, ready: true });
+    bridge.onState({ running: true, title: "Talk.pptx", deck, slides: [1, 2, 3], current: 2, foreground: true, ready: true, video: { id: "2:7", playing: true, position: 1, duration: 9, at: 1 } });
     assert.equal(host.state().source, "powerpoint");
 
     const post = (body) =>
@@ -502,7 +505,8 @@ describe("the front laptop and the computer at the back", () => {
       });
     await post({ type: "step", dir: "next" });
     await post({ type: "goto", index: 2, deck });
-    assert.deepEqual(bridge.calls, ["next", "goto 3"]);
+    await post({ type: "video", action: "pause", video: "2:7", deck });
+    assert.deepEqual(bridge.calls, ["next", "goto 3", "pause 2:7"]);
 
     host.apFocused();
     assert.equal(host.state().source, "gallery");

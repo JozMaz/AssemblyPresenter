@@ -796,6 +796,14 @@ export const pl: Dict = {
     ended: "Koniec prezentacji",
     preparing: "Przygotowuję podgląd…",
     animation: (n, total) => `animacja ${n}/${total}`,
+    video: {
+      play: "Odtwórz",
+      pause: "Zatrzymaj",
+      again: "Od początku",
+      playing: "Wideo jest odtwarzane",
+      paused: "Wideo zatrzymane",
+      ended: "Koniec wideo",
+    },
     sources: {
       none: "",
       gallery: "Galeria",

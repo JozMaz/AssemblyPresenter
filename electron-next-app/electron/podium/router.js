@@ -21,6 +21,9 @@ const MAX_TEXT = 200;
 const text = (value, max = MAX_TEXT) =>
   typeof value === "string" ? value.slice(0, max) : "";
 
+const seconds = (value) =>
+  Number.isFinite(value) && value > 0 ? value : 0;
+
 const wholeNumber = (value, fallback) =>
   Number.isInteger(value) ? value : fallback;
 
@@ -33,6 +36,18 @@ export function normalizePermissions(raw) {
   return out;
 }
 
+export function normalizeVideo(raw) {
+  const id = text(raw?.id, 400);
+  if (!id) return null;
+  return {
+    id,
+    playing: raw.playing === true,
+    position: seconds(raw.position),
+    duration: seconds(raw.duration),
+    at: seconds(raw.at),
+  };
+}
+
 function normalizeTile(raw, index) {
   const tile = { label: text(raw?.label) || String(index + 1) };
   if (Array.isArray(raw?.lines)) {
@@ -41,6 +56,7 @@ function normalizeTile(raw, index) {
   if (typeof raw?.image === "string" && MEDIA_TILE.test(raw.image)) {
     tile.image = raw.image;
   }
+  if (Number.isFinite(raw?.video)) tile.video = seconds(raw.video);
   return tile;
 }
 
@@ -59,6 +75,7 @@ export function normalizeFeed(raw) {
     tiles,
     index: index >= 0 && index < tiles.length ? index : -1,
     blackout: raw.blackout === true,
+    video: normalizeVideo(raw.video),
     lang,
   };
 }
@@ -84,6 +101,7 @@ export function normalizePowerPoint(raw) {
     ended: raw.ended === true,
     foreground: raw.foreground === true,
     ready: raw.ready === true,
+    video: normalizeVideo(raw.video),
   };
 }
 
@@ -108,6 +126,7 @@ const EMPTY_STATE = {
   canJump: false,
   preparing: false,
   locked: false,
+  video: null,
 };
 
 export function buildState({ active, feed, ppt, permissions, locked = false }) {
@@ -137,6 +156,7 @@ function sourceState({ active, feed, ppt, permissions }) {
       allowed,
       canJump: allowed && perms.jump,
       preparing: !ppt.ready,
+      video: ppt.video,
       lang,
     };
   }
@@ -152,6 +172,7 @@ function sourceState({ active, feed, ppt, permissions }) {
     blackout: feed.blackout,
     allowed,
     canJump: allowed && perms.jump,
+    video: feed.video,
     lang,
   };
 }
@@ -168,6 +189,19 @@ export function resolveCommand(state, ppt, cmd) {
       return { target: "ppt", action: cmd.dir };
     }
     return { target: "ap", action: cmd.dir, deck: state.deck };
+  }
+
+  if (cmd.type === "video") {
+    if (cmd.action !== "play" && cmd.action !== "pause") return null;
+    if (!state.video || cmd.deck !== state.deck || cmd.video !== state.video.id) {
+      return null;
+    }
+    return {
+      target: toPpt ? "ppt" : "ap",
+      action: cmd.action,
+      deck: state.deck,
+      video: state.video.id,
+    };
   }
 
   if (cmd.type === "goto") {

@@ -86,6 +86,7 @@ export function createPodiumHost({
       if (cmd.action === "next") powerpoint?.next();
       else if (cmd.action === "prev") powerpoint?.prev();
       else if (cmd.action === "goto") powerpoint?.goto(cmd.slide);
+      else powerpoint?.video(cmd.action, cmd.video);
     },
   });
 

@@ -6,6 +6,15 @@ export interface PodiumTile {
   label: string;
   lines?: string[];
   image?: string;
+  video?: number;
+}
+
+export interface PodiumVideo {
+  id: string;
+  playing: boolean;
+  position: number;
+  duration: number;
+  at: number;
 }
 
 export interface PodiumState {
@@ -22,6 +31,7 @@ export interface PodiumState {
   canJump: boolean;
   preparing: boolean;
   locked: boolean;
+  video: PodiumVideo | null;
   lang: string;
 }
 
@@ -39,6 +49,7 @@ export const EMPTY_PODIUM_STATE: PodiumState = {
   canJump: false,
   preparing: false,
   locked: false,
+  video: null,
   lang: "",
 };
 
@@ -49,17 +60,20 @@ export interface PodiumFeed {
   tiles: PodiumTile[];
   index: number;
   blackout: boolean;
+  video: PodiumVideo | null;
   lang: string;
 }
 
 export type PodiumCommand =
   | { type: "step"; dir: "next" | "prev" }
-  | { type: "goto"; index: number; deck: string };
+  | { type: "goto"; index: number; deck: string }
+  | { type: "video"; action: "play" | "pause"; video: string; deck: string };
 
 export interface PodiumAppCommand {
   target: "ap";
-  action: "next" | "prev" | "goto";
+  action: "next" | "prev" | "goto" | "play" | "pause";
   index?: number;
+  video?: string;
   deck: string;
 }
 
@@ -202,6 +216,20 @@ export function nextLiveStep(
   if (!Number.isInteger(target) || target < 0 || target >= count) return null;
   return target === current ? null : target;
 }
+
+const VIDEO_END_SLACK_S = 0.1;
+
+export function videoPosition(video: PodiumVideo, now: number): number {
+  const raw = video.playing
+    ? video.position + Math.max(0, now - video.at) / 1000
+    : video.position;
+  return video.duration > 0 ? Math.min(raw, video.duration) : raw;
+}
+
+export const videoEnded = (video: PodiumVideo): boolean =>
+  !video.playing &&
+  video.duration > 0 &&
+  video.position >= video.duration - VIDEO_END_SLACK_S;
 
 export function frontState(raw: Partial<PodiumState> | null | undefined): PodiumState {
   return raw ? { ...EMPTY_PODIUM_STATE, ...raw, tiles: raw.tiles ?? [] } : EMPTY_PODIUM_STATE;

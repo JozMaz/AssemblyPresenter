@@ -373,3 +373,56 @@ describe("router", () => {
     assert.deepEqual(toPpt, []);
   });
 });
+
+describe("video on the current slide", () => {
+  const VIDEO = { id: "gfx:1|clip", playing: true, position: 4, duration: 30, at: 1000 };
+  const stateOf = (patch = {}, permissions = {}) =>
+    buildState({
+      active: "ap",
+      feed: normalizeFeed(galleryFeed({ video: VIDEO, ...patch })),
+      ppt: NO_POWERPOINT,
+      permissions,
+    });
+  const pause = { type: "video", action: "pause", deck: "gfx:1", video: VIDEO.id };
+
+  it("reaches the laptop and can be played and paused", () => {
+    const state = stateOf();
+    assert.deepEqual(state.video, VIDEO);
+    assert.deepEqual(resolveCommand(state, NO_POWERPOINT, pause), {
+      target: "ap",
+      action: "pause",
+      deck: "gfx:1",
+      video: VIDEO.id,
+    });
+    assert.equal(resolveCommand(state, NO_POWERPOINT, { ...pause, action: "play" }).action, "play");
+  });
+
+  it("refuses stale, unknown and forbidden commands", () => {
+    const refused = (state, cmd = pause) =>
+      assert.equal(resolveCommand(state, NO_POWERPOINT, cmd), null);
+    refused(stateOf(), { ...pause, video: "gfx:1|other" });
+    refused(stateOf(), { ...pause, deck: "gfx:2" });
+    refused(stateOf(), { ...pause, action: "delete" });
+    refused(stateOf({ video: null }));
+    refused(stateOf({ blackout: true }));
+    refused(stateOf({}, { gallery: false }));
+  });
+
+  it("goes to PowerPoint when a slideshow is controlled", () => {
+    const ppt = show({ video: { ...VIDEO, id: "4:7" } });
+    const state = buildState({ active: "ppt", feed: null, ppt, permissions: {} });
+    assert.deepEqual(resolveCommand(state, ppt, { ...pause, deck: DECK, video: "4:7" }), {
+      target: "ppt",
+      action: "pause",
+      deck: DECK,
+      video: "4:7",
+    });
+  });
+
+  it("marks the tiles that are videos", () => {
+    const feed = normalizeFeed(
+      galleryFeed({ tiles: [{ label: "1", video: 42 }, { label: "2" }, { label: "3", video: "x" }] }),
+    );
+    assert.deepEqual(feed.tiles.map((tile) => tile.video), [42, undefined, undefined]);
+  });
+});

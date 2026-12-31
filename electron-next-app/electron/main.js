@@ -20,6 +20,7 @@ import { fileURLToPath } from "url";
 import { writeAtomic } from "./atomicFile.js";
 import { createDataLedger } from "./dataLedger.js";
 import { attachEditMenu, popupMenu } from "./editMenu.js";
+import { maximizeOnFirstLeave, trackFullscreen } from "./fullscreen.js";
 import {
   graphicsFilePath,
   handleGraphicsProtocol,
@@ -246,11 +247,7 @@ function createWindow() {
   });
   mainWindow = win;
   attachEditMenu(win, L);
-  const sendFullscreen = () =>
-    win.webContents.send("fullscreen", win.isFullScreen());
-  win.on("enter-full-screen", sendFullscreen);
-  win.on("leave-full-screen", sendFullscreen);
-  win.webContents.on("did-finish-load", sendFullscreen);
+  trackFullscreen(win);
   win.on("closed", () => {
     mainWindow = null;
     closeOutputWindows();
@@ -290,19 +287,13 @@ function createPodiumWindow(fullscreen) {
   mainWindow = win;
   if (process.platform !== "darwin") win.setMenu(null);
   attachEditMenu(win, L);
-  const sendFullscreen = () =>
-    win.webContents.send("fullscreen", win.isFullScreen());
-  const fullscreenChanged = () => {
-    sendFullscreen();
-    const full = win.isFullScreen();
-    if (!full) win.maximize();
+  const fillAfterLeaving = maximizeOnFirstLeave(win, fullscreen);
+  trackFullscreen(win, (full) => {
+    fillAfterLeaving(full);
     updateConfig((cfg) => {
       cfg.podiumFullscreen = full;
     }).catch((err) => console.error("[podium] saving full screen failed:", err));
-  };
-  win.on("enter-full-screen", fullscreenChanged);
-  win.on("leave-full-screen", fullscreenChanged);
-  win.webContents.on("did-finish-load", sendFullscreen);
+  });
   win.on("closed", () => {
     mainWindow = null;
   });

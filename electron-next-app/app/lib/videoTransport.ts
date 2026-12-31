@@ -160,6 +160,10 @@ export class VideoTransportStore {
     });
   }
 
+  setPlaying(playing: boolean): void {
+    if (this.snapshot.intent !== playing) this.toggle();
+  }
+
   seek(seconds: number): void {
     const t = this.state;
     if (!t.file || !Number.isFinite(seconds)) return;

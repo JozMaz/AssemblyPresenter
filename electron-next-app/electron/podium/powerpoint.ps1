@@ -19,6 +19,9 @@ $script:export = $null
 $script:hiddenKey = ''
 $script:hidden = [System.Collections.ArrayList]::new()
 $script:hiddenAt = [DateTime]::MinValue
+$script:moviesKey = ''
+$script:movies = [System.Collections.ArrayList]::new()
+$script:moviesAt = [DateTime]::MinValue
 
 function Send($message) {
   $line = ($message | ConvertTo-Json -Compress -Depth 6) + "`n"
@@ -59,6 +62,68 @@ function Get-Hidden($pres, [string]$key) {
   return ,$list
 }
 
+function Test-Movie($shape) {
+  try {
+    $type = [int]$shape.Type
+    if ($type -eq 14) { $type = [int]$shape.PlaceholderFormat.ContainedType }
+    return ($type -eq 16 -and [int]$shape.MediaType -eq 3)
+  } catch {
+    return $false
+  }
+}
+
+function Get-Movies($slide, [string]$key) {
+  $fresh = ([DateTime]::UtcNow - $script:moviesAt).TotalSeconds -lt 3
+  if ($script:moviesKey -eq $key -and $fresh) { return ,$script:movies }
+  $list = [System.Collections.ArrayList]::new()
+  foreach ($shape in $slide.Shapes) {
+    if (-not (Test-Movie $shape)) { continue }
+    $length = 0
+    try { $length = [int]$shape.MediaFormat.Length } catch {}
+    [void]$list.Add(@{ id = [int]$shape.Id; length = $length })
+  }
+  $script:movies = $list
+  $script:moviesKey = $key
+  $script:moviesAt = [DateTime]::UtcNow
+  return ,$list
+}
+
+function Read-Video($view, [string]$file) {
+  $slide = $view.Slide
+  $best = $null
+  $bestRank = -1
+  foreach ($movie in (Get-Movies $slide ("{0}|{1}" -f $file, [int]$slide.SlideID))) {
+    try {
+      $player = $view.Player($movie.id)
+      $state = [int]$player.State
+      $position = [int]$player.CurrentPosition
+    } catch {
+      continue
+    }
+    $rank = 0
+    if ($state -eq 0) { $rank = 2 } elseif ($state -eq 1 -and $position -gt 0) { $rank = 1 }
+    if ($rank -gt $bestRank) {
+      $bestRank = $rank
+      $best = [ordered]@{ id = $movie.id; playing = ($state -eq 0); position = $position; length = $movie.length }
+    }
+  }
+  return $best
+}
+
+function Set-Video($view, $cmd) {
+  if ([int]$view.Slide.SlideIndex -ne [int]$cmd.slide) { return }
+  $player = $view.Player([int]$cmd.shape)
+  if ([string]$cmd.cmd -eq 'pause') {
+    $player.Pause()
+    return
+  }
+  foreach ($movie in $script:movies) {
+    if ($movie.id -ne [int]$cmd.shape -or $movie.length -le 0) { continue }
+    if ([int]$player.CurrentPosition -ge $movie.length - 100) { $player.CurrentPosition = 0 }
+  }
+  $player.Play()
+}
+
 function Read-State {
   $msg = [ordered]@{ type = 'state'; open = [System.Collections.ArrayList]::new(); show = $null; foreground = $false }
   $processes = @(Get-Process -Name POWERPNT -ErrorAction SilentlyContinue)
@@ -89,6 +154,7 @@ function Read-State {
           current = 0
           click = 0
           clicks = 0
+          video = $null
           hidden = (Get-Hidden $pres ("{0}|{1}" -f $file, $count))
         }
         try { $show.current = [int]$view.Slide.SlideIndex } catch {}
@@ -96,6 +162,7 @@ function Read-State {
           $show.click = [int]$view.GetClickIndex()
           $show.clicks = [int]$view.GetClickCount()
         } catch {}
+        try { $show.video = Read-Video $view $file } catch {}
         $msg.show = $show
       }
     } catch {
@@ -188,6 +255,8 @@ function Invoke-PodiumCommand([string]$line) {
       'next' { $win.View.Next() }
       'prev' { $win.View.Previous() }
       'goto' { $win.View.GotoSlide([int]$cmd.slide) }
+      'play' { Set-Video $win.View $cmd }
+      'pause' { Set-Video $win.View $cmd }
     }
   } catch {
     Send @{ type = 'error'; message = [string]$_.Exception.Message }

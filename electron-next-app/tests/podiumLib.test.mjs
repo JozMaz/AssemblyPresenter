@@ -11,6 +11,8 @@ import {
   PODIUM_PERMISSION_KEYS,
   swipeToStep,
   tileUrl,
+  videoEnded,
+  videoPosition,
 } from "../app/lib/podium.ts";
 import { DEFAULT_PERMISSIONS, PERMISSION_KEYS } from "../electron/podium/router.js";
 
@@ -107,5 +109,22 @@ describe("state from the computer at the back", () => {
   it("uses the same permissions on both sides", () => {
     assert.deepEqual([...PODIUM_PERMISSION_KEYS], PERMISSION_KEYS);
     assert.deepEqual(Object.keys(DEFAULT_PERMISSIONS), PERMISSION_KEYS);
+  });
+});
+
+describe("video position on the laptop", () => {
+  const video = { id: "v", playing: true, position: 5, duration: 20, at: 1000 };
+
+  it("runs on while the video plays and stops at its end", () => {
+    assert.equal(videoPosition(video, 4000), 8);
+    assert.equal(videoPosition(video, 500), 5);
+    assert.equal(videoPosition(video, 99000), 20);
+    assert.equal(videoPosition({ ...video, playing: false }, 4000), 5);
+  });
+
+  it("knows when the video is over", () => {
+    assert.equal(videoEnded({ ...video, playing: false, position: 20 }), true);
+    assert.equal(videoEnded({ ...video, playing: false }), false);
+    assert.equal(videoEnded({ ...video, duration: 0, playing: false }), false);
   });
 });

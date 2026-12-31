@@ -173,6 +173,7 @@ describe("PowerPoint bridge", () => {
       ended: false,
       foreground: true,
       ready: true,
+      video: null,
     });
   });
 
@@ -360,5 +361,47 @@ describe("PowerPoint bridge", () => {
     helper().say({ type: "state", open: [], show: null, foreground: false });
     await settle();
     assert.deepEqual(states, [{ running: false }]);
+  });
+});
+
+describe("video in a slideshow", () => {
+  const say = async (video) => {
+    helper().say({ type: "state", open: [openEntry()], show: showOf({ video }), foreground: true });
+    await settle();
+  };
+  const playing = (position) => ({ id: 7, playing: true, position, length: 30000 });
+
+  it("reports it once while it plays steadily and again when it jumps", async () => {
+    bridge.start();
+    await say(playing(1000));
+    assert.deepEqual(lastState().video, {
+      id: "2:7",
+      playing: true,
+      position: 1,
+      duration: 30,
+      at: clock,
+    });
+    const count = states.length;
+    clock += 1000;
+    await say(playing(2100));
+    assert.equal(states.length, count);
+    clock += 1000;
+    await say(playing(12000));
+    assert.equal(states.length, count + 1);
+    assert.equal(lastState().video.position, 12);
+    await say({ ...playing(12000), playing: false });
+    assert.equal(lastState().video.playing, false);
+    await say(null);
+    assert.equal(lastState().video, null);
+  });
+
+  it("plays and pauses only the video that is on the slide", async () => {
+    bridge.start();
+    assert.equal(bridge.video("play", "2:7"), false);
+    await say(playing(0));
+    assert.equal(bridge.video("pause", "2:9"), false);
+    assert.equal(bridge.video("pause", "2:7"), true);
+    await settle();
+    assert.deepEqual(helper().received.at(-1), { cmd: "pause", slide: 2, shape: 7 });
   });
 });

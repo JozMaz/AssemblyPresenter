@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import Icon from "../components/Icon";
+import { formatClock } from "../lib/graphics";
 import { tileUrl, type PodiumState } from "../lib/podium";
 
 const IMAGE_RETRY_MS = 1500;
@@ -135,6 +137,12 @@ export default function PodiumGrid({ state, onJump }: PodiumGridProps) {
                 >
                   {tile.label}
                 </span>
+                {tile.video !== undefined && (
+                  <span className="absolute right-2 bottom-2 flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-black/60 text-white text-lg font-bold tabular-nums">
+                    <Icon name="Film" size={18} />
+                    {tile.video > 0 && formatClock(tile.video)}
+                  </span>
+                )}
               </>
             ) : (
               <span className="absolute inset-0 flex items-center justify-center text-5xl font-semibold text-text-muted">

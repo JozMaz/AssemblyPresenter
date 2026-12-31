@@ -785,3 +785,22 @@ describe("wiring into the app", () => {
     assert.equal((await media(`apmedia://graphics/media/${THUMB}`)).status, 404);
   });
 });
+
+describe("video clock", () => {
+  it("moves the video time to the clock of this laptop", async () => {
+    const back = makeBack();
+    const { front, state, opened } = makeFront(linkTo(await back.listen()));
+    const realNow = Date.now;
+    const at = realNow() - 3000;
+    back.service.pushState(
+      gallery({ video: { id: "v", playing: true, position: 0, duration: 60, at } }),
+    );
+    void front.start();
+    await opened();
+    await until(() => state()?.video, "video");
+    assert.ok(Math.abs(state().video.at - at) < 500);
+    assert.equal("now" in state().video, false);
+    back.service.pushState(gallery({ video: null }));
+    await until(() => state().video === null, "video gone");
+  });
+});

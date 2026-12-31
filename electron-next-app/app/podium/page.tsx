@@ -15,6 +15,7 @@ import {
 } from "../lib/podium";
 import PodiumGrid from "./PodiumGrid";
 import PodiumSetup from "./PodiumSetup";
+import PodiumVideoBar from "./PodiumVideoBar";
 import { usePodiumConnection } from "./usePodiumConnection";
 
 const HOLD_MS = 600;
@@ -103,6 +104,18 @@ export default function PodiumPage() {
   const jump = (index: number) => {
     if (!canStep || !state.canJump || swiped.current) return;
     void send({ type: "goto", index, deck: state.deck }).then((ok) => {
+      if (!ok) flashRefused();
+    });
+  };
+
+  const playVideo = (playing: boolean) => {
+    if (!canStep || !state.video) return;
+    void send({
+      type: "video",
+      action: playing ? "play" : "pause",
+      video: state.video.id,
+      deck: state.deck,
+    }).then((ok) => {
       if (!ok) flashRefused();
     });
   };
@@ -336,6 +349,15 @@ export default function PodiumPage() {
                 </div>
               )}
             </main>
+
+            {live && state.video && state.allowed && (
+              <PodiumVideoBar
+                key={state.video.id}
+                video={state.video}
+                disabled={!canStep}
+                onPlay={playVideo}
+              />
+            )}
 
             <footer className="shrink-0 flex items-stretch gap-3 p-3 border-t border-border bg-surface">
               <button

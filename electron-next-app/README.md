@@ -113,7 +113,9 @@ operator used last: the item live in the main window, or a running PowerPoint
 slideshow. PowerPoint works on Windows only; it is driven through its own
 automation, so the slideshow window does not need to be in front, animation
 steps are shown, hidden slides are skipped, and the slides are exported as
-pictures as soon as a presentation is opened. Clicking into other programs,
+pictures as soon as a presentation is opened. When the current slide has a video,
+in the gallery or in PowerPoint, a bar with a large play / pause button and the
+elapsed time appears above ◀ ▶. Clicking into other programs,
 such as AnyDesk, changes nothing. The laptop finds the main computer on the
 local network (UDP port 7799), asks once to be allowed there, and from then on
 connects by itself, also after the main computer's address changes. All of its

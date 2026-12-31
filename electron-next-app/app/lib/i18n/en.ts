@@ -788,6 +788,14 @@ export const en = {
     ended: "End of the presentation",
     preparing: "Preparing previews…",
     animation: (n: number, total: number) => `animation ${n}/${total}`,
+    video: {
+      play: "Play",
+      pause: "Pause",
+      again: "From the start",
+      playing: "The video is playing",
+      paused: "The video is paused",
+      ended: "End of the video",
+    },
     sources: {
       none: "",
       gallery: "Gallery",

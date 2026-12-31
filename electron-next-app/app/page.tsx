@@ -657,7 +657,18 @@ function HomeContent({
     },
   });
 
-  usePodiumFeed({ player, config: playConfig, blackout: blackoutActive });
+  usePodiumFeed({
+    player,
+    config: playConfig,
+    blackout: blackoutActive,
+    video: liveVideoKey
+      ? {
+          id: liveVideoKey,
+          view: video,
+          setPlaying: (playing) => videoStore.setPlaying(playing),
+        }
+      : null,
+  });
   const podiumStatus = usePodiumStatus();
 
   const [livePanelOpen, setLivePanelOpen] = usePersistedState<boolean>(
