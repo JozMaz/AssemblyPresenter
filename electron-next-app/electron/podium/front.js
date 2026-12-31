@@ -164,6 +164,7 @@ function onLocalClock(video) {
 }
 
 export function createPodiumFront({
+  onInkCommand = () => {},
   link,
   emit,
   timing: custom = FRONT_TIMING,
@@ -270,7 +271,7 @@ export function createPodiumFront({
       attemptStop = () => finish({ kind: "stopped" });
 
       const parse = createSseParser((event, data) => {
-        if (event !== "state") return;
+        if (event !== "state" && event !== "ink") return;
         let patch;
         try {
           patch = JSON.parse(data);
@@ -278,6 +279,10 @@ export function createPodiumFront({
           return;
         }
         if (!patch || typeof patch !== "object") return;
+        if (event === "ink") {
+          onInkCommand(patch);
+          return;
+        }
         const base = fresh ? {} : (state ?? {});
         fresh = false;
         clearTimeout(firstTimer);

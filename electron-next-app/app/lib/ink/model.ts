@@ -37,12 +37,37 @@ export interface InkOutputMessage {
   message: InkMessage;
 }
 
+export type InkTool = "pen" | "eraser";
+
+export interface InkToolState {
+  tool: InkTool;
+  color: string;
+  width: number;
+  canUndo: boolean;
+  empty: boolean;
+  full: boolean;
+}
+
+export interface InkSpeaker extends InkToolState {
+  active: boolean;
+}
+
+export type InkCommand =
+  | { action: "enter" | "leave" | "undo" | "clear" | "showAll" }
+  | { action: "tool"; tool: InkTool }
+  | { action: "color"; color: string }
+  | { action: "width"; width: number }
+  | { action: "zoom"; factor: number; x?: number; y?: number }
+  | { action: "move"; x: number; y: number };
+
 export interface InkBatch {
   session: string;
   seq: number;
   ops?: InkOp[];
   enter?: boolean;
   full?: boolean;
+  quiet?: boolean;
+  status?: InkSpeaker;
 }
 
 export type InkRefusal = "sync" | "taken" | "locked" | "denied" | "offline";

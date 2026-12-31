@@ -15,6 +15,8 @@ import {
 } from "../lib/podium";
 import { InkEditor } from "../lib/ink/editor";
 import { InkLink } from "../lib/ink/link";
+import type { InkCommand } from "../lib/ink/model";
+import { applyInkCommand } from "../lib/ink/remote";
 import PodiumDraw from "./PodiumDraw";
 import PodiumGrid from "./PodiumGrid";
 import PodiumSetup from "./PodiumSetup";
@@ -89,6 +91,7 @@ export default function PodiumPage() {
   const live = phase === "connected" && link.state === "open";
   const [ink] = useState(createInk);
   const [drawing, setDrawing] = useState(false);
+  const [quietEntry, setQuietEntry] = useState(false);
   const [drawingOwned, setDrawingOwned] = useState(false);
   const inkState = useSyncExternalStore(
     ink.link.subscribe,
@@ -104,19 +107,50 @@ export default function PodiumPage() {
       link.state === "revoked" ||
       (live && !state.draw.allowed && !state.locked) ||
       (live && drawingOwned && !ownsDrawing && state.draw.owner !== null));
-  const switchDrawing = (on: boolean) => {
+  const switchDrawing = (on: boolean, quiet = false) => {
     setDrawingOwned(false);
     setDrawing(on);
+    setQuietEntry(quiet);
   };
   if (drawingEnded) switchDrawing(false);
 
   useEffect(() => {
     if (!drawing) return;
-    void ink.link.enter();
+    void ink.link.enter(quietEntry);
     return () => {
       void ink.link.leave();
     };
-  }, [drawing, ink]);
+  }, [drawing, quietEntry, ink]);
+
+  const inkTools = useSyncExternalStore(
+    ink.editor.subscribe,
+    ink.editor.getSnapshot,
+    ink.editor.getSnapshot,
+  );
+  const inkActive = drawing && inkState === "ready";
+  useEffect(() => {
+    if (!live) return;
+    void window.api?.podiumFrontInk?.({
+      session: ink.link.session,
+      seq: 0,
+      status: { active: inkActive, ...inkTools },
+    });
+  }, [live, inkActive, inkTools, ink]);
+
+  const commandRef = useRef<(command: InkCommand) => void>(() => {});
+  useEffect(() => {
+    commandRef.current = (command) => {
+      if (command.action === "enter") {
+        if (!drawing && phase === "connected") switchDrawing(true, true);
+      } else if (command.action === "leave") {
+        if (drawing) switchDrawing(false);
+      } else if (drawing) applyInkCommand(ink.editor, command);
+    };
+  });
+  useEffect(
+    () => window.api?.onPodiumFrontInk?.((command) => commandRef.current(command)),
+    [],
+  );
   const trouble =
     phase === "connected" && link.state !== "open" && link.state !== "revoked"
       ? link.reason

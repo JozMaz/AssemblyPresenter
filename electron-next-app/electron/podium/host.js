@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import os from "os";
-import { createInkBoard } from "../ink/board.js";
+import { createInkBoard, readSpeaker } from "../ink/board.js";
 import { createPodiumRouter, normalizePermissions } from "./router.js";
 import { createPodiumService } from "./service.js";
 
@@ -79,6 +79,7 @@ export function createPodiumHost({
       enabled: config.enabled,
       locked: config.locked,
       connected: service.connectedDevices().size,
+      ...drawing(),
     });
 
   const router = createPodiumRouter({
@@ -95,6 +96,41 @@ export function createPodiumHost({
 
   let inkLive = false;
   let showRunning = false;
+
+  const speakers = new Map();
+
+  function currentSpeaker() {
+    const connected = service.connectedDevices();
+    for (const id of [...speakers.keys()]) if (!connected.has(id)) speakers.delete(id);
+    const all = [...speakers];
+    return all.find(([, speaker]) => speaker.active) ?? all[0] ?? null;
+  }
+
+  function drawing() {
+    return {
+      speaker: currentSpeaker()?.[1] ?? null,
+      drawAllowed: config.permissions.draw,
+    };
+  }
+
+  function receiveInk(batch, deviceId) {
+    if (batch?.status === undefined) return board.receive(batch);
+    const speaker = readSpeaker(batch.status);
+    if (!speaker) return null;
+    speakers.set(deviceId, speaker);
+    notify();
+    return { ok: true };
+  }
+
+  function commandInk(command) {
+    const [deviceId, speaker] = currentSpeaker() ?? [];
+    if (command?.action === "clear" && !speaker?.active) {
+      board.clear();
+      return true;
+    }
+    if (!speaker || (command?.action !== "enter" && !speaker.active)) return false;
+    return service.sendInk(command, deviceId);
+  }
 
   function leaveInk() {
     if (inkLive) sendToApp("podium-cmd", { target: "ink", action: "off" });
@@ -179,7 +215,7 @@ export function createPodiumHost({
     verifyToken,
     requestPair,
     onCommand: (cmd) => router.command(cmd),
-    onInk: (batch) => board.receive(batch),
+    onInk: receiveInk,
     mediaPath,
     slidePath,
     onClientsChange: notify,
@@ -239,6 +275,7 @@ export function createPodiumHost({
         error: active ? (status.error ?? null) : null,
       },
       powerpoint: powerpoint !== null,
+      ...drawing(),
     };
   }
 
@@ -278,6 +315,7 @@ export function createPodiumHost({
       config.permissions = normalizePermissions({ ...config.permissions, ...raw });
       router.setPermissions(config.permissions);
       await persist();
+      notify();
       return settings();
     },
     async setLocked(locked) {
@@ -304,6 +342,7 @@ export function createPodiumHost({
       inkLive = live === true;
       router.setInk({ live: inkLive && visible === true });
     },
+    commandInk,
     apFocused: () => router.apFocused(),
     state: () => router.state(),
     shutdown() {

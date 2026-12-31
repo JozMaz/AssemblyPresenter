@@ -42,7 +42,7 @@ export class InkLink {
     };
   };
 
-  async enter(): Promise<void> {
+  async enter(quiet = false): Promise<void> {
     const entry = ++this.entry;
     this.set("entering");
     while (entry === this.entry) {
@@ -51,7 +51,12 @@ export class InkLink {
         continue;
       }
       this.busy = true;
-      const reply = await this.send({ session: this.session, seq: this.seq, enter: true });
+      const reply = await this.send({
+        session: this.session,
+        seq: this.seq,
+        enter: true,
+        quiet,
+      });
       this.busy = false;
       if (entry !== this.entry) return;
       if (reply.ok) {

@@ -8,6 +8,8 @@ export function usePodiumStatus(): PodiumStatus {
     enabled: false,
     locked: false,
     connected: 0,
+    speaker: null,
+    drawAllowed: true,
   });
 
   useEffect(() => {
@@ -19,6 +21,8 @@ export function usePodiumStatus(): PodiumStatus {
         enabled: settings.enabled,
         locked: settings.locked,
         connected: settings.devices.filter((device) => device.connected).length,
+        speaker: settings.speaker ?? null,
+        drawAllowed: settings.drawAllowed !== false,
       });
     });
     const off = window.api?.onPodiumStatus?.((next) => {

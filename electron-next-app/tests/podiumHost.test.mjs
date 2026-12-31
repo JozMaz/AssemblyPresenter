@@ -255,7 +255,7 @@ describe("settings", () => {
     assert.deepEqual(wants, [true, false]);
     assert.equal(bridge.started, 0);
     assert.equal((await fetch(`${base()}/podium/hello`)).status, 404);
-    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: false, locked: false, connected: 0 });
+    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: false, locked: false, connected: 0, speaker: null, drawAllowed: true });
   });
 
   it("saves permissions", async () => {
@@ -302,7 +302,7 @@ describe("the front laptop and the computer at the back", () => {
     assert.equal(stream.list[0].source, "none");
     assert.deepEqual(stream.list[0].tiles, []);
     await until(async () => (await host.settings()).devices[0].connected, "connected");
-    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, locked: false, connected: 1 });
+    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, locked: false, connected: 1, speaker: null, drawAllowed: true });
     stream.close();
     assert.equal(sentOn("podium-pair-request").length, 1);
   });
@@ -454,7 +454,7 @@ describe("the front laptop and the computer at the back", () => {
     const settings = await host.setLocked(true);
     assert.equal(settings.locked, true);
     assert.equal(stored.locked, true);
-    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, locked: true, connected: 1 });
+    assert.deepEqual(sentOn("podium-status").at(-1), { enabled: true, locked: true, connected: 1, speaker: null, drawAllowed: true });
     await until(() => stream.list.length === 2, "lock");
     assert.equal(stream.list[1].locked, true);
     assert.equal(stream.list[1].allowed, false);

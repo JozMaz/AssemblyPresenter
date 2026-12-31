@@ -334,6 +334,11 @@ function startPodiumRole(config) {
         mainWindow.webContents.send("podium-front", payload);
       }
     },
+    onInkCommand: (command) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("podium-front-ink-command", command);
+      }
+    },
   });
   wirePodiumFront({
     ipcMain,
@@ -668,6 +673,7 @@ ipcMain.handle(
   "podium-set-locked",
   (_, locked) => podiumHost?.setLocked(locked === true) ?? null,
 );
+ipcMain.on("podium-ink-command", (_, command) => podiumHost?.commandInk(command));
 ipcMain.handle("podium-remove-device", (_, id) =>
   typeof id === "string" ? (podiumHost?.removeDevice(id) ?? null) : null,
 );

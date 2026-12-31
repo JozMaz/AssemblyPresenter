@@ -26,6 +26,8 @@ export class InkFollower {
   private shown: InkRect = DEFAULT_VIEW;
   private painter: InkPainter;
   private smooth = false;
+  private remote: InkRect = DEFAULT_VIEW;
+  private leading = false;
 
   constructor(painter: InkPainter) {
     this.painter = painter;
@@ -36,12 +38,24 @@ export class InkFollower {
     if (!smooth) this.catchUp();
   }
 
+  view(): InkRect {
+    return this.shown;
+  }
+
+  lead(view: InkRect | null): void {
+    this.leading = view !== null;
+    this.target = view ?? this.remote;
+    if (!this.smooth) this.shown = this.target;
+  }
+
   receive(message: InkMessage, now: number): void {
     if (message.type === "reset") {
       this.strokes.clear();
       this.incoming.clear();
       for (const stroke of message.board.strokes) this.strokes.put(copyStroke(stroke));
-      if (message.board.view) this.target = message.board.view;
+      if (message.board.view) this.remote = message.board.view;
+      this.target = this.remote;
+      this.leading = false;
       this.shown = this.target;
       this.painter.settle();
     } else if (message.type === "ops") {
@@ -98,7 +112,8 @@ export class InkFollower {
         this.painter.fadeIn(copy, now);
       }
     } else if (op.t === "view") {
-      this.target = op.view;
+      this.remote = op.view;
+      if (!this.leading) this.target = op.view;
     }
   }
 

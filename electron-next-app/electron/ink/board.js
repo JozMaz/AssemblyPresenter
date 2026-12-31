@@ -80,6 +80,20 @@ export function readOps(raw) {
   return ops.includes(null) ? null : ops;
 }
 
+export function readSpeaker(raw) {
+  if (!raw || (raw.tool !== "pen" && raw.tool !== "eraser")) return null;
+  if (typeof raw.color !== "string" || !COLOR.test(raw.color) || !finite(raw.width)) return null;
+  return {
+    active: raw.active === true,
+    tool: raw.tool,
+    color: raw.color,
+    width: raw.width,
+    canUndo: raw.canUndo === true,
+    empty: raw.empty === true,
+    full: raw.full === true,
+  };
+}
+
 export function createStrokes() {
   let strokes = new Map();
   let view = null;
@@ -128,13 +142,13 @@ export function createInkBoard({ onOps, onEnter, onOwner = () => {}, refusal = (
 
   const refuse = (reason) => ({ ok: false, reason });
 
-  function enter({ session, seq }) {
+  function enter({ session, seq, quiet }) {
     const keep = owner === session && seq === last;
     if (owner !== session) {
       owner = session;
       onOwner(owner);
     }
-    onEnter();
+    if (quiet !== true) onEnter();
     if (keep) return { ok: true, keep: true };
     last = seq;
     return { ok: true, keep: false, board: strokes.board() };
@@ -180,5 +194,13 @@ export function createInkBoard({ onOps, onEnter, onOwner = () => {}, refusal = (
     return { ok: true };
   }
 
-  return { receive, board: () => strokes.board(), owner: () => owner };
+  function clear() {
+    strokes = createStrokes();
+    owner = null;
+    last = 0;
+    onOwner(owner);
+    onOps(null, strokes.board());
+  }
+
+  return { receive, clear, board: () => strokes.board(), owner: () => owner };
 }

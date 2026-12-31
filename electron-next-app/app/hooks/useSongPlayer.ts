@@ -20,6 +20,7 @@ interface SongPlayerState {
   stepIndex: number;
   live: LivePosition | null;
   choice: number;
+  opened: number;
   restorePoint: {
     currentSong: ApiItem | null;
     stepIndex: number;
@@ -32,6 +33,7 @@ const emptyState: SongPlayerState = {
   stepIndex: -1,
   live: null,
   choice: 0,
+  opened: 0,
   restorePoint: null,
 };
 
@@ -87,6 +89,7 @@ function remapState(
     stepIndex: remapStep(state.currentSong, state.stepIndex, from, to),
     live: remapLive(state.live, from, to),
     choice: state.choice,
+    opened: state.opened,
     restorePoint: point && {
       currentSong: point.currentSong,
       stepIndex: remapStep(point.currentSong, point.stepIndex, from, to),
@@ -133,6 +136,7 @@ export function useSongPlayer(config: OutputConfig) {
     setState((prev) => ({
       ...prev,
       currentSong: item,
+      opened: prev.opened + 1,
       stepIndex: -1,
       restorePoint: null,
     }));
@@ -142,6 +146,7 @@ export function useSongPlayer(config: OutputConfig) {
     setState((prev) => ({
       ...prev,
       currentSong: item,
+      opened: prev.opened + 1,
       stepIndex,
       restorePoint: null,
     }));
@@ -299,6 +304,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         currentSong: null,
         stepIndex: -1,
+        opened: prev.opened,
         choice: prev.choice + 1,
         live: null,
         restorePoint: {
@@ -317,6 +323,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         currentSong: point.currentSong,
         stepIndex: point.stepIndex,
+        opened: prev.opened,
         choice: prev.choice + 1,
         live: point.live,
         restorePoint: null,
@@ -414,6 +421,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         currentSong: isCurrent ? null : prev.currentSong,
         stepIndex: isCurrent ? -1 : prev.stepIndex,
+        opened: prev.opened,
         choice: prev.choice,
         live: isLive ? null : prev.live,
         restorePoint: inRestore ? null : prev.restorePoint,
@@ -470,6 +478,7 @@ export function useSongPlayer(config: OutputConfig) {
     stepIndex: currentStepIndex,
     liveSong: live?.song ?? null,
     liveChoice: state.choice,
+    openCount: state.opened,
     out1Text: step ? step.out1 : EMPTY_TEXT,
     out2Text: step ? step.out2 : EMPTY_TEXT,
     sectionLabel:

@@ -161,7 +161,7 @@ export default function PodiumDraw({ editor, link }: PodiumDrawProps) {
           </p>
         )}
       </div>
-      <DrawToolbar editor={editor} />
+      <DrawToolbar view={view} tools={editor} />
     </>
   );
 }

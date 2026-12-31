@@ -19,19 +19,11 @@ import {
   type InkBoard,
   type InkOp,
   type InkStroke,
+  type InkTool,
+  type InkToolState,
 } from "./model";
 
-export type InkTool = "pen" | "eraser";
 export type InkPointerKind = "touch" | "pen" | "mouse";
-
-export interface InkEditorView {
-  tool: InkTool;
-  color: string;
-  width: number;
-  canUndo: boolean;
-  empty: boolean;
-  full: boolean;
-}
 
 export interface InkSurface {
   changed: () => void;
@@ -91,7 +83,7 @@ export class InkEditor {
   private ids = 0;
   private prefix: string;
   private now: () => number;
-  private snapshot: InkEditorView = {
+  private snapshot: InkToolState = {
     tool: "pen",
     color: INK_COLORS[0].value,
     width: INK_WIDTHS[1],
@@ -105,7 +97,7 @@ export class InkEditor {
     this.now = now;
   }
 
-  getSnapshot = (): InkEditorView => this.snapshot;
+  getSnapshot = (): InkToolState => this.snapshot;
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -282,6 +274,25 @@ export class InkEditor {
     this.glideTo(zoomAround(from, { x: this.width / 2, y: this.height / 2 }, factor));
   }
 
+  zoomAt(world: Point, factor: number): void {
+    if (this.pointers.size > 0) return;
+    const from = this.glide?.to ?? this.camera;
+    const at = { x: (world.x - from.x) * from.scale, y: (world.y - from.y) * from.scale };
+    this.glideTo(zoomAround(from, at, factor));
+  }
+
+  centreOn(world: Point): void {
+    if (this.pointers.size > 0) return;
+    this.glide = null;
+    const { scale } = this.camera;
+    this.camera = {
+      scale,
+      x: world.x - this.width / scale / 2,
+      y: world.y - this.height / scale / 2,
+    };
+    this.surface?.changed();
+  }
+
   showAll(): void {
     const all = boundsOfAll(this.strokes.list());
     if (!all) {
@@ -357,7 +368,7 @@ export class InkEditor {
     this.publish();
   }
 
-  private patch(change: Partial<InkEditorView>): void {
+  private patch(change: Partial<InkToolState>): void {
     this.snapshot = { ...this.snapshot, ...change };
     for (const listener of this.listeners) listener();
   }

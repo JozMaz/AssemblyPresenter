@@ -85,6 +85,7 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("podium-set-permissions", permissions),
   podiumSetLocked: (locked) => ipcRenderer.invoke("podium-set-locked", locked),
   podiumRemoveDevice: (id) => ipcRenderer.invoke("podium-remove-device", id),
+  podiumInkCommand: (command) => ipcRenderer.send("podium-ink-command", command),
   inkState: (state) => ipcRenderer.send("ink-state", state),
   inkPreview: (id) => ipcRenderer.invoke("ink-preview", id),
   onInk: (cb) => {
@@ -103,6 +104,11 @@ contextBridge.exposeInMainWorld("api", {
     return () => ipcRenderer.off("podium-front", listener);
   },
   podiumFrontSend: (cmd) => ipcRenderer.invoke("podium-front-send", cmd),
+  onPodiumFrontInk: (cb) => {
+    const listener = (_, command) => cb(command);
+    ipcRenderer.on("podium-front-ink-command", listener);
+    return () => ipcRenderer.off("podium-front-ink-command", listener);
+  },
   podiumFrontInk: (batch) => ipcRenderer.invoke("podium-front-ink", batch),
   podiumLinkFind: () => ipcRenderer.invoke("podium-link-find"),
   podiumLinkPair: (where) => ipcRenderer.invoke("podium-link-pair", where),

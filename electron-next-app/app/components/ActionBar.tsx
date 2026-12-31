@@ -8,6 +8,7 @@ interface ActionBarProps {
   blackoutActive: boolean;
   onToggleBlackout: () => void;
   drawingLive?: boolean;
+  drawingOpen?: boolean;
   onToggleDrawing?: () => void;
   onNavigatePrev: () => void;
   onNavigateNext: () => void;
@@ -25,6 +26,7 @@ export default function ActionBar({
   blackoutActive,
   onToggleBlackout,
   drawingLive = false,
+  drawingOpen = false,
   onToggleDrawing,
   onNavigatePrev,
   onNavigateNext,
@@ -144,13 +146,15 @@ export default function ActionBar({
         {onToggleDrawing && (
           <button
             onClick={onToggleDrawing}
-            aria-pressed={drawingLive}
+            aria-expanded={drawingOpen}
             data-drawing-live={drawingLive ? "on" : "off"}
-            title={drawingLive ? t.actionBar.hideDrawing : t.actionBar.showDrawing}
+            title={drawingOpen ? t.actionBar.closeDrawing : t.actionBar.openDrawing}
             className={`h-8 px-3 flex items-center gap-1.5 rounded-full border text-xs font-semibold transition-colors ${
               drawingLive
                 ? "bg-primary border-primary text-white hover:bg-primary-hover"
-                : "bg-surface-secondary border-border text-text-secondary hover:bg-primary hover:text-white hover:border-primary"
+                : drawingOpen
+                  ? "bg-primary/10 border-primary text-primary hover:bg-primary hover:text-white"
+                  : "bg-surface-secondary border-border text-text-secondary hover:bg-primary hover:text-white hover:border-primary"
             }`}
           >
             <Icon name="PenLine" size={15} />

@@ -6,6 +6,8 @@ import { createPodiumHost } from "../electron/podium/host.js";
 import { InkEditor } from "../app/lib/ink/editor.ts";
 import { cameraShowing, visibleRect } from "../app/lib/ink/geometry.ts";
 import { InkLink } from "../app/lib/ink/link.ts";
+import { applyInkCommand } from "../app/lib/ink/remote.ts";
+import { scrolledTo, scrollRange, scrollThumb } from "../app/lib/ink/scroll.ts";
 import { inkScreenState } from "../app/lib/ink/screen.ts";
 
 const SESSION = "session-one";
@@ -338,5 +340,66 @@ describe("drawing and PowerPoint", () => {
     report({ running: true, slide: 1 });
     report({ running: true, slide: 2 });
     assert.deepEqual(sent, [["podium-cmd", { target: "ink", action: "off" }]]);
+  });
+});
+
+describe("drawing controlled from the back", () => {
+  it("changes the speaker's tools and refuses nonsense", () => {
+    const { editor, time } = newEditor();
+    line(editor, time, { x: 100, y: 100 }, { x: 300, y: 100 });
+    applyInkCommand(editor, { action: "color", color: "#dc2626" });
+    applyInkCommand(editor, { action: "width", width: 18 });
+    assert.equal(editor.getSnapshot().color, "#dc2626");
+    assert.equal(editor.getSnapshot().width, 18);
+    applyInkCommand(editor, { action: "color", color: "url(x)" });
+    applyInkCommand(editor, { action: "width", width: 9999 });
+    applyInkCommand(editor, { action: "move", x: NaN, y: 0 });
+    applyInkCommand(editor, { action: "zoom", factor: -1 });
+    assert.equal(editor.getSnapshot().color, "#dc2626");
+    assert.equal(editor.getSnapshot().width, 18);
+    assert.deepEqual(editor.camera, { x: 0, y: 0, scale: 1 });
+    applyInkCommand(editor, { action: "clear" });
+    assert.equal(editor.getSnapshot().empty, true);
+    applyInkCommand(editor, { action: "undo" });
+    assert.equal(ids(editor).length, 1);
+  });
+
+  it("does not move the board under the speaker's finger", () => {
+    const { editor, time } = newEditor();
+    editor.down(1, "touch", { x: 100, y: 100 });
+    time.pass(300);
+    editor.move(1, [{ x: 300, y: 100 }]);
+    applyInkCommand(editor, { action: "move", x: 5000, y: 0 });
+    applyInkCommand(editor, { action: "zoom", factor: 2, x: 0, y: 0 });
+    assert.deepEqual(editor.camera, { x: 0, y: 0, scale: 1 });
+    editor.up(1);
+    applyInkCommand(editor, { action: "move", x: 5000, y: 300 });
+    assert.deepEqual(editor.camera, { x: 4500, y: 0, scale: 1 });
+  });
+
+  it("scrolls to where the thumb is dragged and always leaves room to go on", () => {
+    const view = { x: 100, y: 50, w: 1000, h: 600 };
+    for (const axis of ["x", "y"]) {
+      const range = scrollRange(view, { x: -400, y: 0, w: 900, h: 300 }, axis);
+      const { offset, size } = scrollThumb(view, range, axis);
+      assert.ok(offset > 0 && offset + size < 1);
+      const same = scrolledTo(view, range, axis, offset);
+      assert.ok(Math.abs(same[axis] - view[axis]) < 1e-6);
+      assert.ok(scrolledTo(view, range, axis, 0)[axis] < view[axis]);
+      assert.ok(scrolledTo(view, range, axis, 1)[axis] > view[axis]);
+    }
+  });
+
+  it("prepares the board without putting it on the screen", () => {
+    let shown = 0;
+    const board = createInkBoard({ onOps() {}, onEnter: () => (shown += 1) });
+    board.receive({ session: SESSION, seq: 0, enter: true, quiet: true });
+    assert.equal(shown, 0);
+    board.receive({ session: SESSION, seq: 1, ops: [stroke("a-1")] });
+    board.clear();
+    const reply = board.receive({ session: SESSION, seq: 1, enter: true });
+    assert.equal(shown, 1);
+    assert.equal(reply.keep, false);
+    assert.equal(reply.board.strokes.length, 0);
   });
 });

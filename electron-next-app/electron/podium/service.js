@@ -185,12 +185,21 @@ export function createPodiumService({
     });
   }
 
-  function ink(req, res) {
+  function sendInk(command, deviceId) {
+    const payload = frame("ink", command);
+    let sent = false;
+    for (const [res, id] of [...clients]) {
+      if (id === deviceId && send(res, payload)) sent = true;
+    }
+    return sent;
+  }
+
+  function ink(req, res, deviceId) {
     readJson(
       req,
       res,
       (batch) => {
-        const reply = onInk(batch);
+        const reply = onInk(batch, deviceId);
         if (reply) json(res, 200, reply);
         else json(res, 400, { error: "bad-request" });
       },
@@ -264,7 +273,7 @@ export function createPodiumService({
         res.writeHead(405, CORS).end();
         return true;
       }
-      ink(req, res);
+      ink(req, res, deviceId);
       return true;
     }
     if (route.startsWith("media/")) {
@@ -301,7 +310,7 @@ export function createPodiumService({
     pairing = null;
   }
 
-  return { handle, pushState, disconnect, close, connectedDevices };
+  return { handle, pushState, sendInk, disconnect, close, connectedDevices };
 }
 
 function mimeOf(name) {

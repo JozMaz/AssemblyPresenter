@@ -126,6 +126,7 @@ import {
 import { watchSystemTheme } from "./lib/theme";
 import { useSongPlayer } from "./hooks/useSongPlayer";
 import { useRemoteControl } from "./hooks/useRemoteControl";
+import DrawingPanel from "./components/DrawingPanel";
 import { useDrawingOutput } from "./hooks/useDrawingOutput";
 import { inkScreenState } from "./lib/ink/screen";
 import { usePodiumFeed } from "./hooks/usePodiumFeed";
@@ -564,13 +565,22 @@ function HomeContent({
     if (show) setBlackoutActive(false);
     setDrawingLive(show);
   };
+  const [drawingOpen, setDrawingOpen] = useState(false);
+  const middleContent = `${player.liveChoice}|${player.openCount}|${editorMode}`;
+  const [contentUnderPanel, setContentUnderPanel] = useState(middleContent);
+  if (contentUnderPanel !== middleContent) {
+    setContentUnderPanel(middleContent);
+    setDrawingOpen(false);
+  }
 
   useEffect(
     () =>
       window.api?.onPodiumCmd?.((cmd) => {
-        if (cmd?.target === "ink") setDrawingLive(cmd.action === "on");
+        if (cmd?.target !== "ink") return;
+        setDrawingLive(cmd.action === "on");
+        if (cmd.action === "on" && !editorMode) setDrawingOpen(true);
       }),
-    [],
+    [editorMode],
   );
 
   useEffect(() => {
@@ -2134,6 +2144,8 @@ function HomeContent({
             preferredSize={mainSizes ? undefined : "32%"}
           >
             <div className="h-full flex flex-col bg-surface overflow-hidden">
+              <div className="relative flex-1 min-h-0 flex flex-col">
+              <div inert={drawingOpen} className="flex-1 min-h-0 flex flex-col">
               <PanelBoundary
                 name="sections"
                 resetKey={player.currentSong}
@@ -2338,15 +2350,28 @@ function HomeContent({
                   </>
                 )}
               </PanelBoundary>
+              </div>
+              {drawingOpen && (
+                <DrawingPanel
+                  status={podiumStatus}
+                  onScreen={drawingLive && !blackoutActive}
+                  onToggleScreen={toggleDrawing}
+                  onOpenSettings={() => {
+                    setSettingsTab("app");
+                    setSettingsOpen(true);
+                  }}
+                  onClose={() => setDrawingOpen(false)}
+                />
+              )}
+              </div>
               <div className="shrink-0 border-t border-border">
                 <ActionBar
                   hasSong={!!player.currentSong}
                   blackoutActive={blackoutActive}
                   onToggleBlackout={toggleBlackout}
                   drawingLive={drawingLive}
-                  onToggleDrawing={
-                    podiumStatus.enabled || drawingLive ? toggleDrawing : undefined
-                  }
+                  drawingOpen={drawingOpen}
+                  onToggleDrawing={() => setDrawingOpen(!drawingOpen)}
                   onNavigatePrev={() => player.navigatePart("prev")}
                   onNavigateNext={() => player.navigatePart("next")}
                   saveStatus={saveStatus}

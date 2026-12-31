@@ -143,8 +143,11 @@ is hidden, the speaker sees that the screen is dark and cannot move it.
 on a white board: one finger draws, two fingers move and zoom, with seven
 colours, three widths, an eraser, undo and clear. The screen fades to the
 drawing. When the operator shows anything else, the screen fades to it while the
-speaker keeps drawing; the Drawing button on the main computer brings the
-drawing back. The drawing stays until the speaker clears it or the main app
+speaker keeps drawing. The Drawing button on the main computer opens the live
+drawing in the middle panel: from there the operator can put the speaker into
+drawing mode or back to the slides, show or hide the drawing on the screen,
+change the speaker's colour, width and tool, undo, clear, zoom with the wheel
+and move the board with the scroll bars or by dragging it. The drawing stays until the speaker clears it or the main app
 restarts. Settings → Outputs can also turn on a separate network output (port
 7797) that shows only the drawing, for vMix or OBS.
 

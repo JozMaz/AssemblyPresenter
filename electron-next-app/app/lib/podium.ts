@@ -1,3 +1,5 @@
+import type { InkSpeaker } from "./ink/model";
+
 export type PodiumFeedKind = "gallery" | "song" | "bible" | "message" | "text";
 
 export type PodiumSource = "none" | "powerpoint" | PodiumFeedKind;
@@ -119,12 +121,16 @@ export interface PodiumSettings {
   devices: PodiumDevice[];
   server: { running: boolean; port: number | null; error: string | null };
   powerpoint: boolean;
+  speaker: InkSpeaker | null;
+  drawAllowed: boolean;
 }
 
 export interface PodiumStatus {
   enabled: boolean;
   locked: boolean;
   connected: number;
+  speaker: InkSpeaker | null;
+  drawAllowed: boolean;
 }
 
 export interface PodiumPairRequest {

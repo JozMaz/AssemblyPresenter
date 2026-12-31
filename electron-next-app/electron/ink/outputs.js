@@ -82,6 +82,10 @@ export function createInkOutputs({ sendOutput, sendPreview }) {
   const previews = {
     out1: createInkOutput({ send: (message) => sendPreview("out1", message) }),
     out2: createInkOutput({ send: (message) => sendPreview("out2", message) }),
+    [DRAWING_OUTPUT]: createInkOutput({
+      send: (message) => sendPreview(DRAWING_OUTPUT, message),
+      live: true,
+    }),
   };
   const all = [...Object.values(outputs), ...Object.values(previews)];
 
