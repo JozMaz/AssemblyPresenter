@@ -13,6 +13,7 @@ export const FRONT_TIMING = {
   steadyMs: 1500,
   firstStateMs: 3000,
   commandMs: 5000,
+  inkMs: 4000,
   mediaMs: 20000,
   helloMs: 3000,
 };
@@ -23,6 +24,8 @@ const MEDIA_PATH =
 const MEDIA_CACHE_BYTES = 128 * 1024 * 1024;
 const MEDIA_MAX_BYTES = 24 * 1024 * 1024;
 const JSON_MAX_BYTES = 64 * 1024;
+const INK_MAX_BYTES = 16 * 1024 * 1024;
+const INK_BYTES_PER_MS = 200;
 const PREFETCH_AT_ONCE = 3;
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
@@ -46,7 +49,10 @@ export function linkReason(err, { platform = process.platform, online = true, ad
   return "unreachable";
 }
 
-export function call(url, { method = "GET", body, timeoutMs, maxBytes = JSON_MAX_BYTES, request = http.request }) {
+export function call(
+  url,
+  { method = "GET", body, timeoutMs, maxBytes = JSON_MAX_BYTES, request = http.request, agent = false },
+) {
   return new Promise((resolve, reject) => {
     let done = false;
     const finish = (fn, value) => {
@@ -59,7 +65,7 @@ export function call(url, { method = "GET", body, timeoutMs, maxBytes = JSON_MAX
       url,
       {
         method,
-        agent: false,
+        agent,
         headers: body
           ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
           : {},
@@ -181,6 +187,7 @@ export function createPodiumFront({
   const inflight = new Map();
   let prefetchQueue = [];
   let prefetching = 0;
+  let inkAgent = null;
 
   const send = (payload) => emit({ seq: ++seq, ...payload });
 
@@ -405,6 +412,8 @@ export function createPodiumFront({
     attemptStop?.();
     sleeper?.();
     active = null;
+    inkAgent?.destroy();
+    inkAgent = null;
     prefetchQueue = [];
     if (info.state === "open") update({ state: "connecting" });
   }
@@ -501,6 +510,31 @@ export function createPodiumFront({
       }
     },
 
+    async ink(batch) {
+      const target = info.state === "open" ? active : null;
+      if (!target) return { ok: false, reason: "offline" };
+      inkAgent ??= new http.Agent({ keepAlive: true, maxSockets: 1 });
+      const body = JSON.stringify(batch);
+      try {
+        const { status, data } = await call(
+          `${serverBase(target)}/podium/ink?k=${encodeURIComponent(target.token)}`,
+          {
+            method: "POST",
+            body,
+            timeoutMs: timing.inkMs + body.length / INK_BYTES_PER_MS,
+            maxBytes: INK_MAX_BYTES,
+            request,
+            agent: inkAgent,
+          },
+        );
+        const reply = parseJson(data);
+        if (status === 200 && typeof reply?.ok === "boolean") return reply;
+        return { ok: false, reason: status === 400 ? "sync" : "offline" };
+      } catch {
+        return { ok: false, reason: "offline" };
+      }
+    },
+
     media,
   };
 }
@@ -508,6 +542,7 @@ export function createPodiumFront({
 export function wirePodiumFront({ ipcMain, protocol, front, link, parseAddress, diagnoseTarget = diagnose }) {
   ipcMain.handle("podium-front-current", () => front.current());
   ipcMain.handle("podium-front-send", (_, cmd) => front.send(cmd));
+  ipcMain.handle("podium-front-ink", (_, batch) => front.ink(batch));
   ipcMain.handle("podium-link-find", () => link.find());
   ipcMain.handle("podium-link-pair", async (_, where) => {
     const target =

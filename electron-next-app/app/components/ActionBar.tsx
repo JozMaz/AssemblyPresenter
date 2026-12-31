@@ -7,6 +7,8 @@ interface ActionBarProps {
   hasSong: boolean;
   blackoutActive: boolean;
   onToggleBlackout: () => void;
+  drawingLive?: boolean;
+  onToggleDrawing?: () => void;
   onNavigatePrev: () => void;
   onNavigateNext: () => void;
   onToggleSelected?: () => void;
@@ -22,6 +24,8 @@ export default function ActionBar({
   hasSong,
   blackoutActive,
   onToggleBlackout,
+  drawingLive = false,
+  onToggleDrawing,
   onNavigatePrev,
   onNavigateNext,
   onToggleSelected,
@@ -136,7 +140,23 @@ export default function ActionBar({
           </>
         )}
       </div>
-      <div className="flex-1 flex items-center justify-end">
+      <div className="flex-1 flex items-center justify-end gap-2">
+        {onToggleDrawing && (
+          <button
+            onClick={onToggleDrawing}
+            aria-pressed={drawingLive}
+            data-drawing-live={drawingLive ? "on" : "off"}
+            title={drawingLive ? t.actionBar.hideDrawing : t.actionBar.showDrawing}
+            className={`h-8 px-3 flex items-center gap-1.5 rounded-full border text-xs font-semibold transition-colors ${
+              drawingLive
+                ? "bg-primary border-primary text-white hover:bg-primary-hover"
+                : "bg-surface-secondary border-border text-text-secondary hover:bg-primary hover:text-white hover:border-primary"
+            }`}
+          >
+            <Icon name="PenLine" size={15} />
+            {t.actionBar.drawing}
+          </button>
+        )}
         <button
           onClick={onToggleBlackout}
           title={

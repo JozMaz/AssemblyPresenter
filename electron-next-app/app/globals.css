@@ -483,3 +483,13 @@ body {
     animation-iteration-count: 1;
   }
 }
+
+.podium-appear {
+  animation: podium-appear 220ms ease-out;
+}
+
+@keyframes podium-appear {
+  from {
+    opacity: 0;
+  }
+}

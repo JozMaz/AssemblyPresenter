@@ -27,6 +27,7 @@ import {
   initGraphics,
   registerGraphicsScheme,
 } from "./graphics.js";
+import { createInkOutputs, DRAWING_OUTPUT } from "./ink/outputs.js";
 import * as netOutput from "./netOutput.js";
 import { parseBible } from "./bibleFormat.js";
 import { createProjectors, displayName } from "./projectors.js";
@@ -437,6 +438,33 @@ function watchDisplays() {
 
 ipcMain.handle("get-screens", () => screensSnapshot());
 
+const inkOutputs = createInkOutputs({
+  sendOutput: (id, message) => {
+    netOutput.pushInk(id, message);
+    if (id === DRAWING_OUTPUT) return;
+    getHdmiWindow(id === "out2" ? 2 : 1)?.webContents.send("hdmi-ink", message);
+  },
+  sendPreview: (output, message) => sendToMain("ink", { output, message }),
+});
+
+for (const id of ["out1", "out2", DRAWING_OUTPUT]) {
+  netOutput.setInkSource(id, () => inkOutputs.current(id));
+}
+netOutput.pushBlackout(DRAWING_OUTPUT, false);
+
+let inkOnScreen = false;
+
+ipcMain.on("ink-state", (_, state) => {
+  podiumHost?.setInk({ live: state?.live === true, visible: state?.visible === true });
+  inkOutputs.configure(state?.outputs);
+  const onScreen = state?.live === true;
+  if (onScreen === inkOnScreen) return;
+  inkOnScreen = onScreen;
+  if (onScreen) pinOutputs(true);
+  else if (!appFocused()) pinOutputs(false);
+});
+ipcMain.handle("ink-preview", (_, id) => inkOutputs.preview(id));
+
 function syncHdmiWindow(variant) {
   const win = getHdmiWindow(variant);
   if (!win) return;
@@ -451,6 +479,9 @@ function syncHdmiWindow(variant) {
   if (state.media) win.webContents.send("hdmi-media", state.media);
   if (state.html !== null) win.webContents.send("hdmi-update", state.html);
   win.webContents.send("hdmi-blackout", state.blackout);
+  for (const message of inkOutputs.current(variant === 2 ? "out2" : "out1")) {
+    win.webContents.send("hdmi-ink", message);
+  }
 }
 
 function openHdmiWindow(variant, bounds) {
@@ -618,6 +649,7 @@ function createHost() {
     mediaPath: graphicsFilePath,
     slidePath: (deck, n) => path.join(PODIUM_SLIDES_DIR(), deck, `${n}.png`),
     sendToApp,
+    onInk: (ops, board) => inkOutputs.changed(ops, board),
   });
 }
 
@@ -1370,6 +1402,9 @@ function pinOutputs(pinned) {
 
 let unpinTimer = null;
 
+const appFocused = () =>
+  BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isFocused());
+
 app.on("browser-window-focus", (_, win) => {
   if (unpinTimer) {
     clearTimeout(unpinTimer);
@@ -1383,10 +1418,7 @@ app.on("browser-window-blur", () => {
   if (unpinTimer) clearTimeout(unpinTimer);
   unpinTimer = setTimeout(() => {
     unpinTimer = null;
-    const ours = BrowserWindow.getAllWindows().some(
-      (w) => !w.isDestroyed() && w.isFocused(),
-    );
-    if (!ours) pinOutputs(false);
+    if (!appFocused() && !inkOnScreen) pinOutputs(false);
   }, 250);
 });
 

@@ -39,6 +39,7 @@ export const LS_KEYS = {
   ownItems: "app:ownItems:v1",
   sequenceMarks: "app:sequenceMarks",
   netWanted: "app:netWanted",
+  drawingOutput: "app:drawingOutput",
   bibleParallel: "app:bibleParallel",
   bibleParallelPair: "app:bibleParallelPair",
   contentSelection: "app:contentSelection",

@@ -126,6 +126,8 @@ import {
 import { watchSystemTheme } from "./lib/theme";
 import { useSongPlayer } from "./hooks/useSongPlayer";
 import { useRemoteControl } from "./hooks/useRemoteControl";
+import { useDrawingOutput } from "./hooks/useDrawingOutput";
+import { inkScreenState } from "./lib/ink/screen";
 import { usePodiumFeed } from "./hooks/usePodiumFeed";
 import { usePodiumStatus } from "./hooks/usePodiumStatus";
 import { useLiveListening } from "./hooks/useLiveListening";
@@ -550,6 +552,31 @@ function HomeContent({
 
   const toggleBlackout = () => setBlackoutActive((b) => !b);
 
+  const drawingOutput = useDrawingOutput();
+  const [drawingLive, setDrawingLive] = useState(false);
+  const [choiceUnderDrawing, setChoiceUnderDrawing] = useState(player.liveChoice);
+  if (choiceUnderDrawing !== player.liveChoice) {
+    setChoiceUnderDrawing(player.liveChoice);
+    setDrawingLive(false);
+  }
+  const toggleDrawing = () => {
+    const show = !drawingLive || blackoutActive;
+    if (show) setBlackoutActive(false);
+    setDrawingLive(show);
+  };
+
+  useEffect(
+    () =>
+      window.api?.onPodiumCmd?.((cmd) => {
+        if (cmd?.target === "ink") setDrawingLive(cmd.action === "on");
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    window.api?.inkState?.(inkScreenState(drawingLive, blackoutActive, outputs));
+  }, [drawingLive, blackoutActive, outputs]);
+
   const liveGraphicId = player.liveSong?.isGraphic ? player.liveSong.id : null;
   const [pausedGraphicId, setPausedGraphicId] = useState<string | null>(null);
   if (pausedGraphicId !== null && pausedGraphicId !== liveGraphicId) {
@@ -594,15 +621,27 @@ function HomeContent({
   ]);
 
   useEffect(() => {
-    videoStore.hold(blackoutActive);
-  }, [videoStore, blackoutActive]);
+    videoStore.hold(blackoutActive || drawingLive);
+  }, [videoStore, blackoutActive, drawingLive]);
+
+  const setVideoPlaying = useCallback(
+    (playing: boolean) => {
+      videoStore.setPlaying(playing);
+      if (playing) setDrawingLive(false);
+    },
+    [videoStore],
+  );
+  const toggleVideo = useCallback(() => {
+    if (drawingLive) setVideoPlaying(true);
+    else videoStore.toggle();
+  }, [drawingLive, setVideoPlaying, videoStore]);
 
   useVideoAudio(video.transport);
 
   useSlideshow({
     live: player.liveSong,
     stepAt: player.liveStepAt,
-    blackout: blackoutActive,
+    blackout: blackoutActive || drawingLive,
     paused: slideshowPaused,
     videoEnded: !!liveVideo && transportEnded(video),
     onAdvance: player.advanceLive,
@@ -665,7 +704,7 @@ function HomeContent({
       ? {
           id: liveVideoKey,
           view: video,
-          setPlaying: (playing) => videoStore.setPlaying(playing),
+          setPlaying: setVideoPlaying,
         }
       : null,
   });
@@ -1761,9 +1800,11 @@ function HomeContent({
 
   useEffect(() => {
     const refresh = async () => {
-      const next = {} as Record<OutputId, NetStatus | null>;
-      for (const id of OUTPUT_IDS) next[id] = await callNet("netStatus", id);
-      setNetStatus(next);
+      const [out1, out2] = await Promise.all([
+        callNet("netStatus", "out1"),
+        callNet("netStatus", "out2"),
+      ]);
+      setNetStatus({ out1, out2 });
     };
     void refresh();
     window.addEventListener("focus", refresh);
@@ -1878,7 +1919,7 @@ function HomeContent({
       }
 
       if (e.key === " " && liveVideoKey) {
-        videoStore.toggle();
+        toggleVideo();
         return;
       }
 
@@ -1897,7 +1938,7 @@ function HomeContent({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [player, liveVideoKey, videoStore]);
+  }, [player, liveVideoKey, toggleVideo]);
 
   return (
     <main className="h-screen w-screen bg-background flex flex-col">
@@ -2173,7 +2214,7 @@ function HomeContent({
                             ? {
                                 imageId: liveVideo.id,
                                 view: video,
-                                onToggle: () => videoStore.toggle(),
+                                onToggle: toggleVideo,
                                 onSeek: (seconds) => videoStore.seek(seconds),
                               }
                             : undefined
@@ -2302,6 +2343,10 @@ function HomeContent({
                   hasSong={!!player.currentSong}
                   blackoutActive={blackoutActive}
                   onToggleBlackout={toggleBlackout}
+                  drawingLive={drawingLive}
+                  onToggleDrawing={
+                    podiumStatus.enabled || drawingLive ? toggleDrawing : undefined
+                  }
                   onNavigatePrev={() => player.navigatePart("prev")}
                   onNavigateNext={() => player.navigatePart("next")}
                   saveStatus={saveStatus}
@@ -2479,6 +2524,7 @@ function HomeContent({
         }}
         outputs={outputs}
         onChangeOutputs={setOutputs}
+        drawingOutput={drawingOutput}
         outputConfig={outputConfig}
         onChangeOutputConfig={setOutputConfig}
         songParts={songParts}

@@ -4,6 +4,7 @@ export const PODIUM_PREFIX = "/podium/";
 export const APP_ID = "assembly-presenter";
 
 const MAX_BODY = 16 * 1024;
+const MAX_INK_BODY = 16 * 1024 * 1024;
 export const HEARTBEAT_MS = 5000;
 const DEVICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const MEDIA_NAME = /^[a-f0-9]{64}(?:-thumb)?\.(?:jpg|png|webp|gif|avif)$/;
@@ -22,14 +23,15 @@ const json = (res, status, body) =>
 const frame = (event, data) =>
   `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
-function readJson(req, res, onDone) {
-  let body = "";
+function readJson(req, res, onDone, maxBody = MAX_BODY) {
+  const chunks = [];
+  let size = 0;
   let tooBig = false;
-  req.setEncoding("utf8");
   req.on("data", (chunk) => {
     if (tooBig) return;
-    body += chunk;
-    if (body.length > MAX_BODY) {
+    chunks.push(chunk);
+    size += chunk.length;
+    if (size > maxBody) {
       tooBig = true;
       res.writeHead(413, CORS).end();
       req.destroy();
@@ -39,7 +41,7 @@ function readJson(req, res, onDone) {
     if (tooBig) return;
     let parsed;
     try {
-      parsed = JSON.parse(body);
+      parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     } catch {
       res.writeHead(400, CORS).end();
       return;
@@ -59,6 +61,7 @@ export function createPodiumService({
   verifyToken,
   requestPair,
   onCommand,
+  onInk = () => null,
   mediaPath,
   slidePath,
   onClientsChange = () => {},
@@ -182,6 +185,19 @@ export function createPodiumService({
     });
   }
 
+  function ink(req, res) {
+    readJson(
+      req,
+      res,
+      (batch) => {
+        const reply = onInk(batch);
+        if (reply) json(res, 200, reply);
+        else json(res, 400, { error: "bad-request" });
+      },
+      MAX_INK_BODY,
+    );
+  }
+
   function serveMedia(req, res, rest) {
     const name = decodePath(rest) ?? "";
     if (!MEDIA_NAME.test(name)) {
@@ -241,6 +257,14 @@ export function createPodiumService({
         return true;
       }
       command(req, res, deviceId);
+      return true;
+    }
+    if (route === "ink") {
+      if (req.method !== "POST") {
+        res.writeHead(405, CORS).end();
+        return true;
+      }
+      ink(req, res);
       return true;
     }
     if (route.startsWith("media/")) {

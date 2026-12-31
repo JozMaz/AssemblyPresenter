@@ -19,6 +19,7 @@ interface SongPlayerState {
   currentSong: ApiItem | null;
   stepIndex: number;
   live: LivePosition | null;
+  choice: number;
   restorePoint: {
     currentSong: ApiItem | null;
     stepIndex: number;
@@ -30,6 +31,7 @@ const emptyState: SongPlayerState = {
   currentSong: null,
   stepIndex: -1,
   live: null,
+  choice: 0,
   restorePoint: null,
 };
 
@@ -84,6 +86,7 @@ function remapState(
     currentSong: state.currentSong,
     stepIndex: remapStep(state.currentSong, state.stepIndex, from, to),
     live: remapLive(state.live, from, to),
+    choice: state.choice,
     restorePoint: point && {
       currentSong: point.currentSong,
       stepIndex: remapStep(point.currentSong, point.stepIndex, from, to),
@@ -156,6 +159,7 @@ export function useSongPlayer(config: OutputConfig) {
           ...prev,
           restorePoint: null,
           stepIndex: 0,
+          choice: prev.choice + 1,
           live: moveLive(prev.live, song, plan, 0),
         };
       }
@@ -178,6 +182,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex: next,
+        choice: prev.choice + 1,
         live: moveLive(prev.live, song, plan, next),
       };
     });
@@ -194,6 +199,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex,
+        choice: live ? prev.choice + 1 : prev.choice,
         live: live ? moveLive(prev.live, song, plan, stepIndex) : prev.live,
       };
     });
@@ -228,6 +234,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex,
+        choice: prev.choice + 1,
         live: moveLive(prev.live, song, plan, stepIndex),
       };
     });
@@ -246,6 +253,7 @@ export function useSongPlayer(config: OutputConfig) {
           ...prev,
           restorePoint: null,
           stepIndex: 0,
+          choice: prev.choice + 1,
           live: moveLive(prev.live, song, plan, 0),
         };
       }
@@ -279,6 +287,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex,
+        choice: prev.choice + 1,
         live: moveLive(prev.live, song, plan, stepIndex),
       };
     });
@@ -290,6 +299,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         currentSong: null,
         stepIndex: -1,
+        choice: prev.choice + 1,
         live: null,
         restorePoint: {
           currentSong: prev.currentSong,
@@ -307,6 +317,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         currentSong: point.currentSong,
         stepIndex: point.stepIndex,
+        choice: prev.choice + 1,
         live: point.live,
         restorePoint: null,
       };
@@ -345,6 +356,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         ...prev,
         stepIndex: following ? target : prev.stepIndex,
+        choice: prev.choice + 1,
         live: moveLive(live, live.song, plan, target),
       };
     });
@@ -402,6 +414,7 @@ export function useSongPlayer(config: OutputConfig) {
       return {
         currentSong: isCurrent ? null : prev.currentSong,
         stepIndex: isCurrent ? -1 : prev.stepIndex,
+        choice: prev.choice,
         live: isLive ? null : prev.live,
         restorePoint: inRestore ? null : prev.restorePoint,
       };
@@ -419,6 +432,7 @@ export function useSongPlayer(config: OutputConfig) {
         ...prev,
         restorePoint: null,
         stepIndex: target,
+        choice: prev.choice + 1,
         live: moveLive(prev.live, song, plan, target),
       };
     });
@@ -455,6 +469,7 @@ export function useSongPlayer(config: OutputConfig) {
     plan: currentPlan,
     stepIndex: currentStepIndex,
     liveSong: live?.song ?? null,
+    liveChoice: state.choice,
     out1Text: step ? step.out1 : EMPTY_TEXT,
     out2Text: step ? step.out2 : EMPTY_TEXT,
     sectionLabel:

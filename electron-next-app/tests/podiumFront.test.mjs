@@ -735,6 +735,7 @@ describe("wiring into the app", () => {
     const { handlers } = wire();
     assert.deepEqual([...handlers.keys()].sort(), [
       "podium-front-current",
+      "podium-front-ink",
       "podium-front-send",
       "podium-link-cancel",
       "podium-link-find",

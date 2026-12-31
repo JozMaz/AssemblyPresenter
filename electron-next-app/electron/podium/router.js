@@ -6,6 +6,7 @@ export const PERMISSION_KEYS = [
   "message",
   "text",
   "jump",
+  "draw",
 ];
 
 export const DEFAULT_PERMISSIONS = Object.freeze(
@@ -112,6 +113,8 @@ export function nextActive(active, previous, current) {
   return active;
 }
 
+const NO_INK = Object.freeze({ live: false, owner: null });
+
 const EMPTY_STATE = {
   source: "none",
   title: "",
@@ -127,10 +130,18 @@ const EMPTY_STATE = {
   preparing: false,
   locked: false,
   video: null,
+  draw: { allowed: false, live: false, owner: null },
 };
 
-export function buildState({ active, feed, ppt, permissions, locked = false }) {
-  const state = sourceState({ active, feed, ppt, permissions });
+export function buildState({ active, feed, ppt, permissions, locked = false, ink = NO_INK }) {
+  const state = {
+    ...sourceState({ active, feed, ppt, permissions }),
+    draw: {
+      allowed: !locked && normalizePermissions(permissions).draw,
+      live: ink.live === true,
+      owner: ink.owner ?? null,
+    },
+  };
   return locked ? { ...state, locked: true, allowed: false, canJump: false } : state;
 }
 
@@ -226,11 +237,12 @@ export function createPodiumRouter({ onState, onAp, onPowerPoint }) {
   let ppt = NO_POWERPOINT;
   let permissions = { ...DEFAULT_PERMISSIONS };
   let locked = false;
-  let state = buildState({ active, feed, ppt, permissions, locked });
+  let ink = NO_INK;
+  let state = buildState({ active, feed, ppt, permissions, locked, ink });
   let published = JSON.stringify(state);
 
   const publish = () => {
-    state = buildState({ active, feed, ppt, permissions, locked });
+    state = buildState({ active, feed, ppt, permissions, locked, ink });
     const encoded = JSON.stringify(state);
     if (encoded === published) return;
     published = encoded;
@@ -255,6 +267,10 @@ export function createPodiumRouter({ onState, onAp, onPowerPoint }) {
     },
     setPermissions(raw) {
       permissions = normalizePermissions(raw);
+      publish();
+    },
+    setInk(patch) {
+      ink = { ...ink, ...patch };
       publish();
     },
     setLocked(value) {

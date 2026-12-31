@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import os from "os";
+import { createInkBoard } from "../ink/board.js";
 import { createPodiumRouter, normalizePermissions } from "./router.js";
 import { createPodiumService } from "./service.js";
 
@@ -52,6 +53,7 @@ export function createPodiumHost({
   mediaPath,
   slidePath,
   sendToApp,
+  onInk = () => {},
   hostName = os.hostname(),
   log = console,
   now = () => Date.now(),
@@ -83,10 +85,28 @@ export function createPodiumHost({
     onState: (state) => service.pushState(state),
     onAp: (cmd) => sendToApp("podium-cmd", cmd),
     onPowerPoint: (cmd) => {
+      leaveInk();
       if (cmd.action === "next") powerpoint?.next();
       else if (cmd.action === "prev") powerpoint?.prev();
       else if (cmd.action === "goto") powerpoint?.goto(cmd.slide);
       else powerpoint?.video(cmd.action, cmd.video);
+    },
+  });
+
+  let inkLive = false;
+  let showRunning = false;
+
+  function leaveInk() {
+    if (inkLive) sendToApp("podium-cmd", { target: "ink", action: "off" });
+  }
+
+  const board = createInkBoard({
+    onOps: onInk,
+    onEnter: () => sendToApp("podium-cmd", { target: "ink", action: "on" }),
+    onOwner: (owner) => router.setInk({ owner }),
+    refusal: () => {
+      if (config.locked) return "locked";
+      return config.permissions.draw ? null : "denied";
     },
   });
 
@@ -159,6 +179,7 @@ export function createPodiumHost({
     verifyToken,
     requestPair,
     onCommand: (cmd) => router.command(cmd),
+    onInk: (batch) => board.receive(batch),
     mediaPath,
     slidePath,
     onClientsChange: notify,
@@ -171,7 +192,11 @@ export function createPodiumHost({
       : null;
   });
 
-  const powerpoint = createPowerPoint((state) => router.setPowerPoint(state));
+  const powerpoint = createPowerPoint((state) => {
+    if (state?.running === true && !showRunning) leaveInk();
+    showRunning = state?.running === true;
+    router.setPowerPoint(state);
+  });
 
   server.setHandler((req, res, url) => active && service.handle(req, res, url));
 
@@ -275,6 +300,10 @@ export function createPodiumHost({
       pendingPairs.get(id)?.(ok === true);
     },
     feed: (raw) => router.setFeed(raw),
+    setInk({ live, visible }) {
+      inkLive = live === true;
+      router.setInk({ live: inkLive && visible === true });
+    },
     apFocused: () => router.apFocused(),
     state: () => router.state(),
     shutdown() {

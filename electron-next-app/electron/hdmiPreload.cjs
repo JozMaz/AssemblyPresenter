@@ -5,6 +5,7 @@ const CHANNELS = new Set([
   "hdmi-blackout",
   "hdmi-config",
   "hdmi-media",
+  "hdmi-ink",
 ]);
 
 contextBridge.exposeInMainWorld("hdmiBridge", {

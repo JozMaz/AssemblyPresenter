@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { OutputId } from "../lib/outputs";
 import type { OverlayConfig } from "../lib/types";
 import { IDLE_TRANSPORT, type VideoTransport } from "../lib/videoTransport";
 
@@ -21,6 +22,7 @@ interface OutputFrameProps {
   messageScale?: number;
   tightLabels?: boolean;
   onFit?: (ratio: number) => void;
+  inkOutput?: OutputId;
 }
 
 const CHECKER =
@@ -40,6 +42,7 @@ export default function OutputFrame({
   messageScale,
   tightLabels,
   onFit,
+  inkOutput,
 }: OutputFrameProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -129,6 +132,25 @@ export default function OutputFrame({
   useEffect(() => {
     if (ready) push({ type: "view-media", media });
   }, [media, ready, push]);
+
+  useEffect(() => {
+    const api = window.api;
+    if (!ready || !inkOutput || !api?.inkPreview) return;
+    let synced = false;
+    let dropped = false;
+    const off = api.onInk?.(({ output, message }) => {
+      if (synced && output === inkOutput) push({ type: "view-ink", message });
+    });
+    void api.inkPreview(inkOutput).then((messages) => {
+      if (dropped) return;
+      for (const message of messages ?? []) push({ type: "view-ink", message });
+      synced = true;
+    });
+    return () => {
+      dropped = true;
+      off?.();
+    };
+  }, [ready, inkOutput, push]);
 
   return (
     <div

@@ -13,6 +13,7 @@ congregation sees and what the stream sees are configured separately.
 - 🖥️ **Two outputs at once**: a second screen over HDMI, or a browser source for streaming
 - 🎙️ **Live transcript** that hears the speaker and highlights the verse or song being read
 - 💻 **Speaker controller**: a laptop at the front shows the slides and moves the gallery, PowerPoint, songs, Bible and sermons
+- ✏️ **Drawing** with a finger on the front laptop, live on the screen and as a separate output for vMix or OBS
 - 🔄 **Updates itself** on Windows and macOS
 
 ## Download

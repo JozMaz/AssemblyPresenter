@@ -636,6 +636,7 @@ export default function OutputPreview({
 
       <div className="border border-border rounded overflow-hidden">
         <OutputFrame
+          inkOutput={id}
           html={html}
           blackout={blackoutActive}
           media={media}
@@ -973,6 +974,7 @@ export default function OutputPreview({
 
               <div className="relative border border-border rounded overflow-hidden">
                 <OutputFrame
+                  inkOutput={id}
                   html={html}
                   blackout={blackoutActive}
                   media={media}

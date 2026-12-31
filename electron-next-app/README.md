@@ -139,6 +139,15 @@ App, fades the speaker controller to black over 1.5 s and ignores everything on
 it until it is unlocked; the lock is remembered across restarts. While the text
 is hidden, the speaker sees that the screen is dark and cannot move it.
 
+**Drawing.** The speaker taps Draw on the front laptop and draws with a finger
+on a white board: one finger draws, two fingers move and zoom, with seven
+colours, three widths, an eraser, undo and clear. The screen fades to the
+drawing. When the operator shows anything else, the screen fades to it while the
+speaker keeps drawing; the Drawing button on the main computer brings the
+drawing back. The drawing stays until the speaker clears it or the main app
+restarts. Settings → Outputs can also turn on a separate network output (port
+7797) that shows only the drawing, for vMix or OBS.
+
 **Editing.** Songs are edited in the app, with sections reordered and inserted
 in place. Edits save locally always; an admin token also syncs them to the
 cloud.
@@ -192,6 +201,7 @@ app/                 the Next.js UI
   podium/            the speaker controller page
 electron/
   main.js            windows, IPC, data cache, config
+  ink/               the drawing kept on the main computer and sent to the outputs
   netOutput.js       IP output servers (from port 7777, +10 per output)
   remoteServer.js    the phone remote and the speaker controller (from port 7800)
   podium/            speaker controller: pairing, discovery, the laptop's connection, routing, PowerPoint

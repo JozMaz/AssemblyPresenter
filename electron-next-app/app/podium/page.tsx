@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import AppLogo from "../components/AppLogo";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Icon from "../components/Icon";
@@ -13,6 +13,9 @@ import {
   type PodiumLinkReason,
   type PodiumState,
 } from "../lib/podium";
+import { InkEditor } from "../lib/ink/editor";
+import { InkLink } from "../lib/ink/link";
+import PodiumDraw from "./PodiumDraw";
 import PodiumGrid from "./PodiumGrid";
 import PodiumSetup from "./PodiumSetup";
 import PodiumVideoBar from "./PodiumVideoBar";
@@ -20,6 +23,19 @@ import { usePodiumConnection } from "./usePodiumConnection";
 
 const HOLD_MS = 600;
 const REFUSED_FLASH_MS = 1200;
+
+function createInk() {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  const session = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const editor = new InkEditor(session.slice(0, 8));
+  const link = new InkLink(
+    session,
+    editor,
+    async (batch) =>
+      (await window.api?.podiumFrontInk?.(batch)) ?? { ok: false, reason: "offline" },
+  );
+  return { editor, link };
+}
 
 type Confirm = "change" | "exit" | null;
 
@@ -50,6 +66,7 @@ export default function PodiumPage() {
   const [refused, setRefused] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const fullscreenRef = useRef(fullscreen);
+  const drawingRef = useRef(false);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeStart = useRef<{ x: number; y: number; id: number } | null>(null);
   const swiped = useRef(false);
@@ -70,12 +87,42 @@ export default function PodiumPage() {
 
   const blocked = blockedReason(state, t);
   const live = phase === "connected" && link.state === "open";
+  const [ink] = useState(createInk);
+  const [drawing, setDrawing] = useState(false);
+  const [drawingOwned, setDrawingOwned] = useState(false);
+  const inkState = useSyncExternalStore(
+    ink.link.subscribe,
+    ink.link.getSnapshot,
+    ink.link.getSnapshot,
+  );
+  const ownsDrawing = state.draw.owner === ink.link.session;
+  if (drawing && live && ownsDrawing && !drawingOwned) setDrawingOwned(true);
+  const drawingEnded =
+    drawing &&
+    (inkState === "lost" ||
+      phase !== "connected" ||
+      link.state === "revoked" ||
+      (live && !state.draw.allowed && !state.locked) ||
+      (live && drawingOwned && !ownsDrawing && state.draw.owner !== null));
+  const switchDrawing = (on: boolean) => {
+    setDrawingOwned(false);
+    setDrawing(on);
+  };
+  if (drawingEnded) switchDrawing(false);
+
+  useEffect(() => {
+    if (!drawing) return;
+    void ink.link.enter();
+    return () => {
+      void ink.link.leave();
+    };
+  }, [drawing, ink]);
   const trouble =
     phase === "connected" && link.state !== "open" && link.state !== "revoked"
       ? link.reason
       : null;
   const serverName = link.serverName || link.address;
-  const canStep = live && blocked === null;
+  const canStep = live && blocked === null && !drawing;
   const blackedOut = phase === "connected" && link.state !== "revoked" && state.locked;
   const blackedOutRef = useRef(blackedOut);
   const [wasBlackedOut, setWasBlackedOut] = useState(blackedOut);
@@ -124,6 +171,7 @@ export default function PodiumPage() {
   useEffect(() => {
     stepRef.current = step;
     blackedOutRef.current = blackedOut;
+    drawingRef.current = drawing;
     fullscreenRef.current = fullscreen;
   });
 
@@ -152,6 +200,11 @@ export default function PodiumPage() {
       const el = e.target as HTMLElement | null;
       if (el?.closest("input, textarea, [contenteditable='true']")) return;
       if (document.querySelector("[data-modal]")) return;
+      if (drawingRef.current && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        ink.editor.undo();
+        return;
+      }
       const dir = keyToStep(e.key);
       if (!dir) return;
       e.preventDefault();
@@ -159,7 +212,7 @@ export default function PodiumPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [ink]);
 
   useEffect(
     () => () => {
@@ -183,6 +236,14 @@ export default function PodiumPage() {
   };
 
   const sourceLabel = t.podium.sources[state.source];
+  const drawingShown = live && state.draw.live;
+  const drawingStatus = !live
+    ? t.podium.lost
+    : drawingShown
+      ? t.podium.draw.onScreen
+      : [t.podium.draw.offScreen, state.blackout ? t.podium.blackout : sourceLabel]
+          .filter(Boolean)
+          .join(" · ");
   const total = state.tiles.length;
   const position =
     state.index >= 0 && total > 0 ? `${state.index + 1} / ${total}` : total > 0 ? `– / ${total}` : "";
@@ -222,12 +283,25 @@ export default function PodiumPage() {
             <AppLogo className="w-11 h-11" />
           </button>
           <div className="flex-1 min-w-0">
-            {live && sourceLabel && (
+            {!drawing && live && sourceLabel && (
               <div className="text-sm font-semibold uppercase tracking-wide text-primary">
                 {sourceLabel}
               </div>
             )}
-            <h1 className="text-2xl font-semibold truncate leading-tight">{headline}</h1>
+            <h1 className="text-2xl font-semibold truncate leading-tight">
+              {drawing ? t.podium.draw.title : headline}
+            </h1>
+            {drawing && (
+              <div
+                data-draw-status={drawingShown ? "on" : "off"}
+                className={`flex items-center gap-2 text-base font-semibold transition-colors duration-300 ${
+                  drawingShown ? "text-success" : "text-amber-500"
+                }`}
+              >
+                <Icon name={drawingShown ? "Eye" : "EyeOff"} size={18} className="shrink-0" />
+                <span className="truncate">{drawingStatus}</span>
+              </div>
+            )}
           </div>
           {phase === "connected" && (
             <div className="shrink-0 flex items-center gap-2.5 text-base text-text-muted">
@@ -238,6 +312,20 @@ export default function PodiumPage() {
               />
               <span className="max-w-[18rem] truncate">{serverName}</span>
             </div>
+          )}
+          {phase === "connected" && (drawing || (live && state.draw.allowed)) && (
+            <button
+              onClick={() => switchDrawing(!drawing)}
+              data-podium-draw={drawing ? "on" : "off"}
+              className={`shrink-0 h-14 px-6 flex items-center gap-3 rounded-xl text-xl font-semibold active:scale-[0.97] transition-[transform,background-color] ${
+                drawing
+                  ? "border-2 border-border text-text-primary hover:bg-surface-hover"
+                  : "bg-primary text-white hover:bg-primary-hover"
+              }`}
+            >
+              <Icon name={drawing ? "Presentation" : "PenLine"} size={28} />
+              {drawing ? t.podium.draw.leave : t.podium.draw.enter}
+            </button>
           )}
           <button
             onClick={toggleFullscreen}
@@ -289,11 +377,17 @@ export default function PodiumPage() {
           </div>
         )}
 
-        {phase === "connected" && link.state !== "revoked" && (
+        {drawing && (
+          <div className="podium-appear flex-1 min-h-0 flex flex-col">
+            <PodiumDraw editor={ink.editor} link={ink.link} />
+          </div>
+        )}
+
+        {phase === "connected" && link.state !== "revoked" && !drawing && (
           <>
             <main
               data-podium-scroll
-              className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 touch-pan-y"
+              className="podium-appear flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 touch-pan-y"
               onPointerDown={(e) => {
                 swiped.current = false;
                 swipeStart.current = { x: e.clientX, y: e.clientY, id: e.pointerId };

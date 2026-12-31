@@ -7,7 +7,6 @@ import { isVideoImage } from "../lib/graphics";
 import { planFor } from "../lib/outputPlan";
 import {
   feedKindOf,
-  type PodiumAppCommand,
   type PodiumFeed,
   type PodiumTile,
   type PodiumVideo,
@@ -116,7 +115,7 @@ export function usePodiumFeed({ player, config, blackout, video }: Options) {
 
   useEffect(
     () =>
-      window.api?.onPodiumCmd?.((cmd: PodiumAppCommand) => {
+      window.api?.onPodiumCmd?.((cmd) => {
         const p = latest.current;
         if (cmd?.target !== "ap" || !p.liveSong || p.liveSong.id !== cmd.deck) {
           return;

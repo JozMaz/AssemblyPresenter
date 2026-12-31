@@ -17,6 +17,12 @@ export interface PodiumVideo {
   at: number;
 }
 
+export interface PodiumDrawState {
+  allowed: boolean;
+  live: boolean;
+  owner: string | null;
+}
+
 export interface PodiumState {
   source: PodiumSource;
   title: string;
@@ -32,6 +38,7 @@ export interface PodiumState {
   preparing: boolean;
   locked: boolean;
   video: PodiumVideo | null;
+  draw: PodiumDrawState;
   lang: string;
 }
 
@@ -50,6 +57,7 @@ export const EMPTY_PODIUM_STATE: PodiumState = {
   preparing: false,
   locked: false,
   video: null,
+  draw: { allowed: false, live: false, owner: null },
   lang: "",
 };
 
@@ -69,6 +77,11 @@ export type PodiumCommand =
   | { type: "goto"; index: number; deck: string }
   | { type: "video"; action: "play" | "pause"; video: string; deck: string };
 
+export interface PodiumInkCommand {
+  target: "ink";
+  action: "on" | "off";
+}
+
 export interface PodiumAppCommand {
   target: "ap";
   action: "next" | "prev" | "goto" | "play" | "pause";
@@ -85,6 +98,7 @@ export const PODIUM_PERMISSION_KEYS = [
   "message",
   "text",
   "jump",
+  "draw",
 ] as const;
 
 export type PodiumPermissionKey = (typeof PODIUM_PERMISSION_KEYS)[number];

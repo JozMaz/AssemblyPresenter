@@ -130,6 +130,28 @@
       #graphics.blackout {
         opacity: 0;
       }
+      #ink {
+        position: fixed;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background: #ffffff;
+        opacity: 0;
+        will-change: opacity;
+        transition: opacity 600ms ease-in-out;
+      }
+      #ink.live {
+        opacity: 1;
+      }
+      #ink.blackout {
+        opacity: 0;
+      }
+      #ink canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
       .graphic-layer {
         position: absolute;
         inset: 0;
@@ -376,7 +398,11 @@
       <div class="layer"></div>
     </div>
     <div id="graphics"></div>
+    <div id="ink"></div>
+    <script src="ink-view.js"></script>
     <script>
+      const inkRoot = document.getElementById("ink");
+      const inkView = window.InkOutputView.create(inkRoot);
       const isEmbedded = window.top !== window;
       const isServed = location.protocol.startsWith("http") && !isEmbedded;
       const bridge =
@@ -1183,6 +1209,7 @@
             .getElementById("content")
             .classList.toggle("blackout", active);
           graphicsRoot.classList.toggle("blackout", active);
+          inkRoot.classList.toggle("blackout", active);
         };
         if (!active && revealGate) revealGate.then(apply);
         else apply();
@@ -1340,6 +1367,10 @@
             seen();
             applyConfig(JSON.parse(e.data));
           });
+          source.addEventListener("ink", (e) => {
+            seen();
+            inkView.receive(JSON.parse(e.data));
+          });
           source.addEventListener("error", () => {
             if (source && source.readyState === EventSource.CLOSED) reconnect();
           });
@@ -1355,6 +1386,7 @@
       bridge.on("hdmi-blackout", (active) => applyBlackout(active));
       bridge.on("hdmi-config", (config) => applyConfig(config));
       bridge.on("hdmi-media", (media) => applyMedia(media));
+      bridge.on("hdmi-ink", (message) => inkView.receive(message));
 
       window.addEventListener("message", (e) => {
         const d = e.data;
@@ -1363,6 +1395,7 @@
         else if (d.type === "view-blackout") applyBlackout(d.active);
         else if (d.type === "view-config") applyConfig(d.config);
         else if (d.type === "view-media") applyMedia(d.media);
+        else if (d.type === "view-ink") inkView.receive(d.message);
       });
 
       if (isEmbedded) {

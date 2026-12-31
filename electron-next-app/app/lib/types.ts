@@ -8,6 +8,8 @@ import type {
 } from "./graphics";
 import type { LiveEvent, LiveStartSettings } from "./live";
 import type { AnalysisOutcome, DocParagraph } from "./documentImport";
+import type { InkBatch, InkMessage, InkOutputMessage, InkReply } from "./ink/model";
+import type { InkScreenState } from "./ink/screen";
 import type { VideoTransport } from "./videoTransport";
 import type {
   RemoteAnswer,
@@ -17,6 +19,7 @@ import type {
 } from "./remoteTypes";
 import type {
   PodiumAppCommand,
+  PodiumInkCommand,
   PodiumCommand,
   PodiumFeed,
   PodiumFound,
@@ -213,7 +216,12 @@ declare global {
       onRemoteAsk: (cb: (ask: RemoteAsk) => void) => () => void;
       remoteAnswer: (id: number, payload: RemoteAnswer | null) => void;
       podiumFeed: (feed: PodiumFeed) => void;
-      onPodiumCmd: (cb: (cmd: PodiumAppCommand) => void) => () => void;
+      onPodiumCmd: (
+        cb: (cmd: PodiumAppCommand | PodiumInkCommand) => void,
+      ) => () => void;
+      inkState: (state: InkScreenState) => void;
+      inkPreview: (id: string) => Promise<InkMessage[]>;
+      onInk: (cb: (payload: InkOutputMessage) => void) => () => void;
       onPodiumPairRequest: (
         cb: (request: PodiumPairRequest) => void,
       ) => () => void;
@@ -233,6 +241,7 @@ declare global {
       podiumFrontCurrent: () => Promise<PodiumFrontSnapshot>;
       onPodiumFront: (cb: (message: PodiumFrontMessage) => void) => () => void;
       podiumFrontSend: (cmd: PodiumCommand) => Promise<boolean>;
+      podiumFrontInk: (batch: InkBatch) => Promise<InkReply>;
       podiumLinkFind: () => Promise<PodiumFound[]>;
       podiumLinkPair: (
         where: string | { address: string; port: number },

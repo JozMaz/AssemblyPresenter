@@ -32,6 +32,7 @@ function instanceFor(id) {
         media: null,
         config: { edgeFade: 0 },
       },
+      ink: () => [],
     };
     instances.set(id, inst);
   }
@@ -111,6 +112,14 @@ export function pushMedia(id, media) {
   broadcast(inst, "media", { media: next, now: Date.now() });
 }
 
+export function pushInk(id, message) {
+  broadcast(instanceFor(id), "ink", message);
+}
+
+export function setInkSource(id, current) {
+  instanceFor(id).ink = current;
+}
+
 export function pushConfig(id, config) {
   const inst = instanceFor(id);
   const next = { ...inst.state.config, ...config };
@@ -136,6 +145,7 @@ function openStream(inst, req, res) {
   res.write(frame("html", inst.state.html));
   res.write(frame("blackout", inst.state.blackout));
   res.write(frame("media", { media: inst.state.media, now: Date.now() }));
+  for (const message of inst.ink()) res.write(frame("ink", message));
   inst.clients.add(res);
   req.on("close", () => inst.clients.delete(res));
 }

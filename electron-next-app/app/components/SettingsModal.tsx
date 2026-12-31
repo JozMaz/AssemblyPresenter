@@ -50,6 +50,7 @@ import type { RemoteStatus, SongSource } from "../lib/types";
 import { useI18n } from "../lib/i18n/context";
 import type { Dict } from "../lib/i18n";
 import AdminPanel from "./AdminPanel";
+import type { DrawingOutput } from "../hooks/useDrawingOutput";
 import Checkbox from "./Checkbox";
 import ConfirmDialog from "./ConfirmDialog";
 import Icon, { type IconName } from "./Icon";
@@ -547,6 +548,56 @@ function OutputsSection({
   );
 }
 
+function DrawingOutputCard({ output }: { output: DrawingOutput }) {
+  const { t } = useI18n();
+  const { enabled, status, setEnabled } = output;
+  const [copied, setCopied] = useState("");
+  const copy = (url: string) => {
+    void navigator.clipboard?.writeText(url);
+    setCopied(url);
+    setTimeout(() => setCopied(""), 1500);
+  };
+
+  return (
+    <div data-drawing-output className="mt-2 rounded border border-border p-2.5">
+      <Checkbox
+        checked={enabled}
+        onChange={setEnabled}
+        label={t.settings.drawingOutput}
+      />
+      <p className="mt-1 text-[11px] text-text-muted leading-snug">
+        {t.settings.drawingOutputHint}
+      </p>
+      {enabled && status?.running && (
+        <ul className="mt-2 space-y-1">
+          {status.addresses.map(({ address, name }) => {
+            const url = `http://${address}:${status.port}`;
+            return (
+              <li key={address} className="flex items-center gap-2">
+                <span className="font-mono text-[11px] text-text-primary">{url}</span>
+                <span className="flex-1 truncate text-[10px] text-text-muted">{name}</span>
+                <button
+                  onClick={() => copy(url)}
+                  className="shrink-0 px-2 py-0.5 text-[10px] font-semibold border border-border rounded text-text-secondary hover:bg-surface-hover transition-colors"
+                >
+                  {copied === url ? t.common.copied : t.common.copy}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {enabled && status?.error && (
+        <p className="mt-2 text-[11px] text-danger">
+          {status.error.startsWith("EADDRINUSE:")
+            ? t.outputPreview.portBusy(status.error.slice("EADDRINUSE:".length))
+            : t.outputPreview.couldNotStart(status.error)}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function ScopePanels({
   scope,
   targets,
@@ -904,6 +955,7 @@ interface SettingsModalProps {
   remoteEnabled: boolean;
   onChangeRemoteEnabled: (enabled: boolean) => void;
   remoteStatus: RemoteStatus | null;
+  drawingOutput: DrawingOutput;
   initialTab?: SettingsTab;
   identity: Identity | null;
   onOpenContentPicker: () => void;
@@ -931,6 +983,7 @@ export default function SettingsModal({
   remoteEnabled,
   onChangeRemoteEnabled,
   remoteStatus,
+  drawingOutput,
   initialTab,
   identity,
   onOpenContentPicker,
@@ -1206,6 +1259,7 @@ export default function SettingsModal({
                 {t.settings.delayHint}
               </p>
               <OutputsSection outputs={outputs} onChange={onChangeOutputs} />
+              <DrawingOutputCard output={drawingOutput} />
             </div>
           )}
 

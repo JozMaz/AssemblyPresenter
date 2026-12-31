@@ -1,6 +1,6 @@
 {
   "name": "choirpresenter",
-  "version": "0.8.9",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
   "main": "electron/main.js",
@@ -10,9 +10,12 @@
     "email": "joz.maz.work@gmail.com"
   },
   "scripts": {
+    "build:ink": "node scripts/build-ink-view.mjs",
+    "predev": "npm run build:ink",
     "dev": "next dev -p 3002",
     "electron": "electron .",
     "electron:dev": "concurrently \"npm run dev\" \"npm run electron\"",
+    "prebuild": "npm run build:ink",
     "build": "next build",
     "pack": "npm run build && electron-builder --dir",
     "dist": "npm run build && electron-builder --publish never",
@@ -31,10 +34,12 @@
     "concurrently": "^9.2.1",
     "electron": "^39.2.7",
     "electron-builder": "^26.15.3",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.1.1",
     "lucide-react": "^1.17.0",
     "next": "16.1.1",
+    "perfect-freehand": "1.2.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "tailwindcss": "^4",
